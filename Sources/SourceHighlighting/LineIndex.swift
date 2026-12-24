@@ -40,6 +40,14 @@ public struct LineIndex: Sendable {
     /// The line's end, excluding its newline.
     public func contentEnd(of line: Int) -> Int { line + 1 < starts.count ? Int(starts[line + 1]) - 1 : length }
 
+    /// Whether the line holds Markdown, rather than frontmatter or a code block with its fences.
+    public func isProse(_ line: Int) -> Bool {
+        states[line] == .normal && (line + 1 == count || !states[line + 1].isFence)
+    }
+
+    /// Whether an open code fence above covers this line. True for the closing fence, not for the opening one.
+    public func isFenced(_ line: Int) -> Bool { states[line].isFence }
+
     // MARK: Building
 
     public mutating func rebuild(length: Int, read: Reader) {

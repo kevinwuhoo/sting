@@ -30,6 +30,17 @@ One full render runs at a time, always from the newest text, so slow documents r
 | `AppCore` | Windows, editor, preview, scroll sync, documents |
 | `bench` | Benchmarks and their budgets |
 
+## Typing help
+
+- **Return** continues a list, task list or quote. On an empty item it moves out one level or ends the list, adding a blank line because GFM would otherwise read the next text as part of the last item.
+- **Tab and Shift-Tab** nest list items and everything inside them. An item takes on the marker and number of the list it joins.
+- **`*` `_` `` ` `` `~` `[` `(` `"`** wrap a selection. Without one, brackets, backticks and quotes also insert their closing half. `*`, `_` and `~` do not, because before a word they are often meant literally: `~5`, `*.md`, `_id`, `**kwargs`.
+- **The Format menu** toggles bold, links, headings, lists and quotes. GFM rejects marks between a word and punctuation, so there the formatting grows to the whole word. Task items cannot hold headings, so a heading and a task box replace each other.
+
+None of this applies in code blocks or frontmatter. Format > Complete Lists and Pairs While Typing turns off all but the menu commands. Numbers below a new item are not updated: GFM only looks at a list's first number, and leaving them alone keeps edits small.
+
+The text changes are pure functions in `MarkdownEdits.swift` and `TypingAssistance.swift`.
+
 ## Choices worth knowing
 
 - **The full parse is the authority.** Parsing only the edited blocks is what makes the preview quick, and `LocalEdit.swift` holds the rules for when that is safe. A test makes random edits and compares both results.
@@ -62,3 +73,5 @@ This measures Markdown Editor, Zed, VS Code, Obsidian and TextEdit in real windo
 - Typing inside a single line longer than about 100 KB (minified JSON, inline images) gets slow, because TextKit lays out the whole line again.
 - A single huge block, such as a 1 MB table, takes half a second or more to refresh in the preview. Typing stays fast.
 - A file that starts with `---` and has another `---` within 500 lines is treated as having frontmatter, which the preview hides.
+- The Format menu works line by line, so it does not recognise bold text that continues on the next line.
+- Typing help recognises code inside quotes and lists by looking at most 1,000 lines up, so it can apply far down a longer block.
