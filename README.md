@@ -15,10 +15,12 @@ scripts/bench.sh       # release benchmarks; fails if anything is over budget
 An edit takes this path:
 
 1. `EditorView` updates its line index and colours only the visible lines. The key is on screen before any rendering starts.
-2. `RenderPipeline` copies the text (about 1 ms per MB) and hands it to a background queue, which parses the whole document into HTML blocks.
-3. Only the blocks that changed go to the web view, which patches them into the page.
+2. `RenderPipeline` parses just the blocks around the edit on a background queue, and the web view patches them into the page.
+3. When typing pauses, it copies the text (about 1 ms per MB) and parses the whole document. Any block that differs from the page is patched too.
 
-One render runs at a time, always from the newest text, so slow documents refresh less often instead of falling behind.
+An edit that could change other parts of the document, such as an opened code fence, a footnote or a repeated heading, skips step 2 and goes straight to step 3.
+
+One full render runs at a time, always from the newest text, so slow documents refresh less often instead of falling behind. When a long document opens, its first screen is shown before the rest is sent.
 
 | Module | Job |
 |---|---|
@@ -30,13 +32,33 @@ One render runs at a time, always from the newest text, so slow documents refres
 
 ## Choices worth knowing
 
-- **The whole document is parsed on every edit.** It takes about 16 ms per MB in the background, which is simpler and safer than parsing incrementally.
+- **The full parse is the authority.** Parsing only the edited blocks is what makes the preview quick, and `LocalEdit.swift` holds the rules for when that is safe. A test makes random edits and compares both results.
 - **TextKit 1, not 2.** TextKit 2 estimates off-screen heights, which made scroll sync land on the wrong line.
 - **Documents are untrusted.** Scripts never run in the preview, and remote images stay off until you choose View > Load Remote Images. Local images work.
 - **Changes made by other programs appear live**, unless you have unsaved edits.
+- **The preview lays out only what is near the visible part.** Blocks sit in groups with stated heights, which the page measures before it scrolls to a group and otherwise when idle, so scroll sync and the scrollbar stay exact. A group whose content reaches outside it is always laid out, because WebKit would cut that content off.
+
+## Comparing editors
+
+```bash
+scripts/build-app.sh
+scripts/compare/compare.py --quick              # does everything work? A few minutes
+scripts/compare/compare.py                      # 20 KB and 1 MB, launch and typing
+scripts/compare/compare.py --sizes 10MB --editors ours,zed --measure cold,type
+scripts/compare/test_compare.py                 # tests that need no window
+```
+
+This measures Markdown Editor, Zed, VS Code, Obsidian and TextEdit in real windows, leaving out any that are not installed. **It takes keyboard focus**, so leave the Mac alone. It waits until you have not typed for 8 seconds, quits the editor it is testing if you press a key, and stops after three interruptions. Your terminal needs Screen Recording and Accessibility permission.
+
+- **Method.** Each round runs every combination once, in a random order from a printed seed (`--seed` repeats it). Results are medians with a 95% interval; overlapping intervals are a tie, and fewer than 6 runs get no verdict. Typing counts each session once, because keys within a session are not independent.
+- **Over the limit.** A pane that does not show the document 12 seconds after launch (30 above 2 MB), or a key that does not show within 15 seconds, counts as slower than any time. After such a key that pane is not timed again in the session, so its remaining keys count the same; the other pane goes on. A typing session in which the editor shows no window in time, or hangs, counts as slow throughout. Runs that failed for another reason, such as a crash, are left out. Every run compares the preview with its picture from the checked window, so an empty or missing pane never counts as ready. The summary lists all these cases.
+- **Memory** is read a fixed time after launch and includes helper processes.
+- **Results** go to `build/compare/<time>`: raw data in `results.jsonl`, `summary.md`, and pictures of every window. Look at the pictures before trusting a number.
+- **Profiles** are throwaway. Zed, VS Code and Obsidian get their own data folder, though macOS may still save small window settings under their names, and Zed always adds to its log in `~/Library/Logs/Zed`. The others run as copies with their own bundle id, because they have no such option. A downloaded editor that you have never opened yourself is left out, because macOS has not checked it yet. So is an editor you have open, unless it runs as a copy.
+- **`--measure cold`** first drops the app's own files from the page cache, which needs no admin rights, and checks that they are gone. Shared macOS frameworks such as WebKit stay cached, which favours the apps that use them, including this one. Only a restart gives a true cold start, and this tool does not imitate one.
 
 ## Known limits
 
 - Typing inside a single line longer than about 100 KB (minified JSON, inline images) gets slow, because TextKit lays out the whole line again.
-- A single huge block, such as a 1 MB table, takes a second or more to refresh in the preview. Typing stays fast.
+- A single huge block, such as a 1 MB table, takes half a second or more to refresh in the preview. Typing stays fast.
 - A file that starts with `---` and has another `---` within 500 lines is treated as having frontmatter, which the preview hides.

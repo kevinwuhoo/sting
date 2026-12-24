@@ -44,6 +44,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
+        window.depthLimit = .twentyfourBitRGB // plenty for text; the default takes twice the memory on wide-colour displays
         super.init(window: window)
 
         split.splitView.isVertical = true
@@ -55,7 +56,10 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         window.center()
         window.setFrameAutosaveName("Document")
         window.tabbingMode = .preferred
-        window.toolbar = makeToolbar()
+        window.toolbar = NSToolbar() // empty for now, but already as high as it will be; see showWindow
+        window.toolbar?.displayMode = .iconOnly
+        window.toolbar?.delegate = self
+        layoutControl.segmentCount = Layout.allCases.count
         window.toolbarStyle = .unifiedCompact
         window.layoutIfNeeded()
         split.splitView.setPosition(split.splitView.bounds.width / 2, ofDividerAt: 0)
@@ -66,14 +70,17 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         editor.onEdit = { [weak self] in self?.pipeline?.textChanged(byUser: $0) }
     }
 
-    /// Starting WebKit blocks the main thread for tens of milliseconds, so draw the text first.
+    /// Starting WebKit and laying out the toolbar's control each take tens of milliseconds, so draw the text first.
     public override func showWindow(_ sender: Any?) {
         super.showWindow(sender)
         guard preview == nil else { return }
         window?.displayIfNeeded()
         CATransaction.flush()
         LaunchTrace.windowWasDrawn()
-        DispatchQueue.main.async { [weak self] in self?.attachPreview() }
+        DispatchQueue.main.async { [weak self] in
+            self?.attachPreview()
+            self?.fillToolbar() // while WebKit starts its processes
+        }
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
@@ -92,7 +99,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             if let error { NSApp.presentError(error) }
         } }
 
-        let pipeline = RenderPipeline(preview: preview, source: { [weak editor] in editor?.snapshot() }, caretLine: { [weak editor] in editor?.visibleCaretLine })
+        let pipeline = RenderPipeline(preview: preview, editor: editor)
         let sync = ScrollSync(editor: editor, preview: preview, shown: { [weak pipeline] in pipeline?.shown ?? .empty })
         pipeline.onShown = { [weak preview, weak sync] _ in
             preview?.alphaValue = 1
@@ -145,8 +152,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     private static let layoutItem = NSToolbarItem.Identifier("layout")
 
-    private func makeToolbar() -> NSToolbar {
-        layoutControl.segmentCount = Layout.allCases.count
+    private func fillToolbar() {
         for l in Layout.allCases {
             layoutControl.setImage(NSImage(systemSymbolName: l.symbol, accessibilityDescription: l.title), forSegment: l.rawValue)
             layoutControl.setToolTip(l.title, forSegment: l.rawValue)
@@ -154,14 +160,11 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         layoutControl.selectedSegment = layout.rawValue
         layoutControl.target = self
         layoutControl.action = #selector(changeLayout)
-        let toolbar = NSToolbar(identifier: "Document")
-        toolbar.delegate = self
-        toolbar.displayMode = .iconOnly
-        return toolbar
+        window?.toolbar?.itemIdentifiers = [.flexibleSpace, Self.layoutItem]
     }
 
-    public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, Self.layoutItem] }
-    public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
+    public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [] }
+    public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, Self.layoutItem] }
     public func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
         guard id == Self.layoutItem else { return nil }
         let item = NSToolbarItem(itemIdentifier: id)

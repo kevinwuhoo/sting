@@ -28,7 +28,7 @@ final class DocumentController: NSDocumentController {
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
-        app.setActivationPolicy(.regular)
+        app.setActivationPolicy(LaunchTrace.isOn ? .prohibited : .regular) // a benchmark must not take the keyboard
         withExtendedLifetime(delegate) { app.run() }
     }
 
@@ -38,7 +38,7 @@ final class DocumentController: NSDocumentController {
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.activate()
+        if !LaunchTrace.isOn { NSApp.activate() }
         LaunchTrace.reportWhenReady()
     }
 
@@ -69,19 +69,24 @@ final class DocumentController: NSDocumentController {
 
 /// With MARKDOWN_EDITOR_TRACE_LAUNCH set, prints how long launch took and quits. Used by the benchmarks.
 @MainActor enum LaunchTrace {
+    static let isOn = ProcessInfo.processInfo.environment["MARKDOWN_EDITOR_TRACE_LAUNCH"] != nil
     private static var windowDrawn: Double?
 
     static func windowWasDrawn() { if windowDrawn == nil { windowDrawn = sinceProcessStart() } }
 
     static func reportWhenReady() {
-        guard ProcessInfo.processInfo.environment["MARKDOWN_EDITOR_TRACE_LAUNCH"] != nil else { return }
+        guard isOn else { return }
         Task {
             @MainActor func isReady(_ window: NSWindow) -> Bool { (window.windowController as? DocumentWindowController)?.pipeline?.shownGeneration ?? -1 >= 0 }
             while !NSApp.windows.contains(where: isReady) { try? await Task.sleep(for: .milliseconds(1)) }
-            print("launch editor=\(windowDrawn ?? 0) preview=\(sinceProcessStart())")
+            let ready = sinceProcessStart()
+            print("launch editor=\(windowDrawn ?? 0) screen=\(firstScreenDrawn ?? ready) preview=\(ready)")
             exit(0)
         }
     }
+
+    private static var firstScreenDrawn: Double?
+    static func firstScreenWasDrawn() { if firstScreenDrawn == nil { firstScreenDrawn = sinceProcessStart() } }
 
     private static func sinceProcessStart() -> Double {
         var info = kinfo_proc()

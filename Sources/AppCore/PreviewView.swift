@@ -54,17 +54,24 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
 
     /// Returns once the change is in the page and laid out. Throws if the page did not hold `count` blocks.
     func apply(_ splice: BlockSplice, toBlockCount count: Int, revealing position: BlockPosition?) async throws {
-        // Show the first screen of a long document before sending the rest.
+        // Show the first screen of a long document before sending the rest. A page that holds text already changes
+        // in one step, because it would lose its place if it were short for a moment.
         var sent = 0, removed = splice.removed, count = count
         repeat {
-            let size = sent == 0 && splice.inserted.count > 200 ? 40 : 2_000
-            let chunk = Array(splice.inserted[sent..<min(sent + size, splice.inserted.count)])
+            // The rest goes in one piece, because the page lays itself out again after each.
+            let end = count == 0 && splice.inserted.count > 200 ? 40 : splice.inserted.count
+            let chunk = Array(splice.inserted[sent..<end])
             let isLast = sent + chunk.count == splice.inserted.count
             let reveal: Any = position.flatMap { isLast ? [$0.block, $0.fraction] as [Any] : nil } ?? NSNull()
             let applied = try await call("return preview.splice(count, start, removed, html, reveal)", [
                 "count": count, "start": splice.start + sent, "removed": removed, "html": chunk, "reveal": reveal,
             ])
             guard applied as? Bool == true else { throw OutOfStep() }
+            if !isLast, alphaValue == 0 {
+                alphaValue = 1
+                try await call("await preview.drawn()") // before the page is busy again
+                LaunchTrace.firstScreenWasDrawn()
+            }
             count += chunk.count - removed
             removed = 0
             sent += chunk.count
@@ -76,6 +83,13 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         let done = try? await call("return preview.scrollToBlock(count, block, fraction)",
                                    ["count": blockCount, "block": position.block, "fraction": position.fraction])
         return done as? Bool ?? false
+    }
+
+    func position() async -> BlockPosition? { Self.position(try? await call("return preview.position()")) }
+
+    private static func position(_ value: Any?) -> BlockPosition? {
+        guard let p = value as? [Double], p.count == 2 else { return nil }
+        return BlockPosition(block: Int(p[0]), fraction: p[1])
     }
 
     @discardableResult
@@ -94,8 +108,8 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         weak var view: PreviewView?
         init(_ view: PreviewView) { self.view = view }
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard let p = message.body as? [Double], p.count == 2 else { return }
-            view?.onScroll(BlockPosition(block: Int(p[0]), fraction: p[1]))
+            guard let position = PreviewView.position(message.body) else { return }
+            view?.onScroll(position)
         }
     }
 

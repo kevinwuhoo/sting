@@ -1,16 +1,41 @@
 import Foundation
 
 /// GitHub-style heading anchors, so that `[link](#some-heading)` works.
-struct HeadingSlugs {
+struct HeadingSlugs: Sendable, Equatable {
+    struct Heading: Sendable, Equatable {
+        /// The title's own slug, and the one it got after making it unique.
+        var base, id: String
+    }
+
     private var used: [String: Int] = [:]
 
-    mutating func addID(to html: String, title: String) -> String {
+    mutating func heading(titled title: String) -> Heading? {
+        let base = Self.slug(title)
+        return base.isEmpty ? nil : Heading(base: base, id: unique(base))
+    }
+
+    static func addID(_ id: String, to html: String) -> String {
         // cmark renders a heading as "<hN>...".
         guard html.hasPrefix("<h"), let close = html.utf8.firstIndex(of: 62) else { return html }
-        let base = Self.slug(title)
-        guard !base.isEmpty else { return html }
-        let slug = unique(base)
-        return html[..<close] + " id=\"" + slug + "\"" + html[close...]
+        return html[..<close] + " id=\"" + id + "\"" + html[close...]
+    }
+
+    // MARK: Editing part of a document
+
+    func contains(_ slug: String) -> Bool { used[slug] != nil }
+
+    /// Whether every other heading would keep its anchor without this one.
+    func canRemove(_ heading: Heading) -> Bool {
+        guard heading.id == heading.base, used[heading.base] == 0 else { return false }
+        // "a-1" may have kept a second "a" from taking that name.
+        let digits = heading.base.reversed().prefix { ("0"..."9").contains($0) }.count
+        let stem = heading.base.dropLast(digits)
+        return digits == 0 || !stem.hasSuffix("-") || used[String(stem.dropLast())] == nil
+    }
+
+    mutating func replace(_ old: [String], with new: [String]) {
+        for slug in old { used[slug] = nil }
+        for slug in new { used[slug] = 0 }
     }
 
     private mutating func unique(_ base: String) -> String {
@@ -26,7 +51,12 @@ struct HeadingSlugs {
     static func slug(_ title: String) -> String {
         var out = String.UnicodeScalarView()
         for u in title.lowercased().unicodeScalars {
-            if u == " " { out.append("-") } else if u == "-" || u == "_" || CharacterSet.alphanumerics.contains(u) { out.append(u) }
+            switch u {
+            case " ": out.append("-")
+            case "a"..."z", "0"..."9", "-", "_": out.append(u)
+            case "\u{80}"... where CharacterSet.alphanumerics.contains(u): out.append(u)
+            default: break
+            }
         }
         return String(out)
     }

@@ -25,6 +25,8 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     /// The argument is false when another program made the change.
     var onEdit: (_ byUser: Bool) -> Void = { _ in }
     private(set) var editCount = 0
+    /// The lines changed since `takeEdits` was last called.
+    private var edits: LineChange?
     var onScroll: () -> Void = {}
     /// The user is working in this pane, so it should lead scroll sync.
     var onUserInput: () -> Void = {}
@@ -85,7 +87,20 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
     /// Nil while an input method is composing, because that text is not final.
     func snapshot() -> TextSnapshot? {
-        textView.hasMarkedText() ? nil : TextSnapshot(copying: storage.mutableString)
+        isComposing ? nil : TextSnapshot(copying: storage.mutableString)
+    }
+
+    /// Lines past the end are left out.
+    func snapshot(ofLines lines: Range<Int>) -> TextSnapshot {
+        let start = index.start(of: lines.lowerBound), end = index.start(of: lines.upperBound)
+        return TextSnapshot(copying: storage.mutableString, range: NSRange(location: start, length: end - start))
+    }
+
+    var isComposing: Bool { textView.hasMarkedText() }
+
+    func takeEdits() -> LineChange? {
+        defer { edits = nil }
+        return edits
     }
 
     public func load(_ text: String) {
@@ -157,6 +172,16 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
             isColored.replaceSubrange(change.replaced, with: repeatElement(false, count: change.insertedCount))
         }
         for line in change.dirty { isColored[line] = false }
+        let edit = LineChange(old: change.replaced, newCount: change.insertedCount)
+        edits = edits?.followed(by: edit) ?? edit
+    }
+
+    /// Lets AppKit check the fonts of all the text, for characters that need another one. It does that lazily, and
+    /// until it has reached the end of the text once, every key makes it check the next 64 K characters again.
+    /// The first call takes a few milliseconds per MB, later ones nothing.
+    func finishCheckingFonts() {
+        guard storage.length <= 2_000_000 else { return } // too long a stall
+        storage.ensureAttributesAreFixed(in: NSRange(location: 0, length: storage.length))
     }
 
     // MARK: Highlighting

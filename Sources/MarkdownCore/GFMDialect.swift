@@ -10,7 +10,8 @@ public struct GFMDialect: Dialect {
 
     public init() {}
 
-    private static let options = CMARK_OPT_FOOTNOTES | CMARK_OPT_UNSAFE | CMARK_OPT_GITHUB_PRE_LANG | CMARK_OPT_VALIDATE_UTF8
+    // Not CMARK_OPT_VALIDATE_UTF8: `TextSnapshot` makes only valid UTF-8.
+    private static let options = CMARK_OPT_FOOTNOTES | CMARK_OPT_UNSAFE | CMARK_OPT_GITHUB_PRE_LANG
 
     // Process-wide and immutable once registered.
     nonisolated(unsafe) private static let extensions: [UnsafeMutablePointer<cmark_syntax_extension>] = {
@@ -20,20 +21,62 @@ public struct GFMDialect: Dialect {
     }()
 
     public func render(_ utf8: UnsafeBufferPointer<UInt8>) -> RenderedDocument {
-        let lineCount = 1 + Self.newlines(in: utf8[...])
+        let (lineCount, definitionLines) = Self.scanLines(utf8)
         let front = Frontmatter.length(in: utf8)
         let body = UnsafeBufferPointer(rebasing: utf8[front.bytes...])
+        guard var builder = build(body, firstLine: front.lines) else { return .empty }
+        var document = RenderedDocument(blocks: builder.finish(lineCount: lineCount), lineCount: lineCount)
+        document.bodyStart = front.lines
+        document.definitionLines = definitionLines
+        document.slugs = builder.slugs
+        document.isCutShort = builder.truncated
+        return document
+    }
 
-        guard let parser = cmark_parser_new(Self.options) else { return .empty }
+    public func render(_ utf8: UnsafeBufferPointer<UInt8>, for region: EditRegion, in document: RenderedDocument) -> BlockPatch? {
+        let start = region.oldLines.lowerBound, end = region.oldLines.upperBound + region.delta
+        if start == 0, utf8.starts(with: "---".utf8) { return nil } // may become frontmatter
+        if start > document.bodyStart, utf8.starts(with: "\u{FEFF}".utf8) { return nil } // cmark skips this at the start of a text
+        guard Self.scanLines(utf8).definitions.isEmpty else { return nil }
+
+        let old = document.blocks[region.blocks]
+        let headings = old.flatMap(\.headings)
+        let part = Builder.Part(endLine: region.endsAtBlock ? end : nil,
+                                mayUseDefinitions: !document.definitionLines.isEmpty, document: document.slugs, headings: headings[...])
+        guard var builder = build(utf8, firstLine: start, part: part), let part = builder.part,
+              !builder.truncated, !part.dependsOnRest, part.endLine == nil || part.reachedEnd,
+              builder.html.isSelfContained, builder.firstFootnoteLine == .max else { return nil }
+        let removed = part.removed + part.headings
+        guard removed.allSatisfy(document.slugs.canRemove) else { return nil }
+
+        let blocks = builder.finish(lineCount: end)
+        var splice = BlockSplice(from: Array(old), to: blocks)
+        splice?.start += region.blocks.lowerBound
+        return BlockPatch(region: region, blocks: blocks, removedSlugs: removed.map(\.id), addedSlugs: part.added, splice: splice)
+    }
+
+    private func build(_ body: UnsafeBufferPointer<UInt8>, firstLine: Int, part: Builder.Part? = nil) -> Builder? {
+        guard let parser = cmark_parser_new(Self.options) else { return nil }
         defer { cmark_parser_free(parser) }
         for ext in Self.extensions { cmark_parser_attach_syntax_extension(parser, ext) }
         body.withMemoryRebound(to: CChar.self) { cmark_parser_feed(parser, $0.baseAddress, $0.count) }
-        guard let root = cmark_parser_finish(parser) else { return .empty }
+        guard let root = cmark_parser_finish(parser) else { return nil }
         defer { cmark_node_free(root) }
-
-        var builder = Builder(active: cmark_parser_get_syntax_extensions(parser), firstLine: front.lines, budget: maxHTMLBytes)
+        var builder = Builder(active: cmark_parser_get_syntax_extensions(parser), firstLine: firstLine, budget: maxHTMLBytes, part: part)
         builder.build(root)
-        return RenderedDocument(blocks: builder.finish(lineCount: lineCount), lineCount: lineCount)
+        return builder
+    }
+
+    /// Counts lines, and finds those with "]:", without which nothing can be a link or footnote definition.
+    private static func scanLines(_ utf8: UnsafeBufferPointer<UInt8>) -> (count: Int, definitions: [Int]) {
+        var line = 0, from = 0, definitions: [Int] = []
+        while from < utf8.count, let hit = memmem(utf8.baseAddress! + from, utf8.count - from, "]:", 2) {
+            let at = UnsafeRawPointer(hit) - UnsafeRawPointer(utf8.baseAddress!)
+            line += newlines(in: utf8[from..<at])
+            definitions.append(line)
+            from = at + 2
+        }
+        return (1 + line + newlines(in: utf8[from...]), definitions)
     }
 
     static func newlines(in bytes: Slice<UnsafeBufferPointer<UInt8>>) -> Int {
@@ -47,9 +90,39 @@ public struct GFMDialect: Dialect {
     private struct Builder {
         typealias Node = UnsafeMutablePointer<cmark_node>
 
+        /// Set when rendering part of a document. Notes anything that depends on the rest or affects it.
+        struct Part {
+            /// Stop at the block that starts on this line.
+            let endLine: Int?
+            let mayUseDefinitions: Bool
+            let document: HeadingSlugs
+            /// Headings in the old version of this part that have not turned up again.
+            var headings: ArraySlice<HeadingSlugs.Heading>
+            var removed: [HeadingSlugs.Heading] = []
+            var added: [String] = []
+            var reachedEnd = false
+            var dependsOnRest = false
+
+            /// Headings that were here before keep their anchors. A new one must be the only one of its name.
+            /// Compares bytes, as `Block.rendersSame` does.
+            mutating func heading(titled title: String) -> HeadingSlugs.Heading? {
+                let base = HeadingSlugs.slug(title)
+                if base.isEmpty { return nil }
+                if let i = headings.firstIndex(where: { $0.base.utf8.elementsEqual(base.utf8) }) {
+                    removed += headings[..<i]
+                    headings = headings[i...]
+                    return headings.removeFirst()
+                }
+                if document.contains(base) || added.contains(base) { dependsOnRest = true }
+                added.append(base)
+                return HeadingSlugs.Heading(base: base, id: base)
+            }
+        }
+
         let active: UnsafeMutablePointer<cmark_llist>?
         let firstLine: Int
         var budget: Int
+        var part: Part?
         var blocks: [Block] = []
         var slugs = HeadingSlugs()
         var html = HTMLPairing()
@@ -70,9 +143,10 @@ public struct GFMDialect: Dialect {
                 // A table that directly follows paragraph text: cmark reports the paragraph at line 0 and the
                 // table at the paragraph's first line. The table's own row count recovers the split.
                 let reported = Int(cmark_node_get_start_line(node))
-                var start = line(Int32(reported))
+                var start = line(Int32(reported)), startsAlone = true
                 if let paragraph = orphanParagraph {
                     orphanParagraph = nil
+                    startsAlone = false
                     blocks[paragraph].startLine = start
                     start = max(start, line(cmark_node_get_end_line(node) - Self.childCount(node)))
                 } else if reported == 0 {
@@ -80,16 +154,26 @@ public struct GFMDialect: Dialect {
                     start = blocks.last?.startLine ?? firstLine
                 }
 
+                if let end = part?.endLine, start == end {
+                    part!.reachedEnd = startsAlone
+                    return
+                }
+
                 guard var text = render(node) else { break }
+                var heading: HeadingSlugs.Heading?
                 if type == CMARK_NODE_HEADING {
-                    text = slugs.addID(to: text, title: Self.plainText(node))
+                    let title = Self.plainText(node)
+                    heading = part == nil ? slugs.heading(titled: title) : part!.heading(titled: title)
+                    if let heading { text = HeadingSlugs.addID(heading.id, to: text) }
                 } else if type == CMARK_NODE_BLOCK_QUOTE {
                     text = Alert.convert(text)
                 } else if type == CMARK_NODE_HTML_BLOCK {
                     html.scan(text, block: blocks.count)
                 }
-                if type != CMARK_NODE_HTML_BLOCK, html.hasOpenElement { scanInlineHTML(node) }
-                blocks.append(Block(html: text, startLine: start))
+                if type != CMARK_NODE_HTML_BLOCK, html.hasOpenElement || part != nil { scanInlineHTML(node) }
+                if part?.mayUseDefinitions == true, Self.hasLooseBracket(node) { part?.dependsOnRest = true }
+                blocks.append(Block(html: text, startLine: start, headings: heading.map { [$0] } ?? []))
+                blocks[blocks.count - 1].startsAlone = startsAlone
                 // Leaves only the footnotes in the tree, so that they can be rendered together below.
                 cmark_node_free(node)
             }
@@ -123,10 +207,15 @@ public struct GFMDialect: Dialect {
             let text = String(decoding: UnsafeRawBufferPointer(start: raw, count: length), as: UTF8.self)
             // In a list with blank lines cmark puts the checkbox before the paragraph, on a line of its own.
             let box = " disabled=\"\" /> \n<p>"
-            guard strstr(raw, box) != nil else { return text }
+            guard Self.mayHoldCheckbox(node), strstr(raw, box) != nil else { return text }
             return ["<input type=\"checkbox\"", "<input type=\"checkbox\" checked=\"\""].reduce(text) {
                 $0.replacingOccurrences(of: "<li>" + $1 + box, with: "<li><p>" + $1 + " disabled=\"\" /> ")
             }
+        }
+
+        /// Searching every block for one costs more than making its string.
+        private static func mayHoldCheckbox(_ node: Node) -> Bool {
+            [CMARK_NODE_LIST, CMARK_NODE_BLOCK_QUOTE, CMARK_NODE_HTML_BLOCK, CMARK_NODE_DOCUMENT].contains(cmark_node_get_type(node))
         }
 
         /// An element opened by an HTML block may be closed in the middle of a later paragraph.
@@ -142,6 +231,19 @@ public struct GFMDialect: Dialect {
                 if type == CMARK_NODE_HTML_INLINE || type == CMARK_NODE_HTML_BLOCK, let s = cmark_node_get_literal(n) {
                     html.scanInline(String(cString: s), block: blocks.count)
                 }
+            }
+        }
+
+        /// Brackets that did not make a link or footnote here would if they named a definition elsewhere.
+        private static func hasLooseBracket(_ node: Node) -> Bool {
+            guard let iterator = cmark_iter_new(node) else { return true }
+            defer { cmark_iter_free(iterator) }
+            while true {
+                let event = cmark_iter_next(iterator)
+                if event == CMARK_EVENT_DONE { return false }
+                guard event == CMARK_EVENT_ENTER, let n = cmark_iter_get_node(iterator), cmark_node_get_type(n) == CMARK_NODE_TEXT,
+                      let s = cmark_node_get_literal(n) else { continue }
+                if strchr(s, 93) != nil || strstr(s, "[^") != nil { return true }
             }
         }
 

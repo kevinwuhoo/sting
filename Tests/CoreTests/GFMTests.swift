@@ -86,11 +86,22 @@ private func html(_ s: String) -> String { render(s).blocks.map(\.html).joined()
         let out = html("- [ ] a\n\n- [x] b\n")
         #expect(out.contains("<li><p><input type=\"checkbox\" disabled=\"\" /> a</p>"))
         #expect(out.contains("<li><p><input type=\"checkbox\" checked=\"\" disabled=\"\" /> b</p>"))
+        #expect(html("x[^1]\n\n[^1]: n\n\n    - [ ] a\n\n    - b\n").contains("<li><p><input type=\"checkbox\" disabled=\"\" /> a</p>"))
     }
 
     @Test func unusualHeadings() {
         #expect(html("# Project [![Build](b.svg)](https://x.y)").contains("id=\"project-\""))
         #expect(html("# \u{301}abc").hasPrefix("<h1 id="))
+    }
+
+    /// ASCII takes a shorter way; it must agree with the general rule.
+    @Test func slugsKeepLettersDigitsAndMarks() {
+        for u in (0...0x10FFFF).lazy.compactMap(Unicode.Scalar.init) where u.value < 0x3000 || u.value % 7 == 0 {
+            let expected = String(String.UnicodeScalarView(String(u).lowercased().unicodeScalars.compactMap {
+                $0 == " " ? "-" : $0 == "-" || $0 == "_" || CharacterSet.alphanumerics.contains($0) ? $0 : nil
+            }))
+            #expect(HeadingSlugs.slug(String(u)) == expected)
+        }
     }
 
     @Test func oversizedOutputIsCutShortWithANotice() {
@@ -134,6 +145,24 @@ private func html(_ s: String) -> String { render(s).blocks.map(\.html).joined()
         #expect(String(decoding: bytes(s), as: UTF8.self) == "a\u{FFFD}b\u{FFFD}c\u{FFFD}")
     }
 
+    /// The parser is told not to check, so these must be the bytes of a valid string whatever the text holds.
+    @Test func randomUnitsMatchTheStandardLibrary() {
+        var r = Corpus.Random(seed: 5)
+        for _ in 0..<5_000 {
+            let units = (0..<Int.random(in: 0...40, using: &r)).map { _ -> UInt16 in
+                switch Int.random(in: 0..<6, using: &r) {
+                case 0: .random(in: 0xD800..<0xDC00, using: &r)
+                case 1: .random(in: 0xDC00..<0xE000, using: &r)
+                case 2: [0, 13, 0x301, 0x200D, 0xFE0F, 0xFEFF, 0xFFFE, 0xFFFF].randomElement(using: &r)!
+                case 3: .random(in: .min ... .max, using: &r)
+                default: .random(in: 32..<127, using: &r)
+                }
+            }
+            let expected = String(decoding: units, as: UTF16.self).utf8.map { $0 == 13 ? 32 : $0 }
+            #expect(bytes(NSString(characters: units, length: units.count)) == expected)
+        }
+    }
+
     @Test func strayCarriageReturnIsNotALineBreak() {
         #expect(bytes("a\rb\nc") == Array("a b\nc".utf8))
     }
@@ -148,6 +177,11 @@ private func html(_ s: String) -> String { render(s).blocks.map(\.html).joined()
         #expect((s.start, s.removed, s.inserted) == (2, 1, ["X", "Y"]))
         let repeated = BlockSplice(from: blocks("aaa"), to: blocks("aaaa"))!
         #expect((repeated.start, repeated.removed, repeated.inserted.count) == (3, 0, 1))
+    }
+
+    @Test func seesAChangeOfUnicodeSpelling() {
+        let composed = [Block(html: "\u{E9}", startLine: 0)], decomposed = [Block(html: "e\u{301}", startLine: 0)]
+        #expect(BlockSplice(from: composed, to: decomposed) != nil)
     }
 
     @Test func randomSplicesReproduceTheTarget() {
