@@ -1,0 +1,148 @@
+import AppKit
+import MarkdownCore
+import WebKit
+
+/// The rendered pane. Loads one page, then patches the blocks that changed.
+public final class PreviewView: WKWebView, WKNavigationDelegate {
+    struct OutOfStep: Error {}
+
+    private static let world = WKContentWorld.world(name: "app")
+    private let files = PreviewSchemeHandler()
+    private var pageLoad: CheckedContinuation<Void, any Error>?
+    private var allowsPageLoad = false
+
+    var onScroll: (BlockPosition) -> Void = { _ in }
+    var onUserInput: () -> Void = {}
+    /// WebKit's process died, and the page with it.
+    var onCrash: () -> Void = {}
+    var onOpenDocument: (URL) -> Void = { _ in }
+
+    public init() {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        // Covers scripts in the document. Ours run in their own world and are unaffected.
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
+        configuration.setURLSchemeHandler(files, forURLScheme: PreviewSchemeHandler.scheme)
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: PreviewPage.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.world))
+        super.init(frame: .zero, configuration: configuration)
+        configuration.userContentController.add(ScrollMessages(self), contentWorld: Self.world, name: "scrolled")
+        navigationDelegate = self
+        underPageBackgroundColor = .textBackgroundColor
+        setAccessibilityLabel("Preview")
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
+
+    // MARK: Content
+
+    func loadPage(folder: URL?, allowsRemoteImages: Bool) async throws {
+        files.folder = folder
+        files.allowsRemoteImages = allowsRemoteImages
+        pageLoad?.resume(throwing: CancellationError())
+        try await withCheckedThrowingContinuation { continuation in
+            pageLoad = continuation
+            allowsPageLoad = true
+            load(URLRequest(url: files.pageURL))
+        }
+    }
+
+    private func finishPageLoad(_ result: Result<Void, any Error>) {
+        pageLoad?.resume(with: result)
+        pageLoad = nil
+    }
+
+    /// Returns once the change is in the page and laid out. Throws if the page did not hold `count` blocks.
+    func apply(_ splice: BlockSplice, toBlockCount count: Int, revealing position: BlockPosition?) async throws {
+        // Show the first screen of a long document before sending the rest.
+        var sent = 0, removed = splice.removed, count = count
+        repeat {
+            let size = sent == 0 && splice.inserted.count > 200 ? 40 : 2_000
+            let chunk = Array(splice.inserted[sent..<min(sent + size, splice.inserted.count)])
+            let isLast = sent + chunk.count == splice.inserted.count
+            let reveal: Any = position.flatMap { isLast ? [$0.block, $0.fraction] as [Any] : nil } ?? NSNull()
+            let applied = try await call("return preview.splice(count, start, removed, html, reveal)", [
+                "count": count, "start": splice.start + sent, "removed": removed, "html": chunk, "reveal": reveal,
+            ])
+            guard applied as? Bool == true else { throw OutOfStep() }
+            count += chunk.count - removed
+            removed = 0
+            sent += chunk.count
+        } while sent < splice.inserted.count
+    }
+
+    /// False when the page holds different blocks from the ones `position` refers to.
+    func scroll(to position: BlockPosition, blockCount: Int) async -> Bool {
+        let done = try? await call("return preview.scrollToBlock(count, block, fraction)",
+                                   ["count": blockCount, "block": position.block, "fraction": position.fraction])
+        return done as? Bool ?? false
+    }
+
+    @discardableResult
+    func call(_ script: String, _ arguments: [String: Any] = [:]) async throws -> Any? {
+        try await callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: Self.world)
+    }
+
+    // MARK: User input
+
+    public override func scrollWheel(with event: NSEvent) { onUserInput(); super.scrollWheel(with: event) }
+    public override func mouseDown(with event: NSEvent) { onUserInput(); super.mouseDown(with: event) }
+    public override func keyDown(with event: NSEvent) { onUserInput(); super.keyDown(with: event) }
+
+    /// The content controller retains its handlers, so it must not hold the view itself.
+    private final class ScrollMessages: NSObject, WKScriptMessageHandler {
+        weak var view: PreviewView?
+        init(_ view: PreviewView) { self.view = view }
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard let p = message.body as? [Double], p.count == 2 else { return }
+            view?.onScroll(BlockPosition(block: Int(p[0]), fraction: p[1]))
+        }
+    }
+
+    // MARK: Navigation
+
+    public func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+        guard let url = action.request.url else { return decisionHandler(.cancel) }
+        if allowsPageLoad, url == files.pageURL {
+            allowsPageLoad = false
+            return decisionHandler(.allow)
+        }
+        guard action.navigationType == .linkActivated else { return decisionHandler(.cancel) }
+        if url.fragment != nil, url.absoluteString.prefix(while: { $0 != "#" }) == files.pageURL.absoluteString {
+            return decisionHandler(.allow) // a heading in this document
+        }
+        decisionHandler(.cancel)
+        open(url)
+    }
+
+    private func open(_ url: URL) {
+        switch url.scheme?.lowercased() {
+        case "http", "https", "mailto":
+            NSWorkspace.shared.open(url)
+        case PreviewSchemeHandler.scheme where url.host() != PreviewSchemeHandler.host:
+            // "//example.com/page" takes on the page's scheme, which on the web would be https.
+            var web = URLComponents(url: url, resolvingAgainstBaseURL: true)
+            web?.scheme = "https"
+            if let web = web?.url { NSWorkspace.shared.open(web) }
+        case PreviewSchemeHandler.scheme where files.folder != nil:
+            let file = URL(filePath: url.path(percentEncoded: false))
+            guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return NSSound.beep() }
+            if ["md", "markdown", "mdown", "mkd", "txt"].contains(file.pathExtension.lowercased()) {
+                onOpenDocument(file)
+            } else {
+                // Show it rather than open it: a document must not be able to launch things.
+                NSWorkspace.shared.activateFileViewerSelecting([file])
+            }
+        default:
+            NSSound.beep()
+        }
+    }
+
+    public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finishPageLoad(.success(())) }
+    public func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { finishPageLoad(.failure(error)) }
+    public func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { finishPageLoad(.failure(error)) }
+    public func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        finishPageLoad(.failure(CancellationError()))
+        onCrash()
+    }
+}

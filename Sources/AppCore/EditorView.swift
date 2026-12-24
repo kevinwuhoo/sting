@@ -1,0 +1,331 @@
+import AppKit
+import DocumentIO
+import MarkdownCore
+import SourceHighlighting
+
+/// The source pane: a plain-text TextKit 1 view with highlighting applied only to visible lines.
+///
+/// TextKit 1 is deliberate. TextKit 2 estimates off-screen heights, which made scrolling to a source line
+/// miss, and scroll sync depends on that. Do not touch `textLayoutManager`.
+public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency NSTextStorageDelegate {
+    public let textView: SourceTextView
+    private let storage = NSTextStorage()
+    private let layoutManager = NSLayoutManager()
+    private let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
+
+    private(set) var index = LineIndex()
+    /// Whether each line's colours are current.
+    private var isColored: [Bool] = [false]
+    private var tokens: [Token] = []
+    private var isLoading = false
+    private var isColoring = false
+    private var isUpdating = false
+
+    /// The text changed through typing, paste, undo and so on.
+    /// The argument is false when another program made the change.
+    var onEdit: (_ byUser: Bool) -> Void = { _ in }
+    private(set) var editCount = 0
+    var onScroll: () -> Void = {}
+    /// The user is working in this pane, so it should lead scroll sync.
+    var onUserInput: () -> Void = {}
+    var documentUndoManager: UndoManager?
+
+    public init() {
+        layoutManager.allowsNonContiguousLayout = true
+        storage.addLayoutManager(layoutManager)
+        container.widthTracksTextView = true
+        layoutManager.addTextContainer(container)
+        textView = SourceTextView(frame: .zero, textContainer: container)
+        super.init(frame: NSRect(x: 0, y: 0, width: 500, height: 700))
+
+        textView.isRichText = false
+        textView.allowsUndo = true
+        textView.usesFindBar = true
+        textView.isIncrementalSearchingEnabled = true
+        textView.isAutomaticQuoteSubstitutionEnabled = false
+        textView.isAutomaticDashSubstitutionEnabled = false
+        textView.isAutomaticTextReplacementEnabled = false
+        textView.isAutomaticSpellingCorrectionEnabled = false
+        textView.isAutomaticLinkDetectionEnabled = false
+        textView.isAutomaticDataDetectionEnabled = false
+        textView.isContinuousSpellCheckingEnabled = false
+        textView.isGrammarCheckingEnabled = false
+        textView.textContainerInset = NSSize(width: 16, height: 16)
+        textView.isVerticallyResizable = true
+        textView.autoresizingMask = .width
+        textView.minSize = .zero
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        textView.frame = NSRect(origin: .zero, size: contentSize)
+        textView.typingAttributes = SyntaxTheme.base
+        textView.defaultParagraphStyle = SyntaxTheme.base[.paragraphStyle] as? NSParagraphStyle
+        textView.font = SyntaxTheme.font
+        textView.setAccessibilityLabel("Markdown source")
+
+        hasVerticalScroller = true
+        documentView = textView
+        textView.delegate = self
+        storage.delegate = self
+        textView.beforeDrawing = { [weak self] in self?.colorVisibleLines() }
+        textView.onUserInput = { [weak self] in self?.userWillScroll() }
+
+        contentView.postsBoundsChangedNotifications = true
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(didScroll), name: NSView.boundsDidChangeNotification, object: contentView)
+        textView.postsFrameChangedNotifications = true
+        center.addObserver(self, selector: #selector(heightChanged), name: NSView.frameDidChangeNotification, object: textView)
+        center.addObserver(self, selector: #selector(userWillScroll), name: NSScrollView.willStartLiveScrollNotification, object: self)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
+
+    // MARK: Text
+
+    public var text: String { storage.mutableString.copy() as! String }
+    var utf16Count: Int { storage.length }
+
+    /// Nil while an input method is composing, because that text is not final.
+    func snapshot() -> TextSnapshot? {
+        textView.hasMarkedText() ? nil : TextSnapshot(copying: storage.mutableString)
+    }
+
+    public func load(_ text: String) {
+        isLoading = true
+        storage.setAttributedString(NSAttributedString(string: text, attributes: SyntaxTheme.base))
+        isLoading = false
+        index.rebuild(length: storage.length, read: read)
+        isColored = Array(repeating: false, count: index.count)
+        textView.setSelectedRange(NSRange(location: 0, length: 0))
+        colorVisibleLines()
+    }
+
+    /// Swaps in new text by changing only the part that differs, so the caret, scroll position and undo survive.
+    func update(to new: String) {
+        let old = storage.mutableString.copy() as! NSString, new = new as NSString
+        let limit = min(old.length, new.length)
+        var prefix = old.commonPrefixLength(with: new, limit: limit)
+        var suffix = 0
+        while suffix < limit - prefix, old.character(at: old.length - 1 - suffix) == new.character(at: new.length - 1 - suffix) { suffix += 1 }
+        // Never cut a surrogate pair or a composed character in half.
+        if prefix < old.length { prefix = min(prefix, old.rangeOfComposedCharacterSequence(at: prefix).location) }
+        if prefix < new.length { prefix = min(prefix, new.rangeOfComposedCharacterSequence(at: prefix).location) }
+        while suffix > 0, UTF16.isTrailSurrogate(old.character(at: old.length - suffix)) { suffix -= 1 }
+        let range = NSRange(location: prefix, length: old.length - prefix - suffix)
+        let replacement = new.substring(with: NSRange(location: prefix, length: new.length - prefix - suffix))
+        guard range.length > 0 || !replacement.isEmpty else { return }
+
+        isUpdating = true
+        defer { isUpdating = false }
+        textView.breakUndoCoalescing()
+        guard textView.shouldChangeText(in: range, replacementString: replacement) else { return }
+        storage.replaceCharacters(in: range, with: NSAttributedString(string: replacement, attributes: SyntaxTheme.base))
+        textView.didChangeText()
+        textView.breakUndoCoalescing()
+    }
+
+    private var read: LineIndex.Reader {
+        let string = storage.mutableString
+        return { string.getCharacters($2, range: NSRange(location: $0, length: $1)) }
+    }
+
+    public func undoManager(for view: NSTextView) -> UndoManager? { documentUndoManager }
+
+    /// Memory always holds LF. `SourceTextView.readSelection` handles paste; this catches any other way in.
+    public func textView(_ view: NSTextView, shouldChangeTextIn range: NSRange, replacementString: String?) -> Bool {
+        guard let replacementString, replacementString.utf8.contains(13) else { return true }
+        view.insertText(TextFile.normalizingLineEndings(replacementString), replacementRange: range)
+        return false
+    }
+
+    public func textDidChange(_ notification: Notification) {
+        editCount += 1
+        colorVisibleLines()
+        onEdit(!isUpdating)
+    }
+
+    /// Covers typing, clicking and Find. `scrollRangeToVisible` would be no use as a signal, because TextKit also
+    /// calls it while refining layout.
+    public func textViewDidChangeSelection(_ notification: Notification) {
+        if !isLoading, !isUpdating { userWillScroll() }
+    }
+
+    /// Only bookkeeping happens here. Changing attributes at this point would widen the edited range and
+    /// make `NSTextView` move the caret.
+    public func textStorage(_ storage: NSTextStorage, willProcessEditing mask: NSTextStorageEditActions, range: NSRange, changeInLength delta: Int) {
+        guard !isLoading, mask.contains(.editedCharacters) else { return }
+        let change = index.edit(location: range.location, newLength: range.length, delta: delta, read: read)
+        if change.replaced.count != change.insertedCount {
+            isColored.replaceSubrange(change.replaced, with: repeatElement(false, count: change.insertedCount))
+        }
+        for line in change.dirty { isColored[line] = false }
+    }
+
+    // MARK: Highlighting
+
+    private func colorVisibleLines() {
+        guard !isColoring, !isLoading else { return }
+        isColoring = true
+        defer { isColoring = false }
+        let visible = visibleLines()
+        var line = visible.lowerBound
+        while line < visible.upperBound {
+            guard !isColored[line] else { line += 1; continue }
+            var end = line + 1
+            while end < visible.upperBound, !isColored[end] { end += 1 }
+            color(line..<end)
+            line = end
+        }
+    }
+
+    private func color(_ lines: Range<Int>) {
+        index.tokens(in: lines, read: read, into: &tokens)
+        let start = index.start(of: lines.lowerBound)
+        layoutManager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: NSRange(location: start, length: index.start(of: lines.upperBound) - start))
+        for token in tokens {
+            guard let color = SyntaxTheme.colors[token.kind] else { continue }
+            layoutManager.addTemporaryAttribute(.foregroundColor, value: color, forCharacterRange: NSRange(location: token.location, length: token.length))
+        }
+        for line in lines { isColored[line] = true }
+    }
+
+    private func visibleLines() -> Range<Int> {
+        let origin = textView.textContainerOrigin
+        let glyphs = layoutManager.glyphRange(forBoundingRect: textView.visibleRect.offsetBy(dx: -origin.x, dy: -origin.y), in: container)
+        let characters = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        return index.line(at: characters.location)..<index.line(at: max(characters.location, characters.upperBound - 1)) + 1
+    }
+
+    /// The colour shown at a character, for tests.
+    func color(at location: Int) -> NSColor? {
+        layoutManager.temporaryAttribute(.foregroundColor, atCharacterIndex: location, effectiveRange: nil) as? NSColor
+    }
+
+    // MARK: Scrolling by source line
+
+    @objc private func didScroll() {
+        colorVisibleLines()
+        onScroll()
+    }
+
+    /// The line this pane was last told to show, held until the user scrolls here.
+    private var heldLine: Double?
+
+    @objc private func userWillScroll() {
+        heldLine = nil
+        onUserInput()
+    }
+
+    /// TextKit refines its height estimates in the background, which would let a synced position drift.
+    @objc private func heightChanged() {
+        guard heldLine != nil else { return }
+        DispatchQueue.main.async { [weak self] in // not during layout, which is when this arrives
+            guard let self, let heldLine else { return }
+            scroll(toSyncLine: heldLine)
+        }
+    }
+
+    public override func scrollWheel(with event: NSEvent) {
+        userWillScroll()
+        super.scrollWheel(with: event)
+    }
+
+    private var maxScroll: CGFloat { max(0, textView.frame.height - contentView.bounds.height) }
+
+    /// The source line at the sync point.
+    ///
+    /// The sync point slides from the top of the viewport to the bottom as the document scrolls from start to
+    /// end. Both panes use the same rule, so they reach their ends together without special cases.
+    var syncLine: Double {
+        guard maxScroll > 0 else { return 0 }
+        let scroll = min(max(contentView.bounds.minY, 0), maxScroll)
+        return line(atY: scroll * textView.frame.height / maxScroll)
+    }
+
+    func scroll(toSyncLine line: Double) {
+        heldLine = line
+        // Heights far from the viewport are estimates until something looks there, and scrolling makes TextKit
+        // look. Correct the position until it stops moving; one extra pass is usually enough.
+        for _ in 0..<5 {
+            let y = self.y(ofLine: line)
+            guard maxScroll > 0 else { return }
+            let target = min(max(y * maxScroll / textView.frame.height, 0), maxScroll).rounded()
+            if abs(contentView.bounds.minY - target) <= 1 { break }
+            contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: target))
+        }
+        reflectScrolledClipView(contentView)
+    }
+
+    /// The caret's line, unless the user has scrolled it out of view.
+    var visibleCaretLine: Int? {
+        let line = index.line(at: textView.selectedRange().location)
+        return visibleLines().contains(line) ? line : nil
+    }
+
+    public var lineCount: Int { index.count }
+
+    func line(atY y: CGFloat) -> Double {
+        if y <= textView.textContainerOrigin.y { return 0 }
+        if y >= textView.frame.height - textView.textContainerInset.height { return Double(index.count) }
+        let point = NSPoint(x: 1, y: y - textView.textContainerOrigin.y)
+        let glyph = layoutManager.glyphIndex(for: point, in: container)
+        let line = index.line(at: layoutManager.characterIndexForGlyph(at: glyph))
+        let frame = self.frame(ofLine: line)
+        return Double(line) + Double(min(max((point.y - frame.minY) / max(frame.height, 1), 0), 1))
+    }
+
+    func y(ofLine line: Double) -> CGFloat {
+        if line <= 0 { return 0 }
+        if line >= Double(index.count) { return textView.frame.height }
+        let frame = self.frame(ofLine: Int(line))
+        return frame.minY + frame.height * CGFloat(line - line.rounded(.down)) + textView.textContainerOrigin.y
+    }
+
+    /// A source line's rectangle in container coordinates, covering all of its wrapped rows.
+    private func frame(ofLine line: Int) -> NSRect {
+        let start = index.start(of: line), length = index.start(of: line + 1) - start
+        guard length > 0 else { return layoutManager.extraLineFragmentRect }
+        let glyphs = layoutManager.glyphRange(forCharacterRange: NSRange(location: start, length: length), actualCharacterRange: nil)
+        guard glyphs.length > 0 else { return .zero }
+        let first = layoutManager.lineFragmentRect(forGlyphAt: glyphs.location, effectiveRange: nil)
+        return first.union(layoutManager.lineFragmentRect(forGlyphAt: glyphs.upperBound - 1, effectiveRange: nil))
+    }
+}
+
+public final class SourceTextView: NSTextView {
+    fileprivate var onUserInput: () -> Void = {}
+    fileprivate var beforeDrawing: () -> Void = {}
+
+    public override func viewWillDraw() {
+        beforeDrawing()
+        super.viewWillDraw()
+    }
+
+    public override func keyDown(with event: NSEvent) { onUserInput(); super.keyDown(with: event) }
+    public override func mouseDown(with event: NSEvent) { onUserInput(); super.mouseDown(with: event) }
+    public override func performFindPanelAction(_ sender: Any?) { onUserInput(); super.performFindPanelAction(sender) }
+
+    /// Cleans up line endings before AppKit starts the paste, so that rectangular selections and undo work as usual.
+    public override func readSelection(from pasteboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+        guard let text = pasteboard.string(forType: type), text.utf8.contains(13) else {
+            return super.readSelection(from: pasteboard, type: type)
+        }
+        let clean = NSPasteboard.withUniqueName()
+        defer { clean.releaseGlobally() }
+        clean.setString(TextFile.normalizingLineEndings(text), forType: type)
+        return super.readSelection(from: clean, type: type)
+    }
+
+    /// Committing a composition may leave the text unchanged, so AppKit sends no change notification.
+    public override func unmarkText() {
+        let wasComposing = hasMarkedText()
+        super.unmarkText()
+        if wasComposing { didChangeText() }
+    }
+}
+
+private extension NSString {
+    func commonPrefixLength(with other: NSString, limit: Int) -> Int {
+        var i = 0
+        while i < limit, character(at: i) == other.character(at: i) { i += 1 }
+        return i
+    }
+}

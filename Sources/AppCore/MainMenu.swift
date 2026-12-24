@@ -1,0 +1,96 @@
+import AppKit
+
+@MainActor enum MainMenu {
+    static func make(recents: any NSMenuDelegate) -> NSMenu {
+        let name = "Markdown Editor"
+        let main = NSMenu()
+
+        add(to: main, name, [
+            item("About \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            .separator(),
+            item("Hide \(name)", #selector(NSApplication.hide(_:)), "h"),
+            item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+            item("Show All", #selector(NSApplication.unhideAllApplications(_:))),
+            .separator(),
+            item("Quit \(name)", #selector(NSApplication.terminate(_:)), "q"),
+        ])
+
+        let openRecent = NSMenuItem(title: "Open Recent", action: nil, keyEquivalent: "")
+        openRecent.submenu = NSMenu(title: "Open Recent")
+        openRecent.submenu?.delegate = recents
+        add(to: main, "File", [
+            item("New", #selector(NSDocumentController.newDocument(_:)), "n"),
+            item("Open…", #selector(NSDocumentController.openDocument(_:)), "o"),
+            openRecent,
+            .separator(),
+            item("Close", #selector(NSWindow.performClose(_:)), "w"),
+            item("Save…", #selector(NSDocument.save(_:)), "s"),
+            item("Duplicate", #selector(NSDocument.duplicate(_:)), "S"),
+            item("Rename…", #selector(NSDocument.rename(_:))),
+            item("Move To…", #selector(NSDocument.move(_:))),
+            item("Revert to Saved", #selector(NSDocument.revertToSaved(_:))),
+            .separator(),
+            item("Convert to UTF-8", #selector(MarkdownDocument.convertToUTF8(_:))),
+        ])
+
+        func find(_ title: String, _ action: NSTextFinder.Action, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+            let i = item(title, #selector(NSTextView.performFindPanelAction(_:)), key, modifiers)
+            i.tag = action.rawValue
+            return i
+        }
+        let findMenu = NSMenuItem(title: "Find", action: nil, keyEquivalent: "")
+        findMenu.submenu = NSMenu(title: "Find")
+        findMenu.submenu?.items = [
+            find("Find…", .showFindInterface, "f"),
+            find("Find and Replace…", .showReplaceInterface, "f", [.command, .option]),
+            find("Find Next", .nextMatch, "g"),
+            find("Find Previous", .previousMatch, "G"),
+            find("Use Selection for Find", .setSearchString, "e"),
+        ]
+        add(to: main, "Edit", [
+            item("Undo", Selector(("undo:")), "z"),
+            item("Redo", Selector(("redo:")), "Z"),
+            .separator(),
+            item("Cut", #selector(NSText.cut(_:)), "x"),
+            item("Copy", #selector(NSText.copy(_:)), "c"),
+            item("Paste", #selector(NSText.paste(_:)), "v"),
+            item("Select All", #selector(NSText.selectAll(_:)), "a"),
+            .separator(),
+            findMenu,
+            item("Check Spelling While Typing", #selector(NSTextView.toggleContinuousSpellChecking(_:))),
+        ])
+
+        add(to: main, "View", DocumentWindowController.Layout.allCases.map { layout in
+            let i = item(layout.title, #selector(DocumentWindowController.changeLayout(_:)), "\(layout.rawValue + 1)")
+            i.tag = layout.rawValue
+            return i
+        } + [
+            .separator(),
+            item("Sync Scrolling", #selector(DocumentWindowController.toggleSyncScrolling(_:))),
+            item("Load Remote Images", #selector(DocumentWindowController.toggleRemoteImages(_:))),
+            .separator(),
+            item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+        ])
+
+        NSApp.windowsMenu = add(to: main, "Window", [
+            item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item("Zoom", #selector(NSWindow.performZoom(_:))),
+        ])
+        return main
+    }
+
+    @discardableResult private static func add(to main: NSMenu, _ title: String, _ items: [NSMenuItem]) -> NSMenu {
+        let top = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        let menu = NSMenu(title: title)
+        menu.items = items
+        top.submenu = menu
+        main.addItem(top)
+        return menu
+    }
+
+    private static func item(_ title: String, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        i.keyEquivalentModifierMask = modifiers
+        return i
+    }
+}
