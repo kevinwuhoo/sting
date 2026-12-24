@@ -50,12 +50,48 @@ private func html(_ s: String) -> String { render(s).blocks.map(\.html).joined()
         #expect(render("One[^a].\n\n[^a]: First").blocks.last!.startLine == 2)
     }
 
-    @Test func frontmatterIsHiddenButLinesStillCount() {
-        let doc = render("---\ntitle: x\n---\n\n# Hello")
-        #expect(doc.blocks.count == 1)
-        #expect(doc.blocks[0].startLine == 4)
-        #expect(html("---\n\ntext\n\n---").contains("<hr"))
-        #expect(html("---\nno closing fence").contains("<hr"))
+    @Test func frontmatterIsABlockOfItsOwn() {
+        let doc = render("---\ntitle: x\n---\n\n# Hello\n\ntext[^1]\n\n[^1]: note")
+        #expect(doc.blocks.map(\.startLine) == [0, 4, 6, 8])
+        #expect(doc.blocks[0].html == "<table class=\"frontmatter\">\n<tr><th scope=\"row\">title</th><td>x</td></tr>\n</table>\n")
+        #expect(doc.position(forLine: 2) == BlockPosition(block: 0, fraction: 0.5))
+        #expect(render("---\ntitle: x\n---").blocks.count == 1)
+    }
+
+    @Test(arguments: [
+        ("a: 1\n\nb: 'two words'\nc:\nd e: \"x\"", ["a", "1", "b", "two words", "c", "", "d e", "x"]),
+        ("url: https://a.b/c?d#e\ntime: 10:30\nn: -5\r", ["url", "https://a.b/c?d#e", "time", "10:30", "n", "-5"]),
+        ("tags: [a, 'b c']\nnone: []", ["tags", "<ul><li>a</li><li>b c</li></ul>", "none", "<ul></ul>"]),
+        ("tags:\n- a\n- b\nmore:\n  - c", ["tags", "<ul><li>a</li><li>b</li></ul>", "more", "<ul><li>c</li></ul>"]),
+        ("日本: <b>&\"", ["日本", "&lt;b>&amp;&quot;".replacingOccurrences(of: ">", with: "&gt;")]),
+    ])
+    func simpleFrontmatterIsATable(yaml: String, cells: [String]) {
+        let rows = stride(from: 0, to: cells.count, by: 2).map { "<tr><th scope=\"row\">\(cells[$0])</th><td>\(cells[$0 + 1])</td></tr>\n" }
+        #expect(html("---\n\(yaml)\n---") == "<table class=\"frontmatter\">\n" + rows.joined() + "</table>\n")
+    }
+
+    /// Whatever the table cannot show exactly is shown as it is, down to the last character.
+    @Test(arguments: [
+        "a: |\n  text", "a: >-\n  text", "a:\n  b: c", "a: &x 1", "a: *x", "a: !!str 1", "a: {b: c}", "a: [b, [c]]", "a: [b, ]", "a: [b", "a: b # note",
+        "# note\na: b", "a: b\n  more", "a: b\n- c", "a:\n- b\n  - c", "a:\n- b: c", "a:\n- - b", "a:\n-", "a: \"b\\n\"", "a: 'it''s'", "a: \"b\" c", "a: b: c", "a: \"b",
+        "a: b\nplain", "a: b\n\n<script>x</script> & \"\u{338}<\u{338}\"",
+    ])
+    func otherFrontmatterIsShownAsItIs(yaml: String) {
+        let escaped = [("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"), ("\"", "&quot;")].reduce(yaml) { $0.replacingOccurrences(of: $1.0, with: $1.1, options: .literal) }
+        #expect(html("---\n\(yaml)\n---") == "<pre class=\"frontmatter\"><code>\(escaped)\n</code></pre>\n")
+    }
+
+    @Test(arguments: ["text", "\ntext\n", "# Title\n\ntext", "# Title", "- item: x", "**Note:** x", "https://a.b", "\na: b", "+++", "[a]: b", "1. a: b", "a:b"])
+    func contentBetweenTwoLinesIsMarkdown(content: String) {
+        #expect(html("---\n\(content)\n\n---\n\nend") == "<hr />\n" + html(content + "\n\n---\n\nend"))
+    }
+
+    @Test func hugeFrontmatterIsCutShort() {
+        var dialect = GFMDialect()
+        dialect.maxHTMLBytes = 200
+        func blocks(_ n: Int) -> [Block] { TextSnapshot(copying: "---\na: \(String(repeating: "&", count: n))\n---\n\nx" as NSString).withUTF8(dialect.render).blocks }
+        #expect(blocks(1).count == 2)
+        #expect(blocks(100).count == 1 && blocks(100)[0].html.contains("notice"))
     }
 
     @Test func headingsGetGitHubAnchors() {

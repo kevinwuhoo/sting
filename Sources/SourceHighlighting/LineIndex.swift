@@ -1,3 +1,5 @@
+import Frontmatter
+
 /// Where every line starts and which state it starts in, kept current as the text changes.
 ///
 /// An edit re-reads only the lines it touches, then continues only until the state matches what was stored.
@@ -13,8 +15,6 @@ public struct LineIndex: Sendable {
         /// Lines whose colours may have changed, in the new numbering. Includes the inserted ones.
         public var dirty: Range<Int>
     }
-
-    static let maxFrontmatterLines = 500
 
     private(set) var starts: [Int32] = [0]
     private(set) var states: [LineState] = [.normal]
@@ -109,10 +109,11 @@ public struct LineIndex: Sendable {
         }
         var change = Change(replaced: first..<oldLast + 1, insertedCount: last - first + 1, dirty: first..<last + 1)
 
-        if first < Self.maxFrontmatterLines {
+        if first < FrontmatterRule.maxLines {
             let found = findFrontmatter(read)
-            if found != frontmatterLineCount {
-                // Opening or closing frontmatter reinterprets everything below it.
+            if found != frontmatterLineCount || (first < found && change.replaced.count != change.insertedCount) {
+                // Opening or closing frontmatter reinterprets everything below it. Its end can also move to other
+                // text while the count stays the same.
                 rebuild(length: length, read: read)
                 change.dirty = 0..<count
                 return change
@@ -156,20 +157,11 @@ public struct LineIndex: Sendable {
     }
 
     private func findFrontmatter(_ read: Reader) -> Int {
-        guard count > 1, contentEnd(of: 0) >= 3 else { return 0 }
-        func isFence(_ l: Int) -> Bool {
-            let a = start(of: l), n = contentEnd(of: l) - a
-            guard n >= 3 else { return false }
-            return withText(a, 3, read) { $0.allSatisfy { $0 == 45 } } && isBlank(a + 3, n - 3)
+        FrontmatterRule.lineCount(of: count) { line, buffer in
+            let from = start(of: line), n = min(contentEnd(of: line) - from, buffer.count)
+            if n > 0 { read(from, n, buffer.baseAddress!) }
+            return n
         }
-        func isBlank(_ a: Int, _ n: Int) -> Bool {
-            // Nothing but a fence or a blank line is short, so do not read long lines in full.
-            if n > 256 { return false }
-            return withText(a, n, read) { $0.allSatisfy { $0 == 32 || $0 == 9 } }
-        }
-        guard isFence(0), !isBlank(start(of: 1), contentEnd(of: 1) - start(of: 1)) else { return 0 }
-        for l in 1..<min(count, Self.maxFrontmatterLines) where isFence(l) { return l + 1 }
-        return 0
     }
 
     // MARK: Tokens

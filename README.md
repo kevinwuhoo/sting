@@ -24,6 +24,7 @@ One full render runs at a time, always from the newest text, so slow documents r
 
 | Module | Job |
 |---|---|
+| `Frontmatter` | Decides which lines at the top are YAML |
 | `MarkdownCore` | Text to HTML blocks with source lines. New dialects conform to `Dialect`. |
 | `SourceHighlighting` | Incremental line index and tokenizer for the source pane |
 | `DocumentIO` | Reads and writes files without changing encoding, BOM or line endings |
@@ -40,6 +41,12 @@ One full render runs at a time, always from the newest text, so slow documents r
 None of this applies in code blocks or frontmatter. Format > Complete Lists and Pairs While Typing turns off all but the menu commands. Numbers below a new item are not updated: GFM only looks at a list's first number, and leaving them alone keeps edits small.
 
 The text changes are pure functions in `MarkdownEdits.swift` and `TypingAssistance.swift`.
+
+## Frontmatter
+
+YAML between two `---` lines at the top of a file is shown above the text: as a table if it has only simple keys, values and lists, otherwise as it is written. To change it, edit the source.
+
+`---` also draws a line across the page, so the first line below it must be a key such as `title:`, after any comments. Otherwise everything is rendered as Markdown. The block may end with `...` instead. An empty block is just two lines, and TOML between `+++` is ordinary text. `FrontmatterRule.swift` holds the rule for the preview, the source colours and the typing help.
 
 ## Choices worth knowing
 
@@ -72,6 +79,6 @@ This measures Markdown Editor, Zed, VS Code, Obsidian and TextEdit in real windo
 
 - Typing inside a single line longer than about 100 KB (minified JSON, inline images) gets slow, because TextKit lays out the whole line again.
 - A single huge block, such as a 1 MB table, takes half a second or more to refresh in the preview. Typing stays fast.
-- A file that starts with `---` and has another `---` within 500 lines is treated as having frontmatter, which the preview hides.
+- A text that opens with `---`, then a line such as `Note: this`, and has another `---` within 500 lines is taken for frontmatter. It is shown, but not as Markdown.
 - The Format menu works line by line, so it does not recognise bold text that continues on the next line.
 - Typing help recognises code inside quotes and lists by looking at most 1,000 lines up, so it can apply far down a longer block.

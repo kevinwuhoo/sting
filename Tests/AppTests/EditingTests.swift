@@ -22,10 +22,10 @@ import Testing
         let h = try await Harness(Corpus.mixed(bytes: 20_000, unicode: true))
         defer { h.close() }
         var r = Corpus.Random(seed: 5)
-        let pieces = ["x", "\n\n", "```\n", "<details>\n\n", "</details>\n\n", "[^1]: note\n", "[^1]", "# h\n", "| a |\n|---|\n", "---\n"]
+        let pieces = ["x", "\n\n", "```\n", "<details>\n\n", "</details>\n\n", "[^1]: note\n", "[^1]", "# h\n", "| a |\n|---|\n", "---\n", "key: value\n"]
         for step in 1...150 {
             let n = h.editor.utf16Count
-            let at = Int.random(in: 0...n, using: &r)
+            let at = Int.random(in: 0...(step % 4 == 0 ? min(n, 60) : n), using: &r) // the frontmatter is at the top
             h.select(at, step % 5 == 0 ? min(Int.random(in: 0...300, using: &r), n - at) : 0)
             if step % 11 == 0 { h.editor.textView.undoManager?.undo() } else { h.type(pieces.randomElement(using: &r)!) }
             if step % 3 == 0 { try await Task.sleep(for: .milliseconds(2)) }
@@ -33,6 +33,26 @@ import Testing
         try await h.settle()
         #expect(try await h.pageMatchesText())
         #expect(h.pipeline.shown == h.fullRender())
+    }
+
+    @Test func editingFrontmatterUpdatesThePreview() async throws {
+        let h = try await Harness("---\ntitle: One\n---\n\n# Head\n")
+        defer { h.close() }
+        func value() async throws -> String? { try await h.js("return document.querySelector('table.frontmatter td')?.textContent ?? null") as? String }
+        #expect(try await value() == "One")
+        h.select(14)
+        for (typed, shown) in [("s", "Ones"), ("\ntags:\n- a", "Ones"), ("\n<b>: |", nil)] as [(String, String?)] {
+            h.type(typed)
+            try await h.settle()
+            #expect(try await value() == shown)
+            #expect(try await h.pageMatchesText())
+            #expect(h.pipeline.shown == h.fullRender())
+        }
+        h.select(4, 6) // without a key it is Markdown again
+        h.type("")
+        try await h.settle()
+        #expect(try await h.js("return document.querySelectorAll('.frontmatter').length") as? Int == 0)
+        #expect(try await h.pageMatchesText())
     }
 
     @Test func editedBlocksAppearBeforeTheFullRender() async throws {

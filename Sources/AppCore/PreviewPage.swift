@@ -250,6 +250,13 @@ enum PreviewPage {
     table { display: block; width: max-content; max-width: 100%; overflow: auto; border-collapse: collapse; }
     th, td { padding: 6px 13px; border: 1px solid var(--line); } th { font-weight: 600; }
     tr:nth-child(2n) { background: var(--soft); }
+    .frontmatter { font-size: .85em; color: var(--muted); border-bottom: 1px solid var(--line); }
+    table.frontmatter { width: auto; padding-bottom: 12px; }
+    .frontmatter tr { background: none; }
+    .frontmatter th, .frontmatter td { padding: 2px 20px 2px 0; border: 0; text-align: left; vertical-align: top; font-weight: 400; overflow-wrap: anywhere; }
+    .frontmatter th { min-width: 7em; } .frontmatter td { color: var(--text); }
+    .frontmatter ul { margin: 0; padding: 0; } .frontmatter li { display: inline-block; margin: 0 6px 2px 0; padding: 0 7px; background: var(--code); border-radius: 6px; }
+    pre.frontmatter { border: 0; }
     hr { height: 3px; margin: 24px 0; border: 0; background: var(--line); }
     img { max-width: 100%; }
     .footnotes { font-size: .85em; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }

@@ -88,7 +88,8 @@ private func outline(_ text: String) -> String {
         ("* * *|", "⏎", "* * *\n|"),
         ("1234567890. a|", "⏎", "1234567890. a\n|"),
         ("```\n- a|\n```", "⏎", "```\n- a\n|\n```"),
-        ("---\n- a|\n---\n", "⏎", "---\n- a\n|\n---\n"),
+        ("---\nk:\n- a|\n---\n", "⏎", "---\nk:\n- a\n|\n---\n"),
+        ("---\n- a|\n---\n", "⏎", "---\n- a\n- |\n---\n"), // two lines across the page
         // Empty items
         ("- a|", "⏎⏎b", "- a\n\nb|"),
         ("- a\n\n- |", "⏎", "- a\n\n|"),

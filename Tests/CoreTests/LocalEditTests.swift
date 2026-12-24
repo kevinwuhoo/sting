@@ -70,6 +70,8 @@ private func edit(_ text: String, _ old: String, _ new: String, sourceLocation: 
         ("one [x]\n\ntwo", "one", "on"),
         ("a[^1]\n\nx\n\nb\n\nc\n\n[^1]: note", "b", "b\n\nb"),
         ("---\nt: x\n---\n\n# A\n\nb", "# A", "# AB"),
+        ("---\nt: x\n---\na\n\nb", "a", "---"), ("---\nt: x\n---\na", "a", ""),
+        ("---\nt: x\n---\nb\n| a |\n|---|", "b", "c"),
         ("- a\n- b\n\nc", "- b", "- b\n- c"),
         ("a", "a", ""), ("a\n", "a", "a\n"), ("\n", "\n", "a\n"),
     ])
@@ -97,13 +99,15 @@ private func edit(_ text: String, _ old: String, _ new: String, sourceLocation: 
         ("# \u{E9}\n\nb", "\u{E9}", "e\u{301}"), // equal as strings, but not the same bytes
         ("---\nt: x\n---\n\nb", "t: x", "t: y"),
         ("---\nt: x\n\nb", "b", "---"), ("-- \nt: x\n---\n\nb", "-- ", "---"),
+        ("---\nt x\n---\n\nb", "t x", "t: x"), ("---\nt: x\n---\n\nb", "t: x", "t x"), ("---\nt: x\n---\n\nb", "t: x", "t: x\n..."),
+        ("---\nt: x\n\nb", "b", "..."), ("---\n# t\n\n---", "# t\n", "# t\nk:"),
     ])
     func needsTheWholeDocument(text: String, old: String, new: String) { #expect(!edit(text, old, new), "\([text, old, new])") }
 
     /// Every small change to every document of up to three of these lines. A line can open one block by itself,
     /// another below a paragraph, and a third once the parser has seen the next line.
     @Test func everyEditOfTinyDocumentsMatchesAFullRender() {
-        let shapes = ["", "x", "+", "2.", "- a", "<b>", "    c", "> q", "|-", "---"]
+        let shapes = ["", "x", "+", "2.", "- a", "<b>", "    c", "> q", "|-", "---", "k:"]
         var full: [[String]: RenderedDocument] = [:]
         func render(_ lines: [String]) -> RenderedDocument {
             if let known = full[lines] { return known }
@@ -163,20 +167,24 @@ private func edit(_ text: String, _ old: String, _ new: String, sourceLocation: 
             "[a](b)", "![i](j)", "[", "]", "]:", "\\", "`", "\t", "\u{FEFF}", "é😀", "\0", "- [ ] task", "> [!NOTE]", "<p align=center>", "www.a.com",
         ]
         var tried = 0, local = 0
+        let yaml = ["---", "...", "key: value", "tags: [a, b]", "list:", "- item", "# note", "<b>: &amp;", "[^1]: note", "", "x"]
         for round in 0..<(seed <= 4 ? 40 : 12) {
             // Half the documents are made of the pieces, which gives far stranger ones than the corpus.
             var text = Corpus.mixed(bytes: 3_000, unicode: true, seed: UInt64(seed * 100 + round + 1))
             if round % 2 == 0 { text = (0..<30).map { _ in pieces.randomElement(using: &r)! + ["\n", "\n\n"].randomElement(using: &r)! }.joined() }
+            let hasYAML = round % 4 < 2
+            if hasYAML { text = "---\n" + (0..<Int.random(in: 1...5, using: &r)).map { _ in yaml.randomElement(using: &r)! + "\n" }.joined() + "---\n" + text }
             var e = Edited(text), pending: LineChange?
             for _ in 0..<60 {
-                let a = Int.random(in: 0..<e.lines.count, using: &r)
+                let isAtTop = hasYAML && Int.random(in: 0..<3, using: &r) == 0
+                let a = Int.random(in: 0..<(isAtTop ? min(8, e.lines.count) : e.lines.count), using: &r)
                 let b = min(a + (Int.random(in: 0..<4, using: &r) == 0 ? Int.random(in: 1...4, using: &r) : 1), e.lines.count)
                 var new = e.lines[a..<b].joined(separator: "\n")
                 let at = new.index(new.startIndex, offsetBy: Int.random(in: 0...new.count, using: &r))
                 switch Int.random(in: 0..<8, using: &r) {
                 case 0: new = String(new[..<at]) // delete to the end
                 case 1: new.insert("\n", at: at)
-                case 2: new = pieces.randomElement(using: &r)!
+                case 2: new = (isAtTop ? yaml : pieces).randomElement(using: &r)!
                 case 3: new = pieces.randomElement(using: &r)! + new
                 case 4, 5: new.insert("x", at: at)
                 default: new.insert(contentsOf: pieces.randomElement(using: &r)!, at: at)

@@ -1,3 +1,5 @@
+import Frontmatter
+
 /// An edit in whole lines: the `old` lines were replaced by `newCount` lines starting at the same place.
 public struct LineChange: Sendable, Equatable {
     public var old: Range<Int>
@@ -49,12 +51,13 @@ extension RenderedDocument {
     public func region(for change: LineChange) -> EditRegion? {
         let first = change.old.lowerBound
         guard !isCutShort, first >= bodyStart else { return nil }
-        // A document that starts with "---" gains frontmatter as soon as a second one appears.
-        if bodyStart == 0, first < Frontmatter.maxLines, let top = blocks.first, top.startLine == 0, top.html.hasPrefix("<hr") { return nil }
+        // A document that starts with "---" can gain frontmatter from an edit to any of its first lines.
+        if bodyStart == 0, first < FrontmatterRule.maxLines, let top = blocks.first, top.startLine == 0, top.html.hasPrefix("<hr") { return nil }
 
-        // The block that was open when the parser reached the edit, or the start of the text.
-        var lower = max(0, firstBlock(startingAt: first) - 1)
-        if lower > 0, !blocks[lower].startsAlone { lower -= 1 }
+        // The block that was open when the parser reached the edit, or the start of the text below the frontmatter.
+        let body = bodyStart > 0 ? 1 : 0
+        var lower = max(body, firstBlock(startingAt: first) - 1)
+        if lower > body, !blocks[lower].startsAlone { lower -= 1 }
         let isBelowFirstBlock = lower < blocks.count && blocks[lower].startLine < first
         let start = isBelowFirstBlock ? blocks[lower].startLine : bodyStart
 

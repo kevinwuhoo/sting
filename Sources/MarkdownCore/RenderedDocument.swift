@@ -36,7 +36,7 @@ public struct RenderedDocument: Sendable, Equatable {
     public var lineCount: Int
 
     // What `region(for:)` needs to know about the rest of the document.
-    /// Where the text after any frontmatter starts.
+    /// Where the text after any frontmatter starts. If above 0, the first block is the frontmatter.
     var bodyStart = 0
     /// Lines that may define a link or a footnote.
     var definitionLines: [Int] = []

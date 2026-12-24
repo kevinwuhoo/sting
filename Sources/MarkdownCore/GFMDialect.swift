@@ -7,6 +7,7 @@ public struct GFMDialect: Dialect {
     /// Beyond this the preview is cut short, so that a small file that expands enormously
     /// (a table with thousands of columns, say) cannot exhaust the web process.
     var maxHTMLBytes = 40_000_000
+    private static let cutShortNotice = "<p class=\"notice\">Preview cut short: this document is too large to display in full.</p>"
 
     public init() {}
 
@@ -22,10 +23,18 @@ public struct GFMDialect: Dialect {
 
     public func render(_ utf8: UnsafeBufferPointer<UInt8>) -> RenderedDocument {
         let (lineCount, definitionLines) = Self.scanLines(utf8)
-        let front = Frontmatter.length(in: utf8)
+        let front = Frontmatter(in: utf8)
         let body = UnsafeBufferPointer(rebasing: utf8[front.bytes...])
-        guard var builder = build(body, firstLine: front.lines) else { return .empty }
-        var document = RenderedDocument(blocks: builder.finish(lineCount: lineCount), lineCount: lineCount)
+        let budget = maxHTMLBytes - front.html.utf8.count
+        guard budget >= 0 else {
+            var document = RenderedDocument(blocks: [Block(html: Self.cutShortNotice, startLine: 0)], lineCount: lineCount)
+            document.isCutShort = true
+            return document
+        }
+        guard var builder = build(body, firstLine: front.lines, budget: budget) else { return .empty }
+        var blocks = builder.finish(lineCount: lineCount)
+        if front.lines > 0 { blocks.insert(Block(html: front.html, startLine: 0), at: 0) }
+        var document = RenderedDocument(blocks: blocks, lineCount: lineCount)
         document.bodyStart = front.lines
         document.definitionLines = definitionLines
         document.slugs = builder.slugs
@@ -43,7 +52,7 @@ public struct GFMDialect: Dialect {
         let headings = old.flatMap(\.headings)
         let part = Builder.Part(endLine: region.endsAtBlock ? end : nil,
                                 mayUseDefinitions: !document.definitionLines.isEmpty, document: document.slugs, headings: headings[...])
-        guard var builder = build(utf8, firstLine: start, part: part), let part = builder.part,
+        guard var builder = build(utf8, firstLine: start, budget: maxHTMLBytes, part: part), let part = builder.part,
               !builder.truncated, !part.dependsOnRest, part.endLine == nil || part.reachedEnd,
               builder.html.isSelfContained, builder.firstFootnoteLine == .max else { return nil }
         let removed = part.removed + part.headings
@@ -55,14 +64,14 @@ public struct GFMDialect: Dialect {
         return BlockPatch(region: region, blocks: blocks, removedSlugs: removed.map(\.id), addedSlugs: part.added, splice: splice)
     }
 
-    private func build(_ body: UnsafeBufferPointer<UInt8>, firstLine: Int, part: Builder.Part? = nil) -> Builder? {
+    private func build(_ body: UnsafeBufferPointer<UInt8>, firstLine: Int, budget: Int, part: Builder.Part? = nil) -> Builder? {
         guard let parser = cmark_parser_new(Self.options) else { return nil }
         defer { cmark_parser_free(parser) }
         for ext in Self.extensions { cmark_parser_attach_syntax_extension(parser, ext) }
         body.withMemoryRebound(to: CChar.self) { cmark_parser_feed(parser, $0.baseAddress, $0.count) }
         guard let root = cmark_parser_finish(parser) else { return nil }
         defer { cmark_node_free(root) }
-        var builder = Builder(active: cmark_parser_get_syntax_extensions(parser), firstLine: firstLine, budget: maxHTMLBytes, part: part)
+        var builder = Builder(active: cmark_parser_get_syntax_extensions(parser), firstLine: firstLine, budget: budget, part: part)
         builder.build(root)
         return builder
     }
@@ -190,8 +199,7 @@ public struct GFMDialect: Dialect {
             }
             blocks = html.merge(blocks)
             if truncated {
-                blocks.append(Block(html: "<p class=\"notice\">Preview cut short: this document is too large to display in full.</p>",
-                                    startLine: blocks.last?.startLine ?? 0))
+                blocks.append(Block(html: cutShortNotice, startLine: blocks.last?.startLine ?? firstLine))
             }
             return blocks
         }
@@ -273,28 +281,6 @@ public struct GFMDialect: Dialect {
                 }
             }
         }
-    }
-}
-
-/// YAML frontmatter, which GitHub does not show as body text. The highlighter applies the same rule
-/// (`LineIndex.frontmatterLineCount`); a test keeps the two in step.
-enum Frontmatter {
-    static let maxLines = 500
-
-    static func length(in text: UnsafeBufferPointer<UInt8>) -> (bytes: Int, lines: Int) {
-        var start = 0
-        for line in 0..<maxLines {
-            guard start < text.count else { break }
-            let end = text[start...].firstIndex(of: 10) ?? text.count
-            var last = end
-            while last > start, text[last - 1] == 32 || text[last - 1] == 9 { last -= 1 }
-            let isFence = last - start == 3 && text[start] == 45 && text[start + 1] == 45 && text[start + 2] == 45
-            if line == 0, !isFence { break }
-            if line == 1, last == start { break }
-            if line > 0, isFence { return (min(end + 1, text.count), line + 1) }
-            start = end + 1
-        }
-        return (0, 0)
     }
 }
 
