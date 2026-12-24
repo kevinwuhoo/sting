@@ -38,6 +38,7 @@ public struct GFMDialect: Dialect {
         document.bodyStart = front.lines
         document.definitionLines = definitionLines
         document.slugs = builder.slugs
+        document.outline = builder.outline
         document.isCutShort = builder.truncated
         return document
     }
@@ -61,7 +62,7 @@ public struct GFMDialect: Dialect {
         let blocks = builder.finish(lineCount: end)
         var splice = BlockSplice(from: Array(old), to: blocks)
         splice?.start += region.blocks.lowerBound
-        return BlockPatch(region: region, blocks: blocks, removedSlugs: removed.map(\.id), addedSlugs: part.added, splice: splice)
+        return BlockPatch(region: region, blocks: blocks, removedSlugs: removed.map(\.id), addedSlugs: part.added, outline: builder.outline, splice: splice)
     }
 
     private func build(_ body: UnsafeBufferPointer<UInt8>, firstLine: Int, budget: Int, part: Builder.Part? = nil) -> Builder? {
@@ -134,6 +135,7 @@ public struct GFMDialect: Dialect {
         var part: Part?
         var blocks: [Block] = []
         var slugs = HeadingSlugs()
+        var outline: [OutlineHeading] = []
         var html = HTMLPairing()
         var firstFootnoteLine = Int.max
         var truncated = false
@@ -171,8 +173,9 @@ public struct GFMDialect: Dialect {
                 guard var text = render(node) else { break }
                 var heading: HeadingSlugs.Heading?
                 if type == CMARK_NODE_HEADING {
-                    let title = Self.plainText(node)
+                    let (title, shown) = Self.plainText(node)
                     heading = part == nil ? slugs.heading(titled: title) : part!.heading(titled: title)
+                    if !shown.isEmpty { outline.append(OutlineHeading(level: Int(cmark_node_get_heading_level(node)), title: shown, line: start)) }
                     if let heading { text = HeadingSlugs.addID(heading.id, to: text) }
                 } else if type == CMARK_NODE_BLOCK_QUOTE {
                     text = Alert.convert(text)
@@ -262,22 +265,28 @@ public struct GFMDialect: Dialect {
             return n
         }
 
-        private static func plainText(_ node: Node) -> String {
-            guard let iterator = cmark_iter_new(node) else { return "" }
+        /// A heading's text, for its anchor and for the table of contents.
+        private static func plainText(_ node: Node) -> (anchor: String, shown: String) {
+            guard let iterator = cmark_iter_new(node) else { return ("", "") }
             defer { cmark_iter_free(iterator) }
-            var text = "", imageDepth = 0
+            var text = "", shown = "", imageDepth = 0
+            func add(_ s: String) {
+                if imageDepth == 0 { text += s } // GitHub's anchors leave out alt text
+                shown += s
+            }
             while true {
                 let event = cmark_iter_next(iterator)
-                if event == CMARK_EVENT_DONE { return text }
+                if event == CMARK_EVENT_DONE { return (text, String(shown.prefix(200)).trimmingCharacters(in: .whitespaces)) }
                 guard let n = cmark_iter_get_node(iterator) else { continue }
                 let type = cmark_node_get_type(n)
-                // GitHub's anchors leave out alt text.
                 if type == CMARK_NODE_IMAGE { imageDepth += event == CMARK_EVENT_ENTER ? 1 : -1 }
-                guard event == CMARK_EVENT_ENTER, imageDepth == 0 else { continue }
+                guard event == CMARK_EVENT_ENTER else { continue }
                 if type == CMARK_NODE_TEXT || type == CMARK_NODE_CODE, let s = cmark_node_get_literal(n) {
-                    text += String(cString: s)
+                    add(String(cString: s))
                 } else if type == CMARK_NODE_SOFTBREAK || type == CMARK_NODE_LINEBREAK {
-                    text += " "
+                    add(" ")
+                } else if type == CMARK_NODE_HTML_INLINE, let s = cmark_node_get_literal(n), strncasecmp(s, "<br", 3) == 0 {
+                    shown += " "
                 }
             }
         }

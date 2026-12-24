@@ -232,7 +232,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     }
 
     /// The line this pane was last told to show, held until the user scrolls here.
-    private var heldLine: Double?
+    private(set) var heldLine: Double?
 
     @objc private func userWillScroll() {
         heldLine = nil
@@ -264,6 +264,9 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         let scroll = min(max(contentView.bounds.minY, 0), maxScroll)
         return line(atY: scroll * textView.frame.height / maxScroll)
     }
+
+    /// The line the user is looking at. Text that fits the pane never scrolls, so there the caret has to tell.
+    var readingLine: Double { heldLine ?? (maxScroll > 0 ? syncLine : Double(index.line(at: textView.selectedRange().location))) }
 
     func scroll(toSyncLine line: Double) {
         heldLine = line

@@ -91,6 +91,7 @@ import AppKit
             return i
         } + [
             .separator(),
+            item("Table of Contents", #selector(DocumentWindowController.toggleOutline(_:)), "s", [.command, .control]),
             item("Sync Scrolling", #selector(DocumentWindowController.toggleSyncScrolling(_:))),
             item("Load Remote Images", #selector(DocumentWindowController.toggleRemoteImages(_:))),
             .separator(),

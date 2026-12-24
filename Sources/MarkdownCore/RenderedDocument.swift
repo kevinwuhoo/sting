@@ -34,6 +34,8 @@ public struct Block: Sendable, Equatable {
 public struct RenderedDocument: Sendable, Equatable {
     public var blocks: [Block]
     public var lineCount: Int
+    /// The top-level headings, in order. Those inside quotes and lists are left out, as they have no anchors either.
+    public internal(set) var outline: [OutlineHeading] = []
 
     // What `region(for:)` needs to know about the rest of the document.
     /// Where the text after any frontmatter starts. If above 0, the first block is the frontmatter.

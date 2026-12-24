@@ -48,6 +48,12 @@ YAML between two `---` lines at the top of a file is shown above the text: as a 
 
 `---` also draws a line across the page, so the first line below it must be a key such as `title:`, after any comments. Otherwise everything is rendered as Markdown. The block may end with `...` instead. An empty block is just two lines, and TOML between `+++` is ordinary text. `FrontmatterRule.swift` holds the rule for the preview, the source colours and the typing help.
 
+## Table of contents
+
+View > Table of Contents (⌃⌘S) lists the headings beside the text. Picking one takes both panes and the caret there; the keyboard stays with the text. The highlight follows the pane being scrolled. Folding a section moves nothing but the list: while the heading being read is folded away, the one above it is highlighted instead.
+
+The parser notes each heading as it renders, so the list needs no parsing of its own and updates with the edited block. In the Editor layout nothing is rendered, so there an open list renders the text in the background when typing pauses. Headings inside quotes, lists and raw HTML tags are not listed.
+
 ## Choices worth knowing
 
 - **The full parse is the authority.** Parsing only the edited blocks is what makes the preview quick, and `LocalEdit.swift` holds the rules for when that is safe. A test makes random edits and compares both results.

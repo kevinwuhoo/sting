@@ -42,6 +42,7 @@ public struct BlockPatch: Sendable {
     var blocks: [Block]
     var removedSlugs: [String]
     var addedSlugs: [String]
+    var outline: [OutlineHeading]
     /// Nil when the page already shows this content.
     public var splice: BlockSplice?
 }
@@ -90,6 +91,7 @@ extension RenderedDocument {
         let region = patch.region
         blocks.replaceSubrange(region.blocks, with: patch.blocks)
         slugs.replace(patch.removedSlugs, with: patch.addedSlugs)
+        outline.replace(region.oldLines, with: patch.outline, delta: region.delta)
         guard region.delta != 0 else { return }
         lineCount += region.delta
         for i in (region.blocks.lowerBound + patch.blocks.count)..<blocks.count { blocks[i].startLine += region.delta }
