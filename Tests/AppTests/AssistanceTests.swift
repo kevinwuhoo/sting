@@ -152,6 +152,19 @@ private func outline(_ text: String) -> String {
         ("‹a› b ‹c›", "~~", "~~‹a›~~ b ~~‹c›~~"),
         ("‹a› b ‹c›", "(", "(‹a›) b (‹c›)"),
         ("a‹ b › c", "_", "a‹ _b_ › c"),
+        ("a ‹b c› d", "[", "a [b c](|) d"),
+        ("a ‹b› c", "[u) d", "a [b](u) d| c"),
+        ("- [ ] ‹a›", "[", "- [ ] [a](|)"),
+        ("‹![a](b)›", "[", "[![a](b)](|)"),
+        ("‹`a`›", "[", "[`a`](|)"),
+        // Only brackets
+        ("‹a›(u)", "[", "[‹a›](u)"),
+        ("‹a›: u", "[", "[‹a›]: u"),
+        ("`a ‹b›`", "[", "`a [‹b›]`"),
+        ("[a ‹b›](u)", "[", "[a [‹b›]](u)"),
+        ("‹a› ‹b›", "[", "[‹a›] [‹b›]"),
+        ("‹a\nb›", "[", "[‹a\nb›]"),
+        ("‹a] b›", "[", "[‹a] b›]"),
         ("‹- a\n- b›", "_", "‹- _a_\n- _b›_"),
         ("```\n‹a›\n```", "*", "```\n*|\n```"),
         // Pairs
@@ -355,6 +368,41 @@ private func outline(_ text: String) -> String {
             _ = e.text.readSelection(from: board, type: .string)
         }
         #expect(e.marked == "- a ((*\n|")
+    }
+
+    @Test(arguments: [
+        ("a ‹b c› d", "https://x.com/a_b", "a [b c](https://x.com/a_b)| d"),
+        ("a‹ b ›c", " http://x.com\n", "a [b](http://x.com)| c"),
+        ("‹me›", "mailto:a@b.c", "[me](mailto:a@b.c)|"),
+        ("‹a›", "https://x.com/A_(b)", "[a](https://x.com/A_(b))|"),
+        ("‹a›", "https://x.com/A)b", "[a](https://x.com/A%29b)|"),
+        ("‹a›", "https://x.com/?q=a|b", "[a](https://x.com/?q=a%7Cb)|"),
+        ("**‹a›**", "https://x.com", "**[a](https://x.com)|**"),
+        ("‹![a](b)›", "https://x.com", "[![a](b)](https://x.com)|"),
+        // An ordinary paste
+        ("a|", "https://x.com", nil), ("‹a›", "x.com", nil), ("‹a›", "https://x.com and more", nil), ("‹a›", "https://", nil),
+        ("‹a›", "javascript:alert(1)", nil), ("‹a\nb›", "https://x.com", nil), ("‹https://y.com›", "https://x.com", nil),
+        ("[a](‹u›)", "https://x.com", nil), ("![a](‹u›)", "https://x.com", nil), ("[‹a›](u)", "https://x.com", nil),
+        ("[a]: ‹u›", "https://x.com", nil), ("<a href=\"‹u›\">b</a>", "https://x.com", nil), ("`a ‹b›`", "https://x.com", nil),
+        ("```\n‹a›\n```", "https://x.com", nil), ("---\na: ‹b›\n---\n", "https://x.com", nil),
+    ] as [(String, String, String?)])
+    func pastingAnAddress(before: String, address: String, after: String?) {
+        let e = Editor(before), board = NSPasteboard.withUniqueName() // never the user's clipboard
+        defer { board.releaseGlobally() }
+        board.setString(address, forType: .string)
+        let isLink = e.view.textView.pasteLink(from: board)
+        #expect(isLink == (after != nil))
+        #expect(e.marked == after ?? before)
+    }
+
+    @Test func pastingAnAddressIsOneUndoStep() async throws {
+        let e = Editor("a ‹b› c"), board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.setString("https://x.com", forType: .string)
+        #expect(e.view.textView.pasteLink(from: board))
+        try await e.nextEvent()
+        e.undo.undo()
+        #expect(e.view.text == "a b c" && !e.undo.canUndo)
     }
 
     @Test func eachActionIsOneUndoStep() async throws {

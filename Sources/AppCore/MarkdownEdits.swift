@@ -864,8 +864,7 @@ extension Draft {
                 continue
             }
             let range = s.range.isEmpty ? s.range : balanced(s.range, spans(s.line), for: .link)
-            let selected = String(decoding: u[range], as: UTF16.self)
-            let isAddress = (selected.hasPrefix("https://") || selected.hasPrefix("http://")) && !u[range].contains(where: \.isBlank)
+            let isAddress = LinkAddress(String(decoding: u[range], as: UTF16.self)) != nil
             replace(s.line, range.upperBound..<range.upperBound, with: Units(isAddress ? ")" : "]()"))
             replace(s.line, range.lowerBound..<range.lowerBound, with: Units(isAddress ? "[](" : "["))
             if segments.count == 1 {
@@ -873,6 +872,60 @@ extension Draft {
                 selections[s.selection] = Selection(start: caret, end: caret, isCaret: true)
             }
         }
+    }
+}
+
+/// Text that is a web or mail address and nothing else.
+struct LinkAddress {
+    /// Written so that nothing in it can end the link, or the table cell around it, early.
+    let destination: Units
+
+    init?(_ text: String) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines), lower = text.prefix(8).lowercased()
+        guard let scheme = ["https://", "http://", "mailto:"].first(where: lower.hasPrefix), text.count > scheme.count,
+              !text.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.union(.controlCharacters).contains($0) }) else { return nil }
+        var depth = 0, isBalanced = true
+        for c in text.utf16 where c == 40 || c == 41 {
+            depth += c == 40 ? 1 : -1
+            if depth < 0 { isBalanced = false }
+        }
+        var escapes = ["<": "%3C", ">": "%3E", "|": "%7C", "\\": "%5C"]
+        if !isBalanced || depth != 0 { escapes.merge(["(": "%28", ")": "%29"]) { $1 } }
+        destination = Units(text.map { escapes[String($0)] ?? String($0) }.joined())
+    }
+}
+
+extension Draft {
+    /// Makes the selected text a link. With an address the caret goes behind the link, without one to where the
+    /// address belongs. Nil where a link makes no sense: in code, in or around another link, in a tag or a link definition.
+    func linking(to address: LinkAddress? = nil) -> TextChange? {
+        guard selections.count == 1, selections[0].start.line == selections[0].end.line,
+              let s = segments().first, !isInnerCode(s.line) else { return nil }
+        let u = units(s.line), spans = spans(s.line), before = Units(u[..<s.range.lowerBound])
+        let isTaken = spans.contains {
+            switch $0.kind {
+            case .link: $0.all.overlaps(s.range)
+            case .image: $0.all.overlaps(s.range) && !s.range.contains($0.all)
+            case .code: $0.all.contains(s.range) && $0.all != s.range
+            default: false
+            }
+        }
+        let next = s.range.upperBound < u.count ? u[s.range.upperBound] : 32
+        guard !isTaken, ![40, 91, 58].contains(next) || address != nil,
+              LinkAddress(String(decoding: u[s.range], as: UTF16.self)) == nil || address == nil,
+              !before.ends(with: Units("=")), !before.ends(with: Units("=\"")), !before.ends(with: Units("='")),
+              !(Units(before[before.trimmed(head(s.line).body..<before.count)]).ends(with: Units("]:")) && before.dropFirst(head(s.line).body).first == 91)
+        else { return nil }
+
+        let range = balanced(s.range, spans, for: .link)
+        var draft = self
+        draft.replace(s.line, range.upperBound..<range.upperBound, with: Units("](") + (address?.destination ?? []) + Units(")"))
+        draft.replace(s.line, range.lowerBound..<range.lowerBound, with: Units("["))
+        guard let link = draft.spans(s.line).first(where: { $0.kind == .link && $0.open.lowerBound == range.lowerBound }),
+              link.content.count == range.count else { return nil } // such as a lone bracket in the text
+        let caret = Point(line: s.line, offset: address == nil ? link.close.upperBound - 1 : link.close.upperBound)
+        draft.selections = [Selection(start: caret, end: caret, isCaret: true)]
+        return draft.change()
     }
 }
 

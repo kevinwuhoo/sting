@@ -14,7 +14,7 @@ extension Draft {
     /// Typing one character. Nil when it should simply be inserted.
     func typing(_ c: UInt16) -> TextChange? {
         guard let s = selections.first, selections.allSatisfy({ lines($0).allSatisfy(index.isProse) }) else { return nil }
-        if selections.contains(where: { !$0.isCaret }) { return selections.contains { isInnerCode($0.start.line) } ? nil : wrapping(c) }
+        if selections.contains(where: { !$0.isCaret }) { return selections.contains { isInnerCode($0.start.line) } ? nil : (c == 91 ? linking() : nil) ?? wrapping(c) }
         guard selections.count == 1 else { return nil }
 
         let line = s.start.line, caret = s.start.offset, u = units(line), gapEnd = min(head(line).gapEnd, caret)
@@ -159,6 +159,14 @@ extension SourceTextView {
         if replacementRange.location == NSNotFound, let s = string as? String, s.utf16.count == 1, let c = s.utf16.first,
            Draft.reacts(to: c), complete({ $0.typing(c) }) { return }
         super.insertText(string, replacementRange: replacementRange)
+    }
+
+    /// An address pasted over text becomes that text's link. Dropping, Services and rectangular selections are left alone.
+    public override func paste(_ sender: Any?) { if !pasteLink(from: .general) { super.paste(sender) } }
+
+    func pasteLink(from board: NSPasteboard) -> Bool {
+        guard selectedRange().length > 0, let address = board.string(forType: .string).flatMap(LinkAddress.init) else { return false }
+        return complete { $0.linking(to: address) }
     }
 
     public override func insertNewline(_ sender: Any?) { if !complete({ $0.newline() }) { super.insertNewline(sender) } }

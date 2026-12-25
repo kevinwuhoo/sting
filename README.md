@@ -36,6 +36,7 @@ One full render runs at a time, always from the newest text, so slow documents r
 - **Return** continues a list, task list or quote. On an empty item it moves out one level or ends the list, adding a blank line because GFM would otherwise read the next text as part of the last item.
 - **Tab and Shift-Tab** nest list items and everything inside them. An item takes on the marker and number of the list it joins.
 - **`*` `_` `` ` `` `~` `[` `(` `"`** wrap a selection. Without one, brackets, backticks and quotes also insert their closing half. `*`, `_` and `~` do not, because before a word they are often meant literally: `~5`, `*.md`, `_id`, `**kwargs`.
+- **Links:** `[` over selected text gives `[text](|)` with the caret where the address goes, and pasting a web or mail address over selected text links it. In code or inside another link, both do the ordinary thing, and pasting an address over an address replaces it.
 - **The Format menu** toggles bold, links, headings, lists and quotes. GFM rejects marks between a word and punctuation, so there the formatting grows to the whole word. Task items cannot hold headings, so a heading and a task box replace each other.
 
 None of this applies in code blocks or frontmatter. Format > Complete Lists and Pairs While Typing turns off all but the menu commands. Numbers below a new item are not updated: GFM only looks at a list's first number, and leaving them alone keeps edits small.
