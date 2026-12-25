@@ -265,6 +265,11 @@ class Running(Folder):
         self.assertEqual({m for m, _ in driver.calls}, {"evict"})
         self.assertEqual({r["status"] for r in records if r["kind"] == "run"}, {"failed"})
 
+    def test_memory_counts_only_with_the_document_on_screen(self):
+        memory = [{"name": "A", "mb": 100}, {"name": "B", "mb": 20}]
+        self.assertEqual(c.total({"memory": memory, "missing": []}), 120)
+        self.assertIsNone(c.total({"memory": memory, "missing": ["source"]}))
+
     def test_summary(self):
         text = c.summarize(self.go(FakeDriver(), "launch,cold,type", rounds=6, sessions=6))
         self.assertIn("| Markdown Editor | 200 ms (200–200) | 210 ms (210–210) | over the limit (over the limit–over the limit) | 75 MB (75–75) | 6 |", text)

@@ -75,6 +75,7 @@ class Editor:
     prime_steps = type_steps = "cmd+126"  # cmd+126 is Command-Up: start of the document
     copied = False  # run a copy with its own bundle id, because the app has no option for another profile
     environment = ()
+    measures = ("launch", "cold", "type")  # what makes sense for this editor
 
     def __init__(self, work):
         self.source = Path(self.app)
@@ -113,6 +114,12 @@ class Editor:
 
     def check(self):
         """After priming: what is wrong with the saved layout, or None."""
+
+    def keep_preferences(self):
+        """After priming: puts preferences that live outside `state` into it."""
+
+    def restore_preferences(self):
+        """Before every run: undoes what the last run changed outside `state`."""
 
 
 class Ours(Editor):
@@ -165,7 +172,7 @@ class VSCode(Editor):
         write_json(self.state / "user-data/User/settings.json", {
             "workbench.startupEditor": "none", "workbench.secondarySideBar.defaultVisibility": "hidden",
             "update.mode": "none", "telemetry.telemetryLevel": "off", "security.workspace.trust.enabled": False,
-            "window.restoreWindows": "all",
+            "window.restoreWindows": "all", "workbench.welcomePage.experimentalOnboarding": False,  # its sign-in screen covers the window
         })
         write_json(self.state / "user-data/User/keybindings.json", [{"key": "f13", "command": "runCommands", "args": {"commands": [
             "workbench.action.closeSidebar", "workbench.action.closeAuxiliaryBar", "workbench.action.closePanel",
@@ -217,7 +224,76 @@ class Obsidian(Editor):
         return None if '"mode": "source"' in saved and '"mode": "preview"' in saved else "its preview is not open beside the text"
 
 
-EDITORS = {e.key: e for e in (Ours, Zed, VSCode, Obsidian, TextEdit)}
+class OpenSource(Editor):
+    """A native open source editor. It runs as a copy with a home folder of its own, because some write into ~/Documents."""
+    copied = True
+    settings = {}
+
+    def __init__(self, work):
+        super().__init__(work)
+        if not self.source.exists():
+            self.source = ROOT / "build/compare/apps" / self.source.name  # downloads that you do not want to install
+
+    @property
+    def environment(self):
+        return (f"CFFIXED_USER_HOME={self.state / 'home'}",)
+
+    def seed(self):
+        (self.state / "home/Documents").mkdir(parents=True)
+        self.import_preferences(plistlib.dumps(self.preferences()))
+
+    def import_preferences(self, data):
+        subprocess.run(["defaults", "delete", COPY_ID + self.key], capture_output=True)
+        subprocess.run(["defaults", "import", COPY_ID + self.key, "-"], input=data, check=True)
+
+    def keep_preferences(self):
+        data = subprocess.run(["defaults", "export", COPY_ID + self.key, "-"], capture_output=True, check=True).stdout
+        (self.state / "preferences.plist").write_bytes(data)
+
+    def restore_preferences(self):
+        self.import_preferences((self.state / "preferences.plist").read_bytes())
+
+    def preferences(self):
+        return {"SUEnableAutomaticChecks": False, "SUHasLaunchedBefore": True, **self.settings}
+
+
+class Clearly(OpenSource):
+    """It shows either the text or the preview, never both, so each is measured as an editor of its own."""
+    key, name, binary, app, single = "clearly", "Clearly (text)", "Clearly", "/Applications/Clearly.app", True
+    prime_steps = type_steps = "cmd+19,cmd+18,cmd+126"  # Command-2, Command-1: only a change of mode puts the caret in the text
+    settings = {"defaultViewMode": "edit", "launchBehavior": "blankDocument"}
+
+
+class ClearlyPreview(Clearly):
+    key, name = "clearlypreview", "Clearly (preview)"
+    prime_steps, measures = "cmd+126", ("launch", "cold")  # nothing can be typed into a preview
+    settings = {"defaultViewMode": "preview", "launchBehavior": "blankDocument"}
+
+
+class MarkEdit(OpenSource):
+    key, name, binary, app, single = "markedit", "MarkEdit", "MarkEdit", "/Applications/MarkEdit.app", True
+
+
+class MiaoYan(OpenSource):
+    """It keeps a library, a folder of notes, so the document gets a folder to itself."""
+    key, name, binary, app = "miaoyan", "MiaoYan", "MiaoYan", "/Applications/MiaoYan.app"
+    prime_steps = "cmd+19,cmd+126"  # Command-2 hides both of its lists, so that text and preview fill the window
+    type_steps = "focus,cmd+126"  # it opens with the caret in a list
+
+    @property
+    def doc(self):
+        return self.state / "notes/doc.md"
+
+    def seed(self):
+        super().seed()
+        self.doc.parent.mkdir()
+
+    def preferences(self):
+        return {**super().preferences(), "isFirstLaunch": False, "hasFixedInitialization": True, "splitViewMode": True,
+                "storageUrl": str(self.doc.parent)}
+
+
+EDITORS = {e.key: e for e in (Ours, Zed, VSCode, Obsidian, TextEdit, Clearly, ClearlyPreview, MarkEdit, MiaoYan)}
 
 
 def write_json(path, value):
@@ -247,6 +323,7 @@ def copy_app(editor):
     """A copy with its own bundle id, so its preferences, recent files and saved windows are not the user's."""
     editor.home.mkdir(parents=True, exist_ok=True)
     subprocess.run(["cp", "-R", "-X", str(editor.source), str(editor.program_app)], check=True)
+    shutil.rmtree(editor.program_app / "Contents/PlugIns", ignore_errors=True)  # macOS would register Finder previews and the like
     info = editor.program_app / "Contents/Info.plist"
     with open(info, "rb") as f:
         plist = plistlib.load(f)
@@ -267,6 +344,7 @@ def seed(editor):
 
 
 def keep_as_template(editor):
+    editor.keep_preferences()
     for path in list(editor.state.rglob("*")):
         if path.name.startswith("Singleton") or not (path.is_dir() or path.is_file() or path.is_symlink()):
             path.unlink()  # locks and sockets of the instance that just quit
@@ -277,6 +355,7 @@ def keep_as_template(editor):
 def reset(editor, text):
     shutil.rmtree(editor.state, ignore_errors=True)
     clone(editor.template, editor.state)
+    editor.restore_preferences()
     editor.doc.write_text(text)
 
 
@@ -309,7 +388,7 @@ def schedule(editors, sizes, measures, rounds, sessions, seed):
     rng, jobs = random.Random(seed), []
     for number in range(max(rounds, sessions)):
         block = [dict(round=number + 1, editor=e, size=s, measure=m) for e in editors for s in sizes for m in measures
-                 if number < (sessions if m == "type" else rounds)]
+                 if m in getattr(EDITORS.get(e), "measures", measures) and number < (sessions if m == "type" else rounds)]
         rng.shuffle(block)
         jobs += block
     return jobs
@@ -420,7 +499,7 @@ def brief(result):
         return f"{result['status']}: {result.get('reason', '')}"
     late = "".join(f", no {pane} in time" for pane in result["missing"])
     if "memory" in result:
-        return f"text {show(result['source'])}, preview {show(result['preview'])}, {total(result):.0f} MB{late}"
+        return f"text {show(result['source'])}, preview {show(result['preview'])}, {show(total(result), ' MB')}{late}"
     return f"text {show(median(result['source']))}, preview {show(median(result['preview']))}{late}"
 
 
@@ -477,6 +556,8 @@ def cell(values, ours, unit=" ms"):
 
 
 def total(run):
+    if "source" in run["missing"]:
+        return None  # without the document on screen the reading says nothing
     return sum(p["mb"] for p in run["memory"])
 
 

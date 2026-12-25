@@ -6,7 +6,7 @@
 //     --seconds n    how long to watch (launch), or how long the window may take (prime, type: half of it always passes)
 //     --keys n       keys to type and time               --single       one pane: source only
 //     --like file    the picture that prime saved, to recognise the preview (launch, type)
-//     --setup list   steps before typing: key codes such as 105 or cmd+126
+//     --setup list   steps before typing: key codes such as 105 or cmd+126, or focus, which puts the caret in the text
 //     --shot file    save a picture of the window        --env K=V      extra variable for the program
 //
 // A time is null if it did not come within the limit; "missing" names panes that did not show the document at the end.
@@ -50,7 +50,7 @@ struct Options {
             default: if a.hasPrefix("--") { usage("unknown option \(a)") } else { paths.append(a) }
             }
         }
-        for step in setup where keyCode(step) == nil { usage("unknown setup step \(step)") }
+        for step in setup where step != "focus" && keyCode(step) == nil { usage("unknown setup step \(step)") }
     }
 }
 
@@ -244,9 +244,14 @@ func names(_ shows: [Bool], _ o: Options) -> [String] { zip(["source", "preview"
 func launch(_ o: Options) -> Never {
     let finished = finishedPreview(o), t0 = now()
     start(o.command, environment: o.environment)
-    var pictures: [(time: Double, panes: Panes)] = []
+    var pictures: [(time: Double, panes: Panes)] = [], front: Double?
     while now() - t0 < o.seconds * 1000 {
         let t = now()
+        // Finder brings a program to the front when it opens it. Started like this, only some do that by themselves.
+        if front == nil {
+            NSRunningApplication(processIdentifier: pid)?.activate()
+            if isInFront() { front = t - t0 }
+        }
         if let i = image() { pictures.append((t - t0, ink(i))) } else { usleep(1000) }
     }
     let used = memory()
@@ -254,7 +259,7 @@ func launch(_ o: Options) -> Never {
     save(o.shot)
     let ready = json(readyTimes(pictures, like: finished)), shows = pictures.last.map { showing($0.panes, like: finished) } ?? [false, false]
     finish("ok", ["window": json([pictures.first?.time])[0], "source": ready[0], "preview": o.single ? NSNull() : ready[1],
-                  "missing": names(shows, o), "memory": used, "pictures": pictures.count])
+                  "missing": names(shows, o), "memory": used, "pictures": pictures.count, "front": json([front])[0]])
 }
 
 // MARK: Typing
@@ -273,6 +278,27 @@ func accessibleWindows() -> [AXUIElement]? {
     var value: CFTypeRef?
     let error = AXUIElementCopyAttributeValue(AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &value)
     return error == .cannotComplete ? nil : value as? [AXUIElement] ?? []
+}
+
+/// Puts the caret in the widest text area, for programs that open with it elsewhere.
+func focusText() {
+    func value(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
+        var v: CFTypeRef?
+        return AXUIElementCopyAttributeValue(e, name as CFString, &v) == .success ? v : nil
+    }
+    var queue = accessibleWindows() ?? [], best: (width: Double, area: AXUIElement)?, seen = 0
+    while seen < queue.count, seen < 2000 {
+        let e = queue[seen]
+        seen += 1
+        if value(e, kAXRoleAttribute) as? String == kAXTextAreaRole {
+            var size = CGSize.zero
+            if let v = value(e, kAXSizeAttribute) { AXValueGetValue(v as! AXValue, .cgSize, &size) }
+            if size.width > best?.width ?? 0 { best = (size.width, e) }
+        } else {
+            queue += value(e, kAXChildrenAttribute) as? [AXUIElement] ?? []
+        }
+    }
+    if let best { AXUIElementSetAttributeValue(best.area, kAXFocusedAttribute as CFString, kCFBooleanTrue) }
 }
 
 func requireFront(_ o: Options) {
@@ -303,7 +329,7 @@ func wait(until deadline: Double, for condition: () -> Bool) async throws {
     try await Task.sleep(for: .milliseconds(700))
     for step in o.setup {
         requireFront(o)
-        press(keyCode(step)!, command: step.hasPrefix("cmd+"))
+        if step == "focus" { focusText() } else { press(keyCode(step)!, command: step.hasPrefix("cmd+")) }
         try await Task.sleep(for: .milliseconds(400))
     }
     try await Task.sleep(for: .milliseconds(1500))
@@ -314,6 +340,9 @@ func wait(until deadline: Double, for condition: () -> Bool) async throws {
 /// Receives every new frame of the window and notes when each pane first differs from how it was before the key.
 final class Recorder: NSObject, SCStreamOutput, @unchecked Sendable {
     let queue = DispatchQueue(label: "frames", qos: .userInteractive)
+    /// Where the text begins, below the title bar, which may change too. TextEdit has no toolbar, so its text begins higher.
+    let top: Double
+    init(top: Double = 0.065) { self.top = top }
     // Only used on `queue`.
     private var last: [[UInt8]] = [], base: [[UInt8]] = [], pressed = Double.infinity
     private var hits: [Double?] = [nil, nil], changed = [0.0, 0.0]
@@ -342,7 +371,7 @@ final class Recorder: NSObject, SCStreamOutput, @unchecked Sendable {
         let w = Double(CVPixelBufferGetWidth(pixels)), h = Double(CVPixelBufferGetHeight(pixels))
         let panes = [(0.02, 0.48), (0.54, 0.97)].map { left, right in
             var green: [UInt8] = []
-            for y in Int(0.065 * h)..<Int(0.6 * h) { for x in Int(left * w)..<Int(right * w) { green.append(bytes[y * row + x * 4 + 1]) } }
+            for y in Int(top * h)..<Int(0.6 * h) { for x in Int(left * w)..<Int(right * w) { green.append(bytes[y * row + x * 4 + 1]) } }
             return green
         }
         frame(panes, at: time)
@@ -393,7 +422,7 @@ func type(_ o: Options) async throws -> Never {
     configuration.showsCursor = false
     configuration.queueDepth = 8
     configuration.pixelFormat = kCVPixelFormatType_32BGRA
-    let recorder = Recorder(), stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: window), configuration: configuration, delegate: nil)
+    let recorder = Recorder(top: o.single ? 0.04 : 0.065), stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: window), configuration: configuration, delegate: nil)
     try stream.addStreamOutput(recorder, type: .screen, sampleHandlerQueue: recorder.queue)
     try await stream.startCapture()
     try await Task.sleep(for: .milliseconds(800))
