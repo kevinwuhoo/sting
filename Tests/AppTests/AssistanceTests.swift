@@ -157,6 +157,9 @@ private func outline(_ text: String) -> String {
         ("- [ ] ‹a›", "[", "- [ ] [a](|)"),
         ("‹![a](b)›", "[", "[![a](b)](|)"),
         ("‹`a`›", "[", "[`a`](|)"),
+        ("a ‹b›: c", "[", "a [b](|): c"),
+        ("‹a\n›b", "[", "[a](|)\nb"),
+        ("[^1]: ‹a›", "[", "[^1]: [a](|)"),
         // Only brackets
         ("‹a›(u)", "[", "[‹a›](u)"),
         ("‹a›: u", "[", "[‹a›]: u"),
@@ -379,7 +382,11 @@ private func outline(_ text: String) -> String {
         ("‹a›", "https://x.com/?q=a|b", "[a](https://x.com/?q=a%7Cb)|"),
         ("**‹a›**", "https://x.com", "**[a](https://x.com)|**"),
         ("‹![a](b)›", "https://x.com", "[![a](b)](https://x.com)|"),
+        ("‹a\n›b", "https://x.com", "[a](https://x.com)|\nb"),
+        ("[^1]: ‹a 1›", "https://x.com", "[^1]: [a 1](https://x.com)|"),
+        ("‹😀 é›", "https://x.com", "[😀 é](https://x.com)|"),
         // An ordinary paste
+        ("‹<https://y.com>›", "https://x.com", nil),
         ("a|", "https://x.com", nil), ("‹a›", "x.com", nil), ("‹a›", "https://x.com and more", nil), ("‹a›", "https://", nil),
         ("‹a›", "javascript:alert(1)", nil), ("‹a\nb›", "https://x.com", nil), ("‹https://y.com›", "https://x.com", nil),
         ("[a](‹u›)", "https://x.com", nil), ("![a](‹u›)", "https://x.com", nil), ("[‹a›](u)", "https://x.com", nil),

@@ -899,7 +899,7 @@ extension Draft {
     /// Makes the selected text a link. With an address the caret goes behind the link, without one to where the
     /// address belongs. Nil where a link makes no sense: in code, in or around another link, in a tag or a link definition.
     func linking(to address: LinkAddress? = nil) -> TextChange? {
-        guard selections.count == 1, selections[0].start.line == selections[0].end.line,
+        guard selections.count == 1, lines(selections[0]).count == 1, // a triple click also selects the newline
               let s = segments().first, !isInnerCode(s.line) else { return nil }
         let u = units(s.line), spans = spans(s.line), before = Units(u[..<s.range.lowerBound])
         let isTaken = spans.contains {
@@ -911,10 +911,11 @@ extension Draft {
             }
         }
         let next = s.range.upperBound < u.count ? u[s.range.upperBound] : 32
-        guard !isTaken, ![40, 91, 58].contains(next) || address != nil,
-              LinkAddress(String(decoding: u[s.range], as: UTF16.self)) == nil || address == nil,
+        let body = head(s.line).body, text = String(decoding: u[s.range], as: UTF16.self).trimmingCharacters(in: ["<", ">"])
+        let finishesLink = next == 40 || next == 91 || (next == 58 && s.range.lowerBound == body)
+        guard address == nil ? !finishesLink : LinkAddress(text) == nil, !isTaken,
               !before.ends(with: Units("=")), !before.ends(with: Units("=\"")), !before.ends(with: Units("='")),
-              !(Units(before[before.trimmed(head(s.line).body..<before.count)]).ends(with: Units("]:")) && before.dropFirst(head(s.line).body).first == 91)
+              !(before[before.trimmed(body..<before.count)].ends(with: Units("]:")) && before[body] == 91 && before[body + 1] != 94) // [^1]: holds text
         else { return nil }
 
         let range = balanced(s.range, spans, for: .link)
