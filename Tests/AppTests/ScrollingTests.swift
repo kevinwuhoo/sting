@@ -41,7 +41,7 @@ import Testing
             _ = try await h.js("scrollTo(0, \(fraction) * (document.documentElement.scrollHeight - innerHeight))")
             try await h.until("editor follows to \(fraction)") { try await abs(previewLine() - h.editor.syncLine) < 2.5 }
             #expect(sync.leader == .preview)
-            if fraction == 1 { #expect(h.editor.syncLine == Double(h.editor.lineCount)) }
+            if fraction == 1 { try await h.until("the very end") { h.editor.syncLine == Double(h.editor.lineCount) } }
         }
     }
 

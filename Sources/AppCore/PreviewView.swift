@@ -79,9 +79,10 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     }
 
     /// False when the page holds different blocks from the ones `position` refers to.
-    func scroll(to position: BlockPosition, blockCount: Int) async -> Bool {
-        let done = try? await call("return preview.scrollToBlock(count, block, fraction)",
-                                   ["count": blockCount, "block": position.block, "fraction": position.fraction])
+    /// A glide is still on its way when this returns.
+    func scroll(to position: BlockPosition, blockCount: Int, glides: Bool = false) async -> Bool {
+        let done = try? await call("return preview.scrollToBlock(count, block, fraction, glides)",
+                                   ["count": blockCount, "block": position.block, "fraction": position.fraction, "glides": glides])
         return done as? Bool ?? false
     }
 

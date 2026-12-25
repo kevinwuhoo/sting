@@ -110,7 +110,8 @@ enum PreviewPage {
           root.offsetHeight;
           for (const g of skipped) g.style.display = '';
         } while (unmeasured.size && performance.now() < end);
-        if (pinned) realign();
+        if (glide) shiftGlide(rect(inView).top - y);
+        else if (pinned) realign();
         else {
           scrollBy(0, rect(inView).top - y);
           if (scrollY > 0) report(); // the position depends on the height of the page too
@@ -124,6 +125,7 @@ enum PreviewPage {
 
       function splice(expected, start, removed, html, reveal) {
         if (blocks.length !== expected) return false;
+        if (glide) { unpinIfScrolled(); finishGlide(); } // its target is one of the old blocks
         pinned = null;
         const added = html.map(make);
         // Before the old ones go, because WebKit lays out a group that is new to the page twice.
@@ -162,13 +164,61 @@ enum PreviewPage {
       const maxScroll = () => page.scrollHeight - innerHeight;
 
       // See EditorView.syncLine for the rule that both panes follow.
-      function scrollToBlock(expected, i, fraction) {
+      function scrollToBlock(expected, i, fraction, glides = false) {
         if (blocks.length !== expected || !blocks[i]) return false;
         pinned = [i, fraction];
-        const y = top(i, fraction); // may change the height of the page
-        scrollTo(0, y * maxScroll() / page.scrollHeight);
-        pinnedY = scrollY;
+        if (!glides || isHidden()) finishGlide();
+        else if (!glide) {
+          glide = { y: scrollY, speed: 0, time: performance.now() };
+          page.style.overflowAnchor = 'none'; // WebKit would move the page when heights change, which looks like the user
+          pinnedY = scrollY; // or it would seem that the user has scrolled since
+          requestAnimationFrame(glideOn);
+        }
         return true;
+      }
+      function pinnedTarget() {
+        const y = top(...pinned); // may change the height of the page
+        return y * maxScroll() / page.scrollHeight;
+      }
+      function moveTo(y) {
+        scrollTo(0, y);
+        pinnedY = scrollY;
+      }
+
+      // See Glide.swift. Looks the target up in every frame, because heights may change on the way.
+      let glide = null;
+      function glideOn(time) {
+        if (!glide) return;
+        unpinIfScrolled(); // the event for that may still be on its way
+        if (!pinned || !blocks[pinned[0]]) { pinned = null; return finishGlide(); }
+        let target;
+        shiftGlide(shiftOfView(() => { target = pinnedTarget(); }));
+        const k = \(Glide.stiffness), limit = innerHeight;
+        const seconds = Math.min(Math.max(time - glide.time, 0) / 1000, 0.05);
+        const gap = Math.min(Math.max(glide.y - target, -limit), limit);
+        const push = (glide.speed + k * gap) * seconds, decay = Math.exp(-k * seconds);
+        glide.y = target + (gap + push) * decay;
+        glide.speed = (glide.speed - k * push) * decay;
+        glide.time = Math.max(time, glide.time);
+        if (Math.abs(glide.y - target) < 0.5 && Math.abs(glide.speed) < 10) return finishGlide();
+        moveTo(glide.y);
+        requestAnimationFrame(glideOn);
+      }
+      // How far the text in view moves while something else changes heights.
+      function shiftOfView(change) {
+        const inView = blocks[blockAt(0)], y = rect(inView).top;
+        change();
+        return rect(inView).top - y;
+      }
+      function shiftGlide(distance) {
+        if (Math.abs(distance) < 1) return;
+        glide.y += distance;
+        moveTo(glide.y);
+      }
+      function finishGlide() {
+        glide = null;
+        page.style.overflowAnchor = '';
+        if (pinned && blocks[pinned[0]]) moveTo(pinnedTarget());
       }
 
       // The block at a distance from the top of the window. Looks inside a group only when the answer is there.
@@ -193,7 +243,7 @@ enum PreviewPage {
 
       // Images change the height after layout. Hold the synced position until the user scrolls here.
       const unpinIfScrolled = () => { if (Math.abs(scrollY - pinnedY) > 1) pinned = null; };
-      const realign = () => { if (pinned && blocks[pinned[0]]) scrollToBlock(blocks.length, ...pinned); };
+      const realign = () => { if (pinned && !glide) finishGlide(); };
       root.addEventListener('load', e => { remeasure([...root.children].filter(g => g.contains(e.target))); realign(); }, true);
       root.addEventListener('toggle', e => remeasure([...root.children].filter(g => g.contains(e.target))), true);
       addEventListener('resize', () => { remeasure(root.children); realign(); });

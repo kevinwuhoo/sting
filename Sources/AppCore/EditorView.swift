@@ -236,14 +236,15 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
     @objc private func userWillScroll() {
         heldLine = nil
+        stopGliding()
         onUserInput()
     }
 
     /// TextKit refines its height estimates in the background, which would let a synced position drift.
     @objc private func heightChanged() {
-        guard heldLine != nil else { return }
+        guard heldLine != nil, glideLink == nil else { return }
         DispatchQueue.main.async { [weak self] in // not during layout, which is when this arrives
-            guard let self, let heldLine else { return }
+            guard let self, let heldLine, glideLink == nil else { return }
             scroll(toSyncLine: heldLine)
         }
     }
@@ -268,14 +269,59 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     /// The line the user is looking at. Text that fits the pane never scrolls, so there the caret has to tell.
     var readingLine: Double { heldLine ?? (maxScroll > 0 ? syncLine : Double(index.line(at: textView.selectedRange().location))) }
 
+    private var glide: Glide?
+    private var glideLink: CADisplayLink?
+    /// Tests replace this, because their windows cover each other.
+    lazy var isWindowVisible: () -> Bool = { [weak self] in self?.window?.occlusionState.contains(.visible) == true }
+
+    /// Follows the other pane smoothly. A pane or window that cannot be seen gets no frames, so there it moves at once.
+    func glide(toSyncLine line: Double) {
+        guard isWindowVisible(), !isHiddenOrHasHiddenAncestor else { return scroll(toSyncLine: line) }
+        heldLine = line
+        guard glideLink == nil else { return }
+        glide = Glide(from: contentView.bounds.minY)
+        glideLink = displayLink(target: self, selector: #selector(glideOn))
+        glideLink?.add(to: .main, forMode: .common)
+    }
+
+    @objc private func glideOn(_ link: CADisplayLink) {
+        guard let line = heldLine, maxScroll > 0, var next = glide else { return stopGliding() }
+        let seconds = min(max(link.targetTimestamp - link.timestamp, 0), 0.05)
+        guard next.step(to: target(ofSyncLine: line), seconds: seconds, limit: contentView.bounds.height) else { return scroll(toSyncLine: line) }
+        glide = next
+        let scale = window?.backingScaleFactor ?? 1
+        contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: (next.position * scale).rounded() / scale))
+        reflectScrolledClipView(contentView)
+    }
+
+    public override func viewDidHide() {
+        super.viewDidHide()
+        if glideLink != nil, let heldLine { scroll(toSyncLine: heldLine) }
+    }
+
+    var isGliding: Bool { glideLink != nil }
+
+    /// The link holds on to this view, so this has to be called before the window closes.
+    func stopGliding() {
+        glideLink?.invalidate()
+        glideLink = nil
+        glide = nil
+    }
+
+    /// How far to scroll for a line. An estimate as long as TextKit has not looked at the text there.
+    private func target(ofSyncLine line: Double) -> Double {
+        let y = self.y(ofLine: line)
+        return min(max(y * maxScroll / textView.frame.height, 0), maxScroll)
+    }
+
     func scroll(toSyncLine line: Double) {
+        stopGliding()
         heldLine = line
         // Heights far from the viewport are estimates until something looks there, and scrolling makes TextKit
         // look. Correct the position until it stops moving; one extra pass is usually enough.
         for _ in 0..<5 {
-            let y = self.y(ofLine: line)
             guard maxScroll > 0 else { return }
-            let target = min(max(y * maxScroll / textView.frame.height, 0), maxScroll).rounded()
+            let target = target(ofSyncLine: line).rounded()
             if abs(contentView.bounds.minY - target) <= 1 { break }
             contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: target))
         }

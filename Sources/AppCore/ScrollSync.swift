@@ -103,7 +103,7 @@ import MarkdownCore
         Task {
             // The user may have moved to the preview since; its own scroll must not be overwritten.
             guard leader == .editor else { return isSending = false }
-            let applied = await preview.scroll(to: position, blockCount: document.blocks.count)
+            let applied = await preview.scroll(to: position, blockCount: document.blocks.count, glides: jump == nil)
             isSending = false
             // Refused while the page was changing. Retry now if the update has landed, else when it does.
             if !applied { needsSend = true } else if jumpLine == jump { jumpLine = nil }
@@ -118,6 +118,6 @@ import MarkdownCore
         previewLine = document.line(for: position)
         onMove()
         guard isEnabled, leader == .preview else { return }
-        editor.scroll(toSyncLine: previewLine)
+        editor.glide(toSyncLine: previewLine)
     }
 }

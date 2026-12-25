@@ -140,6 +140,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     func stop() {
         isStopped = true
+        editor.stopGliding()
         pipeline?.isActive = false
     }
 
