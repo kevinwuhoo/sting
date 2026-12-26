@@ -10,11 +10,6 @@ import Testing
     private static let long = "# Title\n\n" + ["## A", "## B", "### B1", "### B2", "## C", "D\n---", "## E", "## F"].map { $0 + "\n\n" + filler }.joined()
 
     /// The other suites run at the same time and share the usual defaults.
-    private final class MemoryDefaults: UserDefaults {
-        private var values: [String: Bool] = [:]
-        override func bool(forKey key: String) -> Bool { values[key] ?? false }
-        override func set(_ value: Bool, forKey key: String) { values[key] = value }
-    }
     init() { DocumentWindowController.defaults = MemoryDefaults() }
 
     private func open(_ text: String) async throws -> (Harness, OutlineSidebar) {
