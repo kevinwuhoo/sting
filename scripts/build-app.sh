@@ -5,7 +5,8 @@ cd "$(dirname "$0")/.."
 swift build -c release -q --product Sting
 app="build/Sting.app"
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp Resources/Sting.icns "$app/Contents/Resources/Sting.icns"
 cp "$(swift build -c release --show-bin-path)/Sting" "$app/Contents/MacOS/Sting"
 strip -x "$app/Contents/MacOS/Sting"
 cat > "$app/Contents/Info.plist" <<'PLIST'
@@ -15,6 +16,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
   <key>CFBundleName</key><string>Sting</string>
   <key>CFBundleIdentifier</key><string>local.sting</string>
   <key>CFBundleExecutable</key><string>Sting</string>
+  <key>CFBundleIconFile</key><string>Sting</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1</string>
   <key>CFBundleVersion</key><string>1</string>
