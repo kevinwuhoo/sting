@@ -1,11 +1,22 @@
 ---
 title: Files and saving
-description: Autosave, changes from other programs, and text encodings.
+description: Autosave, HTML export, changes from other programs, and text encodings.
 ---
 
 ## Saving
 
 Documents save automatically as you work. Press **⌘S** to save right away, or choose **File > Revert to Saved** to go back.
+
+## Export as HTML
+
+Choose **File > Export as HTML…** to save the document as a web page. It's a single file that looks like the preview, in light or dark to suit the reader's system, and it opens in any browser, even offline. It includes your latest edits, whichever layout you're in. Your document doesn't change.
+
+The page's title is the `title:` in the [frontmatter](/guides/writing-markdown/#frontmatter), or else the first heading, or else the file's name.
+
+- **Images on your Mac** are copied into the file, so check that you want to share them. An image that is missing, larger than 20 MB, or would take all images together above 100 MB is replaced by its description. HEIC and TIFF images appear in Safari but not in most other browsers.
+- **Images from the web** are never downloaded or copied. If **View > Load Remote Images** is on, the page links to them, and the reader's browser loads them from their website when online, which lets that website know. If it's off, only their descriptions appear.
+- **Links to other files** stay as you wrote them, so they work only if those files are in the same place relative to the page.
+- **Scripts, forms, videos and embedded pages** are left out, so a document you got from someone else is safe to export and open.
 
 ## Which files open
 

@@ -1,6 +1,7 @@
 import AppKit
 import CryptoKit
 import DocumentIO
+import MarkdownCore
 
 @objc(MarkdownDocument)
 public final class MarkdownDocument: NSDocument {
@@ -78,8 +79,50 @@ public final class MarkdownDocument: NSDocument {
     }
 
     public override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        if item.action == #selector(exportAsHTML) { return !isExporting && windowForSheet?.attachedSheet == nil }
         if item.action == #selector(convertToUTF8) { return file.format.encoding != .utf8 || file.format.hasBOM }
         return super.validateUserInterfaceItem(item)
+    }
+
+    // MARK: Exporting
+
+    private var isExporting = false
+
+    var htmlName: String { fileURL?.deletingPathExtension().lastPathComponent ?? displayName }
+
+    @objc func exportAsHTML(_ sender: Any?) {
+        guard let window = windowForSheet else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.html]
+        panel.nameFieldStringValue = htmlName
+        panel.directoryURL = fileURL?.deletingLastPathComponent()
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK, let url = panel.url, let self else { return }
+            Task {
+                do {
+                    try await self.exportHTML(to: url)
+                } catch {
+                    guard let window = self.windowForSheet else { NSApp.presentError(error); return }
+                    self.presentError(error, modalFor: window, delegate: nil, didPresent: nil, contextInfo: nil)
+                }
+            }
+        }
+    }
+
+    /// Writes the current text, saved or not. The document itself stays as it is.
+    func exportHTML(to url: URL) async throws {
+        guard url.resolvingSymlinksInPath() != fileURL?.resolvingSymlinksInPath() else {
+            throw CocoaError(.fileWriteUnknown, userInfo: [
+                NSLocalizedDescriptionKey: "“\(url.lastPathComponent)” is the document itself.",
+                NSLocalizedRecoverySuggestionErrorKey: "Export it under another name.",
+            ])
+        }
+        isExporting = true
+        defer { isExporting = false }
+        let text = TextSnapshot(copying: (windowController?.editor.text ?? file.text) as NSString)
+        let page = try await HTMLExport.page(for: text, named: htmlName, folder: fileURL?.deletingLastPathComponent(),
+                                             allowsRemoteImages: windowController?.pipeline?.allowsRemoteImages ?? false)
+        try await HTMLExport.write(page, to: url)
     }
 
     // MARK: Changes made by other programs

@@ -24,9 +24,15 @@ description: Where Sting slows down or behaves unexpectedly.
 - Diagrams and math formulas are shown as text.
 - Checkboxes can't be clicked, and nothing else can be edited there.
 
+## Exported pages
+
+- An SVG drawing written into the document becomes an image, so links and text in it can't be clicked or selected.
+- In a document with a very large amount of code, some of it may have no colors.
+- A document that takes longer than about 30 seconds to convert can't be exported, and Sting says so.
+
 ## Not available yet
 
-Sting can't print, export to PDF or HTML, or change the text size.
+Sting can't print, export to PDF, or change the text size.
 
 ## Text mistaken for frontmatter
 
