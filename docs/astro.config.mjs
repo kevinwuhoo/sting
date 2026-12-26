@@ -12,6 +12,7 @@ export default defineConfig({
 			description: 'User guide for Sting, a native macOS editor with live preview.',
 			sidebar: [
 				{ label: 'Getting started', slug: 'getting-started' },
+				{ label: 'Why Sting', slug: 'why-sting' },
 				{
 					label: 'Guides',
 					items: [

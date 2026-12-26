@@ -1,6 +1,10 @@
-# Sting
+# Sting - A Markdown Editor
 
 A small, fast, native macOS editor for GitHub Flavored Markdown: highlighted source on the left, live preview on the right, scrolling together.
+
+**Why it exists:** now that AI writes the code, most of the work left is reading and editing Markdown. Sting aims to be the fastest editor for that, so speed is a feature: every change has to stay within the budgets that `scripts/bench.sh` checks. [Why Sting](docs/src/content/docs/why-sting.md) shows how it compares with Zed, VS Code, Obsidian and others.
+
+The user guide is in [docs/](docs/README.md).
 
 Built for macOS 26 or later, but tested only on macOS 27 so far. Building needs Xcode 27. The only dependency is [swift-cmark](https://github.com/swiftlang/swift-cmark), GitHub's own parser.
 

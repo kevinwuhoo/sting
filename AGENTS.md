@@ -1,6 +1,10 @@
 # Notes for agents
 
-Sting is a native macOS Markdown editor. [README.md](README.md) explains how it is built and why.
+Sting - A Markdown Editor is a native macOS app. [README.md](README.md) explains how it is built and why. The app itself is just called "Sting".
+
+## Speed comes first
+
+The goal is to be the fastest Markdown editor on the Mac. After a change that could affect launch, typing, rendering or scrolling, run `scripts/bench.sh`, which fails if anything is over budget. Do not raise a budget to make it pass without asking Kevin.
 
 ## Keep the user guide up to date
 
