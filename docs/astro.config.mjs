@@ -2,8 +2,8 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
-// Once hosting is decided, set `site` here (and `base` if it is served from a subfolder).
 export default defineConfig({
+	site: 'https://sting.kevinformatics.com',
 	integrations: [
 		starlight({
 			title: 'Sting',
