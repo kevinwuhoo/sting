@@ -13,8 +13,8 @@ description: Where Sting slows down or behaves unexpectedly.
 
 - **Formatting across lines:** the Format menu works line by line, so it doesn't recognize bold text that continues on the next line.
 - **Quotes in lists:** typing help, including the `/` menu, doesn't work in a quote on the same line as its list marker, or in a list nested two levels deep.
-- **Tables in nested lists:** the table tools don't work on a table that starts right after two list markers.
-- **Table columns:** Chinese, Japanese and Korean text and emoji line up only roughly in the source.
+- **Tables in nested lists:** the table tools don't work on a table that starts right after two list markers, such as `- - a | b`.
+- **Table columns:** Chinese, Japanese and Korean text and emoji line up only roughly in the source. Tables wider than 120 characters or longer than 2,000 rows aren't lined up at all.
 - **Long code blocks in quotes or lists:** more than 1,000 lines in, typing help may treat code as ordinary text.
 
 ## Text mistaken for frontmatter

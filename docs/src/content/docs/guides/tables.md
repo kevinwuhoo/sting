@@ -3,36 +3,16 @@ title: Tables
 description: Create tables, move between cells, and change rows and columns.
 ---
 
-To add a table, type `/table` on an empty line and press **Return**. You can edit tables in the source pane, not in the preview.
+You edit tables in the source pane. The preview shows the result but can't be edited.
 
-## Move between cells
+## Create a table
 
-| Key | What it does |
-|---|---|
-| Tab | Goes to the next cell |
-| Shift-Tab | Goes to the previous cell |
-| Return | Goes down one row |
+1. On an empty line, type `/table` and press **Return**.
+2. Type the first column heading, then press **Tab** to go to the next cell.
+3. Keep going. **Tab** in the last cell adds a new row.
+4. To finish, press **Return** in an empty last row.
 
-**Tab** in the last cell and **Return** in the last row both add a new row. **Return** in an empty last row removes that row and leaves the table.
-
-The columns in the source line up each time you move. Tables wider than 120 characters or longer than 2,000 rows are left as they are.
-
-## Add rows and columns quickly
-
-Point at a table and **+** buttons appear. The one below adds a row, and the one on the right adds a column. If they get in your way, turn off **Format > Show + Buttons at Tables**.
-
-## Change rows and columns
-
-Right-click a cell, or use **Format > Table**, to:
-
-- insert a row above or below, or a column to the left or right
-- move a row up or down, or a column left or right
-- align a column left, center or right
-- delete a row, a column or the whole table
-
-To delete several rows at once, select them first.
-
-## Write a table by hand
+You can also write a table by hand:
 
 ```md
 | Item  | Count |
@@ -41,4 +21,60 @@ To delete several rows at once, select them first.
 | Paper |     3 |
 ```
 
-The colon in `------:` aligns the column to the right.
+The line of dashes separates the header row from the rest. The colon in `------:` aligns that column to the right.
+
+Leave an empty line after a table. Otherwise, text directly below it becomes another row.
+
+## Move between cells
+
+| Key | What it does |
+|---|---|
+| Tab | Goes to the next cell, or to the start of the next row. In the last cell of the table, adds a row. |
+| Shift-Tab | Goes to the previous cell. |
+| Return | Goes to the cell below. In the last row, adds a row. |
+| Return in an empty last row | Removes that row and leaves the table. |
+
+Moving to a cell selects its text, so **typing replaces what's there**. To add to it instead, press an arrow key first.
+
+If your selection covers more than one line, these keys don't move between cells.
+
+## Line breaks and bars inside a cell
+
+- **Line break:** type `<br>`, because **Return** always moves to another cell.
+- **Bar:** type `\|`, even inside inline code. A plain `|` starts a new cell.
+
+## Add rows and columns quickly
+
+Move the pointer over a table and **+** buttons appear. The one below adds a row at the end, and the one on the right adds a column at the end. You can click them several times in a row.
+
+The buttons hide while you type or scroll. The row button appears only when the end of the table is in view, and it may stay hidden if there's text directly below the table.
+
+To stop showing them, turn off **Format > Show + Buttons at Tables**.
+
+## Change rows and columns
+
+Right-click a cell, or put the cursor in it and use **Format > Table**, to:
+
+- insert a row above or below, or a column to the left or right
+- move a row up or down, or a column left or right
+- align a column left, center or right
+- delete a row, a column or the whole table
+
+To change several rows or columns at once, select across them first, then right-click inside the selection. The menu shows how many it will delete, such as **Delete 3 Rows**.
+
+- **Moving:** the same cells stay selected, so you can choose the command again to move them further.
+- **Aligning:** this changes the whole column. A tick shows the current alignment, and choosing it again removes it.
+- **Header row:** it always stays first. You can't move it, delete it on its own or add a row above it.
+- **Last remaining column:** you can't delete it. Use **Delete Table** instead.
+
+## How columns line up
+
+Sting pads the source so that the bars line up, and adds any missing bars at the ends of rows. This happens when you move with **Tab** or **Return**, use a table command or click a **+** button, but not while you type in a cell. The preview looks the same either way.
+
+Tables wider than 120 characters or longer than 2,000 rows aren't lined up, but the keys and commands still work in them.
+
+Each move or command is a single step to undo, including any lining up.
+
+## If Tab and Return don't work in a table
+
+Check that **Format > Complete Lists and Pairs While Typing** is on. It also controls these keys in tables. Right-clicking and the **+** buttons work either way.

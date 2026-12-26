@@ -1,6 +1,6 @@
 ---
 title: Keyboard shortcuts
-description: Every keyboard shortcut in the Sting menus.
+description: Every menu shortcut in Sting, and the keys that help while you type.
 ---
 
 ## File
@@ -45,20 +45,53 @@ description: Every keyboard shortcut in the Sting menus.
 | Bulleted List | ⌥⌘4 |
 | Numbered List | ⌥⌘5 |
 | Task List | ⌥⌘6 |
-| Quote | ⌘' |
+| Quote | `⌘'` |
 | Code Block | ⌥⇧⌘C |
+
+Use the same shortcut again to take a format off. Headings 4 to 6, callouts and table commands have no shortcut, but they're in the **Format** menu.
 
 ## While typing
 
-| Key | Where | What it does |
-|---|---|---|
-| `/` | Start of an empty line | Opens the insert menu |
-| Return | List or quote | Starts the next item or line |
-| Tab, Shift-Tab | List | Moves an item in or out |
-| Tab, Shift-Tab | Table | Goes to the next or previous cell |
-| Return | Table | Goes down one row |
+These work in the source pane, but not in code blocks or frontmatter.
+
+### Lists and quotes
+
+| Key | What it does |
+|---|---|
+| Return | Continues the list or quote. On an empty item, moves out one level or ends the list. |
+| Tab | Nests a list item and everything inside it |
+| Shift-Tab | Moves a list item back out |
+
+### Tables
+
+| Key | What it does |
+|---|---|
+| Tab | Goes to the next cell. In the last cell, adds a row. |
+| Shift-Tab | Goes to the previous cell |
+| Return | Goes to the cell below. In the last row, adds a row. |
+| Return in an empty last row | Removes that row and leaves the table |
+
+### Brackets, quotes and marks
+
+| Key | What it does |
+|---|---|
+| `*` `_` `` ` `` `~` `[` `(` `"` with text selected | Wraps the selection |
+| `[` `(` `` ` `` `"` with nothing selected | Also adds the closing half |
+| Delete between an empty pair | Removes both halves |
+| ⌘V of a web or email address over selected text | Turns the text into a link |
+
+### The / menu
+
+| Key | What it does |
+|---|---|
+| `/` at the start of an empty line, list item or quote | Opens the menu |
+| ↑ and ↓ | Choose an item |
+| Return or Tab | Inserts it |
+| Escape | Closes the menu and keeps the slash |
 
 ## View
+
+With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout.
 
 | Action | Shortcut |
 |---|---|
