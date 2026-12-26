@@ -256,6 +256,18 @@ import Testing
         }
     }
 
+    @Test func aVeryLongListWorks() async throws {
+        let h = try await Harness((0..<10_000).map { "- [ ] task \($0)\n" }.joined())
+        defer { h.close() }
+        for i in [9_999, 5_000, 0] {
+            try await click(h, "input", at: i)
+            try await h.until("ticked") { h.editor.text.contains("- [x] task \(i)\n") }
+        }
+        #expect(h.editor.text.components(separatedBy: "[x]").count == 4)
+        try await h.settle()
+        #expect(try await h.pageMatchesText())
+    }
+
     @Test func nothingScrollsInALongDocument() async throws {
         let h = try await Harness(Corpus.mixed(bytes: 60_000) + (0..<300).map { "- [ ] task \($0)\n" }.joined() + "\n" + Corpus.mixed(bytes: 60_000, seed: 3))
         defer { h.close() }
