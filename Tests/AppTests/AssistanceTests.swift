@@ -387,7 +387,10 @@ private func outline(_ text: String) -> String {
         ("‹a\n›b", "https://x.com", "[a](https://x.com)|\nb"),
         ("[^1]: ‹a 1›", "https://x.com", "[^1]: [a 1](https://x.com)|"),
         ("‹😀 é›", "https://x.com", "[😀 é](https://x.com)|"),
+        ("‹me›", " a.b+c@mail.example.com\n", "[me](mailto:a.b+c@mail.example.com)|"), ("‹a@b.co›", "https://x.com", "[a@b.co](https://x.com)|"), ("‹a@b.co›", "mailto:a@b.co", "[a@b.co](mailto:a@b.co)|"),
         // An ordinary paste
+        ("‹a@b.co›", "c@d.co", nil), ("‹a›", "icon@2x.png", nil), ("‹a›", "a@b", nil), ("‹a›", "@b.co", nil), ("‹a›", "a@b.co, c@d.co", nil), ("‹a›", "git@b.co:c/d.git", nil),
+        ("‹a›", "a@-b.co", nil), ("‹a›", "swift@6.0.1", nil), ("`‹a›`", "a@b.co", nil), ("|", "a@b.co", nil),
         ("‹<https://y.com>›", "https://x.com", nil),
         ("a|", "https://x.com", nil), ("‹a›", "x.com", nil), ("‹a›", "https://x.com and more", nil), ("‹a›", "https://", nil),
         ("‹a›", "javascript:alert(1)", nil), ("‹a\nb›", "https://x.com", nil), ("‹https://y.com›", "https://x.com", nil),

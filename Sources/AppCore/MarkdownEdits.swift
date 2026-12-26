@@ -1516,6 +1516,20 @@ extension Draft {
 struct LinkAddress {
     /// Written so that nothing in it can end the link, or the table cell around it, early.
     let destination: Units
+    /// Copied without `mailto:`.
+    private(set) var isPlainMail = false
+
+    /// Also takes me@example.com, as people copy it. Not icon@2x.png, which is a file.
+    init?(pasted text: String) {
+        let mail = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard Self.isPlainMail(mail) else { self.init(text); return }
+        self.init("mailto:" + mail)
+        isPlainMail = true
+    }
+
+    static func isPlainMail(_ text: String) -> Bool {
+        text.utf16.count < 255 && text.wholeMatch(of: /[A-Za-z0-9._+'\-]+@(?![0-9]x\.)(?:[A-Za-z0-9](?:[A-Za-z0-9\-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}/) != nil
+    }
 
     init?(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines), lower = text.prefix(8).lowercased()
@@ -1550,7 +1564,7 @@ extension Draft {
         let next = s.range.upperBound < u.count ? u[s.range.upperBound] : 32
         let body = head(s.line).body, text = String(decoding: u[s.range], as: UTF16.self).trimmingCharacters(in: ["<", ">"])
         let finishesLink = next == 40 || next == 91 || (next == 58 && s.range.lowerBound == body)
-        guard address == nil ? !finishesLink : LinkAddress(text) == nil, !isTaken,
+        guard address == nil ? !finishesLink : LinkAddress(text) == nil, address?.isPlainMail != true || !LinkAddress.isPlainMail(text), !isTaken,
               !before.ends(with: Units("=")), !before.ends(with: Units("=\"")), !before.ends(with: Units("='")),
               !(before[before.trimmed(body..<before.count)].ends(with: Units("]:")) && before[body] == 91 && before[body + 1] != 94) // [^1]: holds text
         else { return nil }

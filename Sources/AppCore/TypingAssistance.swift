@@ -173,7 +173,7 @@ extension SourceTextView {
     public override func paste(_ sender: Any?) { if !pasteLink(from: .general) { super.paste(sender) } }
 
     func pasteLink(from board: NSPasteboard) -> Bool {
-        guard selectedRange().length > 0, let address = board.string(forType: .string).flatMap(LinkAddress.init) else { return false }
+        guard selectedRange().length > 0, let address = board.string(forType: .string).flatMap(LinkAddress.init(pasted:)) else { return false }
         return complete { $0.linking(to: address) }
     }
 
