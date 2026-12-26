@@ -19,10 +19,11 @@ enum PreviewPage {
     globalThis.preview = (() => {
       const root = document.querySelector('main');
       const page = document.documentElement;
-      let blocks = [], pinned = null;
+      let blocks = [], pinned = null, pinnedY = 0;
 
       const createElement = document.createElement.bind(document);
       const createFragment = document.createDocumentFragment.bind(document);
+      const isHidden = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden').get.bind(document);
 
       // Builds a block outside the page, so that unwanted parts are gone before they can act:
       // <link rel=preconnect> escapes the content policy, a few nested <use> can expand without end, and
@@ -33,20 +34,113 @@ enum PreviewPage {
         e.innerHTML = html;
         for (const bad of e.querySelectorAll('link, use')) Element.prototype.remove.call(bad);
         for (const x of e.querySelectorAll('[autofocus]')) Element.prototype.removeAttribute.call(x, 'autofocus');
+        if (e.querySelector('img[align=left], img[align=right], table[align=left], table[align=right]')) e.className = 'block beside';
+        // These can draw far outside their block, above or below.
+        else if (e.querySelector('svg, math, dialog, textarea, [popover]') || /\\p{M}{4}/u.test(e.textContent)) e.className = 'block loose';
         return e;
+      }
+
+      // The page holds its blocks in plain groups. A change then lays out the blocks of one group and the list of
+      // groups, rather than every block in the document.
+      const groupSize = 64;
+      function makeGroup() {
+        const group = createElement('div');
+        resized.observe(group);
+        return group;
+      }
+      function insert(added, next) {
+        let group = next ? next.parentNode : root.lastChild || root.appendChild(makeGroup());
+        const fragment = createFragment();
+        fragment.append(...added);
+        group.insertBefore(fragment, next);
+        unmeasured.add(group);
+        if (group.childElementCount <= 2 * groupSize) return;
+        const all = [...group.children], first = group;
+        for (let i = groupSize; i < all.length; i += groupSize) {
+          const rest = makeGroup();
+          rest.append(...all.slice(i, i + groupSize));
+          group.after(rest);
+          guessHeight(rest);
+          unmeasured.add(rest);
+          group = rest;
+        }
+        guessHeight(first);
+      }
+
+      // WebKit lays out only the groups near the visible part, which saves most of the time and memory of a long
+      // document. For the others it uses the height set here: a guess at first, then the real height, measured
+      // before scrolling to a group and otherwise a few groups at a time once nothing else is going on.
+      const unmeasured = new Set();
+      const guessHeight = group => { group.style.containIntrinsicBlockSize = 40 * group.childElementCount + group.textContent.length / 2 + 'px'; };
+      const isSkipped = group => !group.firstChild.checkVisibility({ contentVisibilityAuto: true });
+      const rect = e => e.getBoundingClientRect();
+
+      // Whatever leaves a group that WebKit may skip is cut off. The style sheet gives such groups room up to the
+      // edges of the window and 20 px above and below. One that is wider still, or that a float from an earlier
+      // group makes narrower, becomes a plain one for good. WebKit reports a new size before it draws the group.
+      function loosen(groups) {
+        const bad = groups.filter(g => !g.className && (g.scrollWidth > g.clientWidth || g.offsetWidth < root.clientWidth));
+        for (const g of bad) g.className = 'loose';
+        return bad.length > 0;
+      }
+      const resized = new ResizeObserver(entries => { if (loosen(entries.map(e => e.target))) realign(); });
+
+      function measure(groups) {
+        const skipped = groups.filter(isSkipped);
+        for (const g of skipped) g.style.contentVisibility = 'visible';
+        const heights = groups.map(g => rect(g).height - 2 * parseFloat(getComputedStyle(g).paddingTop)); // plain groups have none
+        loosen(groups);
+        groups.forEach((g, i) => { g.style.containIntrinsicBlockSize = heights[i] + 'px'; unmeasured.delete(g); });
+        for (const g of skipped) g.style.contentVisibility = '';
+        return skipped;
+      }
+
+      let timer = 0;
+      function measureLater(delay = 200) {
+        clearTimeout(timer);
+        if (unmeasured.size) timer = setTimeout(measureSome, delay);
+      }
+      function measureSome() {
+        unpinIfScrolled(); // the event for that may still be on its way
+        const inView = blocks[blockAt(0)], y = rect(inView).top, end = performance.now() + 6;
+        do {
+          const skipped = measure([...unmeasured].slice(0, 4));
+          // WebKit would keep the layout, and with it the memory. Hiding a group for a moment frees it.
+          for (const g of skipped) g.style.display = 'none';
+          root.offsetHeight;
+          for (const g of skipped) g.style.display = '';
+        } while (unmeasured.size && performance.now() < end);
+        if (glide) shiftGlide(rect(inView).top - y);
+        else if (pinned) realign();
+        else {
+          scrollBy(0, rect(inView).top - y);
+          if (scrollY > 0) report(); // the position depends on the height of the page too
+        }
+        measureLater(10);
+      }
+      function remeasure(groups) {
+        for (const g of groups) unmeasured.add(g);
+        measureLater();
       }
 
       function splice(expected, start, removed, html, reveal) {
         if (blocks.length !== expected) return false;
+        if (glide) { unpinIfScrolled(); finishGlide(); } // its target is one of the old blocks
         pinned = null;
-        const added = html.map(make), fragment = createFragment();
-        for (const e of added) fragment.append(e);
-        const next = blocks[start + removed] || null;
-        for (let i = start; i < start + removed; i++) blocks[i].remove();
-        root.insertBefore(fragment, next);
+        const added = html.map(make);
+        // Before the old ones go, because WebKit lays out a group that is new to the page twice.
+        if (added.length) insert(added, blocks[start] || null);
+        for (let i = start; i < start + removed; i++) {
+          const group = blocks[i].parentNode;
+          blocks[i].remove();
+          unmeasured.add(group);
+          if (!group.firstChild) { group.remove(); unmeasured.delete(group); }
+        }
         if (removed === 1 && added.length === 1) blocks[start] = added[0];
         else blocks = blocks.slice(0, start).concat(added, blocks.slice(start + removed));
         root.offsetHeight; // lay out now, so that the reply means the change is ready to show
+        if (added.length) loosen([added[0].parentNode]); // its size may be the same as before
+        measureLater();
         if (reveal && blocks[reveal[0]]) {
           const y = top(reveal[0], reveal[1]);
           if (y < scrollY || y > scrollY + innerHeight) scrollTo(0, y - innerHeight / 2);
@@ -54,21 +148,88 @@ enum PreviewPage {
         return true;
       }
 
+      // Waits until what is in the page has been drawn. A page hidden behind other windows never draws.
+      const drawn = () => isHidden() ? null : new Promise(done => { requestAnimationFrame(done); setTimeout(done, 100); });
+
       // Distance from the top of the page to a point inside a block.
       function top(i, fraction) {
         if (i === 0 && fraction <= 0) return 0;
         if (i === blocks.length - 1 && fraction >= 1) return page.scrollHeight;
-        const r = blocks[i].getBoundingClientRect();
+        const group = blocks[i].parentNode;
+        const near = [group.previousSibling, group.nextSibling].filter(g => unmeasured.has(g));
+        measure([group, ...near].filter(isSkipped)); // the others are laid out, and a huge block takes long to measure
+        const r = rect(blocks[i]);
         return scrollY + r.top + fraction * r.height;
       }
       const maxScroll = () => page.scrollHeight - innerHeight;
 
       // See EditorView.syncLine for the rule that both panes follow.
-      function scrollToBlock(expected, i, fraction) {
+      function scrollToBlock(expected, i, fraction, glides = false) {
         if (blocks.length !== expected || !blocks[i]) return false;
         pinned = [i, fraction];
-        scrollTo(0, top(i, fraction) * maxScroll() / page.scrollHeight);
+        if (!glides || isHidden()) finishGlide();
+        else if (!glide) {
+          glide = { y: scrollY, speed: 0, time: performance.now() };
+          page.style.overflowAnchor = 'none'; // WebKit would move the page when heights change, which looks like the user
+          pinnedY = scrollY; // or it would seem that the user has scrolled since
+          requestAnimationFrame(glideOn);
+        }
         return true;
+      }
+      function pinnedTarget() {
+        const y = top(...pinned); // may change the height of the page
+        return y * maxScroll() / page.scrollHeight;
+      }
+      function moveTo(y) {
+        scrollTo(0, y);
+        pinnedY = scrollY;
+      }
+
+      // See Glide.swift. Looks the target up in every frame, because heights may change on the way.
+      let glide = null;
+      function glideOn(time) {
+        if (!glide) return;
+        unpinIfScrolled(); // the event for that may still be on its way
+        if (!pinned || !blocks[pinned[0]]) { pinned = null; return finishGlide(); }
+        let target;
+        shiftGlide(shiftOfView(() => { target = pinnedTarget(); }));
+        const k = \(Glide.stiffness), limit = innerHeight;
+        const seconds = Math.min(Math.max(time - glide.time, 0) / 1000, 0.05);
+        const gap = Math.min(Math.max(glide.y - target, -limit), limit);
+        const push = (glide.speed + k * gap) * seconds, decay = Math.exp(-k * seconds);
+        glide.y = target + (gap + push) * decay;
+        glide.speed = (glide.speed - k * push) * decay;
+        glide.time = Math.max(time, glide.time);
+        if (Math.abs(glide.y - target) < 0.5 && Math.abs(glide.speed) < 10) return finishGlide();
+        moveTo(glide.y);
+        requestAnimationFrame(glideOn);
+      }
+      // How far the text in view moves while something else changes heights.
+      function shiftOfView(change) {
+        const inView = blocks[blockAt(0)], y = rect(inView).top;
+        change();
+        return rect(inView).top - y;
+      }
+      function shiftGlide(distance) {
+        if (Math.abs(distance) < 1) return;
+        glide.y += distance;
+        moveTo(glide.y);
+      }
+      function finishGlide() {
+        glide = null;
+        page.style.overflowAnchor = '';
+        if (pinned && blocks[pinned[0]]) moveTo(pinnedTarget());
+      }
+
+      // The block at a distance from the top of the window. Looks inside a group only when the answer is there.
+      function blockAt(y) {
+        let lo = 0, hi = blocks.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1, group = rect(blocks[mid].parentNode);
+          const bottom = group.bottom <= y || group.top > y ? group.bottom : rect(blocks[mid]).bottom;
+          if (bottom > y) hi = mid; else lo = mid + 1;
+        }
+        return lo;
       }
 
       function position() {
@@ -76,26 +237,30 @@ enum PreviewPage {
         if (!blocks.length || max <= 0 || scrollY <= 0) return [0, 0];
         if (scrollY >= max - 1) return [blocks.length - 1, 1];
         const y = scrollY * page.scrollHeight / max - scrollY;
-        let lo = 0, hi = blocks.length - 1;
-        while (lo < hi) { const mid = (lo + hi) >> 1; if (blocks[mid].getBoundingClientRect().bottom > y) hi = mid; else lo = mid + 1; }
-        const r = blocks[lo].getBoundingClientRect();
-        return [lo, r.height > 0 ? Math.min(Math.max((y - r.top) / r.height, 0), 1) : 0];
+        const i = blockAt(y), r = rect(blocks[i]);
+        return [i, r.height > 0 ? Math.min(Math.max((y - r.top) / r.height, 0), 1) : 0];
       }
 
       // Images change the height after layout. Hold the synced position until the user scrolls here.
-      const realign = () => { if (pinned && blocks[pinned[0]]) scrollToBlock(blocks.length, ...pinned); };
-      root.addEventListener('load', realign, true);
-      addEventListener('resize', realign);
-      for (const e of ['wheel', 'mousedown', 'keydown']) addEventListener(e, () => { pinned = null; }, { passive: true });
+      const unpinIfScrolled = () => { if (Math.abs(scrollY - pinnedY) > 1) pinned = null; };
+      const realign = () => { if (pinned && !glide) finishGlide(); };
+      root.addEventListener('load', e => { remeasure([...root.children].filter(g => g.contains(e.target))); realign(); }, true);
+      root.addEventListener('toggle', e => remeasure([...root.children].filter(g => g.contains(e.target))), true);
+      addEventListener('resize', () => { remeasure(root.children); realign(); });
+      for (const e of ['wheel', 'mousedown', 'keydown']) addEventListener(e, () => { pinned = null; measureLater(); }, { passive: true });
 
       let queued = false;
-      addEventListener('scroll', () => {
+      function report() {
         if (queued) return;
         queued = true;
         requestAnimationFrame(() => { queued = false; webkit.messageHandlers.scrolled.postMessage(position()); });
+      }
+      addEventListener('scroll', () => {
+        unpinIfScrolled(); // by the scrollbar, which sends no mouse events
+        report();
       }, { passive: true });
 
-      return { splice, scrollToBlock, position, html: () => blocks.map(b => b.innerHTML), clean: h => make(h).innerHTML };
+      return { splice, drawn, scrollToBlock, position, html: () => blocks.map(b => b.innerHTML), clean: h => make(h).innerHTML };
     })();
     """
 
@@ -105,13 +270,20 @@ enum PreviewPage {
       :root { --text: #f0f6fc; --muted: #9198a1; --line: #3d444d; --soft: #151b23; --code: #656c7633; --link: #4493f8; --page: #1e1e1e; }
     }
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 20px 28px; background: var(--page); color: var(--text); font: 15px/1.55 -apple-system, sans-serif; overflow-wrap: break-word; }
-    main { max-width: 900px; margin: 0 auto; }
-    .block { display: flow-root; }
+    body { margin: 0; padding: 20px 0; background: var(--page); color: var(--text); font: 15px/1.55 -apple-system, sans-serif; overflow-wrap: break-word; }
+    body > main { isolation: isolate; }
+    body > main::after { content: ""; display: table; } /* keeps the margin of the last group inside */
+    /* A group of blocks. The full path, because a document can hold a <main> of its own. */
+    body > main > div { padding: 0 max(28px, 50% - 450px); }
+    /* Its room above and below lies over its neighbours, but takes no space, no clicks, and covers nothing. */
+    body > main > div:not(.loose, :has(> .loose, > .beside), :has(> .beside) + div) {
+      content-visibility: auto; position: relative; z-index: -1; top: -20px; margin-bottom: -40px; padding-top: 20px; padding-bottom: 20px; pointer-events: none;
+    }
+    .block { display: flow-root; pointer-events: auto; }
     /* Lets the text after a floated logo sit beside it. */
-    .block:has(img[align=left], img[align=right], table[align=left], table[align=right]) { display: block; }
+    .beside { display: block; }
     h1, h2, h3, h4, h5, h6 { margin: 20px 0 14px; font-weight: 600; line-height: 1.25; }
-    main > .block:first-child > :first-child { margin-top: 0; }
+    body > main > :first-child > .block:first-child > :first-child { margin-top: 0; }
     h1 { font-size: 2em; } h2 { font-size: 1.5em; } h3 { font-size: 1.25em; } h4 { font-size: 1em; } h5 { font-size: .875em; } h6 { font-size: .85em; color: var(--muted); }
     h1, h2 { padding-bottom: .3em; border-bottom: 1px solid var(--line); }
     p, ul, ol, dl, table, pre, blockquote, details { margin: 0 0 16px; }
@@ -128,6 +300,13 @@ enum PreviewPage {
     table { display: block; width: max-content; max-width: 100%; overflow: auto; border-collapse: collapse; }
     th, td { padding: 6px 13px; border: 1px solid var(--line); } th { font-weight: 600; }
     tr:nth-child(2n) { background: var(--soft); }
+    .frontmatter { font-size: .85em; color: var(--muted); border-bottom: 1px solid var(--line); }
+    table.frontmatter { width: auto; padding-bottom: 12px; }
+    .frontmatter tr { background: none; }
+    .frontmatter th, .frontmatter td { padding: 2px 20px 2px 0; border: 0; text-align: left; vertical-align: top; font-weight: 400; overflow-wrap: anywhere; }
+    .frontmatter th { min-width: 7em; } .frontmatter td { color: var(--text); }
+    .frontmatter ul { margin: 0; padding: 0; } .frontmatter li { display: inline-block; margin: 0 6px 2px 0; padding: 0 7px; background: var(--code); border-radius: 6px; }
+    pre.frontmatter { border: 0; }
     hr { height: 3px; margin: 24px 0; border: 0; background: var(--line); }
     img { max-width: 100%; }
     .footnotes { font-size: .85em; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }

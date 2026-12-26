@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds for release and runs the benchmarks. Arguments go to `bench`: [core] [app] [launch] [--json file]
+# Builds for release and runs the benchmarks. Arguments go to `bench`: [core] [app] [scroll] [launch] [--json file]
 # Benchmarks run one at a time on purpose; anything else running would distort them.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"

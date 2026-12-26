@@ -2,25 +2,45 @@ import Foundation
 import MarkdownCore
 import os
 
-/// Carries edits to the preview: snapshot, parse and compare off the main thread, then patch the page.
+/// Carries edits to the preview, off the main thread except for copying text.
 ///
-/// One render runs at a time and always starts from the newest text, so it paces itself to the machine and the
-/// document without a fixed delay. A finished render is shown even if more typing has happened since;
-/// dropping it would freeze the preview while the user types.
+/// An edit first renders only the blocks it touches and patches those into the page. A full render then follows
+/// once typing pauses, or at once if the edit may affect the rest of the document. The full render is the
+/// authority: whatever the page shows is compared with it and corrected.
+///
+/// At most one full render and one page update run at a time, always from the newest text, so the pipeline paces
+/// itself to the machine and the document.
 @MainActor public final class RenderPipeline {
+    private struct FullRender { var document: RenderedDocument; var generation: Int }
+
     private let preview: PreviewView
+    private weak var editor: EditorView?
     private let renderer = Renderer()
-    private let source: () -> TextSnapshot?
-    private let caretLine: () -> Int?
+    /// Separate, so that an edited block never waits for a full render.
+    private let blockRenderer = Renderer()
     private let log = Logger(subsystem: "Sting", category: "preview")
 
     /// What the page currently holds.
     private(set) var shown = RenderedDocument.empty
     public private(set) var generation = 0
     public private(set) var shownGeneration = -1
+    /// The newest text that a full render has covered.
+    public private(set) var confirmedGeneration = -1
+    /// The edits between the text behind `shown` and the current one, and since the last full render started.
+    private var editsSinceShown: LineChange?
+    private var editsSinceFullRender: LineChange?
+
+    private var isRenderingAll = false
+    private var finishedRender: FullRender?
+    /// The newest text whose edits could not be rendered by themselves.
+    private var declinedGeneration = -1
+    private var lastEdit = ContinuousClock.now
+    private var restEnd = ContinuousClock.now
+    private var timer: Task<Void, any Error>?
+
     private var needsPage = true
     private var followsCaret = false
-    private var running: Task<Void, Never>?
+    private var isRunning = false
     private var failures = 0
 
     var folder: URL? { didSet { if folder != oldValue { reload() } } }
@@ -31,16 +51,16 @@ import os
     /// The page is about to be replaced, which loses its scroll position.
     var onReload: () -> Void = {}
 
-    init(preview: PreviewView, source: @escaping () -> TextSnapshot?, caretLine: @escaping () -> Int?) {
+    init(preview: PreviewView, editor: EditorView) {
         self.preview = preview
-        self.source = source
-        self.caretLine = caretLine
+        self.editor = editor
         preview.onCrash = { [weak self] in self?.reload() }
     }
 
     /// The text changed. After an edit by the user the preview keeps the caret's block in view.
     func textChanged(byUser: Bool) {
         generation += 1
+        lastEdit = .now
         if byUser { followsCaret = true }
         pump()
     }
@@ -53,38 +73,26 @@ import os
     }
 
     private func pump() {
-        guard running == nil, isActive else { return }
-        running = Task {
-            await run()
-            running = nil
-        }
+        guard !isRunning, isActive else { return }
+        isRunning = true
+        // WebKit takes long to start, so ask for the page at once. Rendering an edit waits until the key is handled.
+        if needsPage { Task.immediate { await run() } } else { Task { await run() } }
     }
 
     private func run() async {
-        while isActive, needsPage || shownGeneration != generation {
+        defer { isRunning = false }
+        while isActive {
             let started = ContinuousClock.now
             do {
                 if needsPage {
-                    needsPage = false
-                    shown = .empty
-                    shownGeneration = -1
-                    try await preview.loadPage(folder: folder, allowsRemoteImages: allowsRemoteImages)
-                    if needsPage { continue }
+                    try await loadPage()
+                    continue // no rest before the first content
+                } else if let render = finishedRender {
+                    finishedRender = nil
+                    try await show(render)
+                } else if try await !showEditedBlocks() {
+                    return renderAllWhenDue()
                 }
-                guard let text = source() else { return } // composing; the commit is another edit
-                let target = generation
-                let update = await renderer.render(text, as: GFMDialect(), replacing: shown)
-                if needsPage { continue }
-                if let splice = update.splice {
-                    let caret = followsCaret ? caretLine().flatMap { update.document.position(forLine: Double($0)) } : nil
-                    followsCaret = false
-                    try await preview.apply(splice, toBlockCount: shown.blocks.count, revealing: caret)
-                    if needsPage { continue }
-                }
-                shown = update.document
-                shownGeneration = target
-                failures = 0
-                onShown(target)
             } catch {
                 failures += 1
                 log.error("Preview update failed (\(self.failures)): \(error)")
@@ -92,9 +100,130 @@ import os
                 needsPage = true
                 guard failures < 4 else { return failures = 0 } // the next edit tries again
             }
-            // Leave slow documents some rest, so that refreshing never takes over the machine.
-            let cost = ContinuousClock.now - started
-            if cost > .milliseconds(50) { try? await Task.sleep(for: min(cost * 2, .seconds(1))) }
+            if let rest = Self.rest(after: started) { try? await Task.sleep(for: rest) }
         }
+    }
+
+    /// Leave slow documents some rest, so that refreshing never takes over the machine.
+    private static func rest(after start: ContinuousClock.Instant) -> Duration? {
+        let cost = ContinuousClock.now - start
+        return cost > .milliseconds(50) ? min(cost, .seconds(1)) : nil
+    }
+
+    private func loadPage() async throws {
+        needsPage = false
+        shown = .empty
+        shownGeneration = -1
+        confirmedGeneration = -1
+        try await preview.loadPage(folder: folder, allowsRemoteImages: allowsRemoteImages)
+    }
+
+    private func collectEdits() {
+        guard let edit = editor?.takeEdits() else { return }
+        editsSinceShown = editsSinceShown?.followed(by: edit) ?? edit
+        editsSinceFullRender = editsSinceFullRender?.followed(by: edit) ?? edit
+    }
+
+    // MARK: Edited blocks
+
+    /// False if there is nothing to show, or only a full render can show it.
+    private func showEditedBlocks() async throws -> Bool {
+        guard shownGeneration >= 0, shownGeneration != generation, declinedGeneration != generation,
+              editor?.isComposing == false else { return false }
+        collectEdits()
+        let target = generation
+        if let edits = editsSinceShown {
+            guard let patch = await patch(for: edits, in: shown) else {
+                declinedGeneration = target
+                return true
+            }
+            let count = shown.blocks.count
+            // Before the page, so that the patch happens in place rather than in a copy of a long document.
+            // The page handles messages in order, so a scroll sent from here on finds the new blocks.
+            shown.apply(patch)
+            editsSinceShown = nil
+            if let splice = patch.splice { try await update(splice, from: count, to: shown) }
+        }
+        didShow(target)
+        return true
+    }
+
+    private func patch(for edits: LineChange, in document: RenderedDocument) async -> BlockPatch? {
+        guard let region = document.region(for: edits), let text = editor?.snapshot(ofLines: region.sourceLines) else { return nil }
+        return await blockRenderer.render(text, for: region, in: document, as: GFMDialect())
+    }
+
+    // MARK: Full renders
+
+    private func renderAllWhenDue() {
+        guard !isRenderingAll, confirmedGeneration != generation else { return }
+        // Edits that are on screen already can wait for a pause in typing.
+        let due = shownGeneration == generation ? max(restEnd, lastEdit + .milliseconds(200)) : restEnd
+        timer?.cancel()
+        guard due <= .now else {
+            timer = Task {
+                try await Task.sleep(until: due)
+                pump()
+            }
+            return
+        }
+        guard let text = editor?.snapshot() else { return } // composing; the commit is another edit
+        collectEdits()
+        editsSinceFullRender = nil
+        isRenderingAll = true
+        let target = generation
+        Task {
+            let started = ContinuousClock.now
+            let document = await renderer.render(text, as: GFMDialect())
+            if let rest = Self.rest(after: started) { restEnd = .now + min(rest * 2, .seconds(1)) }
+            isRenderingAll = false
+            finishedRender = FullRender(document: document, generation: target)
+            pump()
+        }
+    }
+
+    /// Shows a full render even if more typing has happened since; dropping it would freeze the preview while the
+    /// user types. Newer edits are added to it if possible.
+    private func show(_ render: FullRender) async throws {
+        var document = render.document, target = render.generation
+        if editor?.isComposing == false {
+            collectEdits()
+            let current = generation
+            if let edits = editsSinceFullRender {
+                if let patch = await patch(for: edits, in: document) {
+                    document.apply(patch)
+                    editsSinceFullRender = nil
+                    target = current
+                }
+            } else {
+                target = current
+            }
+        }
+        // Never go back to older text. Another full render follows.
+        guard target >= shownGeneration else { return }
+
+        let count = shown.blocks.count
+        if let splice = await renderer.splice(from: shown, to: document) { try await update(splice, from: count, to: document) }
+        guard !needsPage else { return }
+        shown = document
+        editsSinceShown = editsSinceFullRender
+        confirmedGeneration = render.generation
+        didShow(target)
+        editor?.finishCheckingFonts()
+    }
+
+    // MARK: The page
+
+    private func update(_ splice: BlockSplice, from count: Int, to document: RenderedDocument) async throws {
+        let caret = followsCaret ? editor?.visibleCaretLine.flatMap { document.position(forLine: Double($0)) } : nil
+        followsCaret = false
+        try await preview.apply(splice, toBlockCount: count, revealing: caret)
+    }
+
+    private func didShow(_ target: Int) {
+        guard !needsPage else { return }
+        shownGeneration = target
+        failures = 0
+        onShown(target)
     }
 }

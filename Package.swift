@@ -9,17 +9,20 @@ let package = Package(
         .package(url: "https://github.com/swiftlang/swift-cmark.git", exact: "0.9.0"),
     ],
     targets: [
+        // What counts as frontmatter, for the two below.
+        .target(name: "Frontmatter"),
         // Foundation-only: text in, blocks of HTML plus source lines out.
         .target(name: "MarkdownCore", dependencies: [
+            "Frontmatter",
             .product(name: "cmark-gfm", package: "swift-cmark"),
             .product(name: "cmark-gfm-extensions", package: "swift-cmark"),
         ]),
         // Foundation-only: incremental line index and source tokenizer.
-        .target(name: "SourceHighlighting"),
+        .target(name: "SourceHighlighting", dependencies: ["Frontmatter"]),
         // Foundation-only: bytes <-> text without losing encoding, BOM or line endings.
         .target(name: "DocumentIO"),
         // AppKit + WebKit. A library so that tests and benchmarks drive the real app.
-        .target(name: "AppCore", dependencies: ["MarkdownCore", "SourceHighlighting", "DocumentIO"]),
+        .target(name: "AppCore", dependencies: ["Frontmatter", "MarkdownCore", "SourceHighlighting", "DocumentIO"]),
         .executableTarget(name: "Sting", dependencies: ["AppCore"]),
 
         .target(name: "TestCorpus"),
