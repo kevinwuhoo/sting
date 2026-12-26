@@ -1,9 +1,9 @@
 ---
 title: Getting started
-description: Build Markdown Editor and open your first document.
+description: Build Sting and open your first document.
 ---
 
-Markdown Editor shows your Markdown source on the left and a live preview on the right.
+Sting shows your Markdown source on the left and a live preview on the right.
 
 ## Requirements
 
@@ -18,7 +18,7 @@ From the root of the repository, run:
 scripts/build-app.sh
 ```
 
-This creates `build/Markdown Editor.app`, signed for use on your own Mac. Drag it to your Applications folder if you want to keep it there.
+This creates `build/Sting.app`, signed for use on your own Mac. Drag it to your Applications folder if you want to keep it there.
 
 ## Open a document
 
@@ -27,7 +27,15 @@ This creates `build/Markdown Editor.app`, signed for use on your own Mac. Drag i
 
 Start typing on the left, and the preview follows as you write.
 
+## Try it out
+
+1. On an empty line, type `/` and choose **Heading 1**.
+2. Write a title, then press **Return** twice.
+3. Type `- ` and a few words, then press **Return**. Sting starts the next list item for you.
+4. Select a word with the mouse, and use the bar that appears to make it bold.
+
 ## Next steps
 
 - [Change the layout and find text](/guides/editing/)
+- [Format text faster](/guides/formatting/)
 - [See which Markdown is supported](/guides/writing-markdown/)

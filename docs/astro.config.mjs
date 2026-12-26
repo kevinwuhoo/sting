@@ -6,13 +6,22 @@ import starlight from '@astrojs/starlight';
 export default defineConfig({
 	integrations: [
 		starlight({
-			title: 'Markdown Editor',
-			description: 'User guide for Markdown Editor, a native macOS editor with live preview.',
+			title: 'Sting',
+			logo: { src: './src/assets/sting.png', alt: '' },
+			favicon: '/favicon.png',
+			description: 'User guide for Sting, a native macOS editor with live preview.',
 			sidebar: [
 				{ label: 'Getting started', slug: 'getting-started' },
 				{
 					label: 'Guides',
-					items: ['guides/editing', 'guides/writing-markdown', 'guides/images-and-links', 'guides/files'],
+					items: [
+						'guides/editing',
+						'guides/formatting',
+						'guides/tables',
+						'guides/writing-markdown',
+						'guides/images-and-links',
+						'guides/files',
+					],
 				},
 				{
 					label: 'Reference',

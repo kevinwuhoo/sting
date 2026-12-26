@@ -1,9 +1,22 @@
 ---
 title: Known limits
-description: Where Markdown Editor slows down or behaves unexpectedly.
+description: Where Sting slows down or behaves unexpectedly.
 ---
 
+## Large documents
+
 - **Very long lines:** typing gets slow inside a single line longer than about 100 KB, such as minified JSON or an inline image.
-- **Very large blocks:** a single huge block, such as a 1 MB table, can take a second or more to refresh in the preview. Typing stays fast.
+- **Very large blocks:** a single huge block, such as a 1 MB table, can take half a second or more to refresh in the preview. Typing stays fast.
 - **Very large previews:** if a document expands to about 40 MB of HTML, the preview is cut short and says so. Your text is not affected.
-- **Text hidden as frontmatter:** if a file starts with `---` and has another `---` within 500 lines, the preview treats everything between them as frontmatter and hides it. To avoid this, put a blank line after the first `---`.
+
+## Formatting and typing help
+
+- **Formatting across lines:** the Format menu works line by line, so it doesn't recognize bold text that continues on the next line.
+- **Quotes in lists:** typing help, including the `/` menu, doesn't work in a quote on the same line as its list marker, or in a list nested two levels deep.
+- **Tables in nested lists:** the table tools don't work on a table that starts right after two list markers.
+- **Table columns:** Chinese, Japanese and Korean text and emoji line up only roughly in the source.
+- **Long code blocks in quotes or lists:** more than 1,000 lines in, typing help may treat code as ordinary text.
+
+## Text mistaken for frontmatter
+
+If a file opens with `---`, then a line such as `Note: this`, and has another `---` within 500 lines, everything between them is treated as frontmatter. The preview shows it, but not as Markdown. To avoid this, put a blank line after the first `---`.

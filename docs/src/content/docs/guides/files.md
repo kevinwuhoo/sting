@@ -11,7 +11,10 @@ Documents save automatically as you work. Press **⌘S** to save right away, or 
 
 If another program changes a file you have open, the new text appears by itself. You can undo it like any other edit.
 
-If you have unsaved edits, yours stay. When you save, macOS tells you that another application changed the file and asks what to do.
+If you have unsaved edits, yours stay, and a bar at the top of the window says that the file has changed. You can then:
+
+- **Click Reload** to replace your edits with the version on disk. Undo brings your edits back.
+- **Keep working.** When you save, macOS tells you that another application changed the file and asks what to do.
 
 ## Encodings and line endings
 

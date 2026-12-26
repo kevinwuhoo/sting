@@ -3,16 +3,7 @@ title: Writing Markdown
 description: The Markdown that the preview supports.
 ---
 
-Markdown Editor supports [GitHub Flavored Markdown](https://github.github.com/gfm/), using GitHub's own parser.
-
-## Tables
-
-```md
-| Item  | Count |
-|-------|------:|
-| Pens  |    12 |
-| Paper |     3 |
-```
+Sting supports [GitHub Flavored Markdown](https://github.github.com/gfm/), using GitHub's own parser. For tables, see [Tables](/guides/tables/).
 
 ## Task lists
 
@@ -39,24 +30,29 @@ This needs a source.[^1]
 
 Footnotes always appear at the end of the preview.
 
-## Alerts
+## Callouts
 
-Start a quote with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]`:
+Start a quote with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]`, or choose **Format > Callout**:
 
 ```md
 > [!TIP]
 > Press ⌘2 to see the source and preview side by side.
 ```
 
+Callouts don't work inside lists or other quotes.
+
 ## Frontmatter
 
-YAML between `---` lines at the very start of a file is treated as frontmatter, and the preview hides it:
+YAML between two `---` lines at the very start of a file is frontmatter. The preview shows it above the text, as a table if it's simple:
 
 ```md
 ---
 title: My page
+tags: [draft, notes]
 ---
 ```
+
+The line after the first `---` must be a key such as `title:`, or a comment followed by one. Otherwise Sting treats the lines as ordinary Markdown. To change frontmatter, edit the source.
 
 ## HTML
 

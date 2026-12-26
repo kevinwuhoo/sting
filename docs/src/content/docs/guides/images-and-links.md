@@ -27,7 +27,7 @@ Clicking a link in the preview does one of these:
 |---|---|
 | A heading in the same document | The preview jumps to it |
 | A website or email address | Opens in your browser or mail app |
-| A `.md`, `.markdown`, `.mdown`, `.mkd` or `.txt` file | Opens in Markdown Editor |
+| A `.md`, `.markdown`, `.mdown`, `.mkd` or `.txt` file | Opens in Sting |
 | Any other file | Is shown in Finder, not opened |
 
 To link to a heading, use its text in lowercase with hyphens for spaces: `[Limits](#known-limits)`.

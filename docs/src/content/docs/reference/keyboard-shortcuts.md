@@ -1,6 +1,6 @@
 ---
 title: Keyboard shortcuts
-description: Every keyboard shortcut in the Markdown Editor menus.
+description: Every keyboard shortcut in the Sting menus.
 ---
 
 ## File
@@ -29,6 +29,35 @@ description: Every keyboard shortcut in the Markdown Editor menus.
 | Find Previous | ⇧⌘G |
 | Use Selection for Find | ⌘E |
 
+## Format
+
+| Action | Shortcut |
+|---|---|
+| Bold | ⌘B |
+| Italic | ⌘I |
+| Inline Code | ⌥⌘C |
+| Strikethrough | ⌥⌘X |
+| Link | ⌘K |
+| Heading 1 | ⌥⌘1 |
+| Heading 2 | ⌥⌘2 |
+| Heading 3 | ⌥⌘3 |
+| Body | ⌥⌘0 |
+| Bulleted List | ⌥⌘4 |
+| Numbered List | ⌥⌘5 |
+| Task List | ⌥⌘6 |
+| Quote | ⌘' |
+| Code Block | ⌥⇧⌘C |
+
+## While typing
+
+| Key | Where | What it does |
+|---|---|---|
+| `/` | Start of an empty line | Opens the insert menu |
+| Return | List or quote | Starts the next item or line |
+| Tab, Shift-Tab | List | Moves an item in or out |
+| Tab, Shift-Tab | Table | Goes to the next or previous cell |
+| Return | Table | Goes down one row |
+
 ## View
 
 | Action | Shortcut |
@@ -36,6 +65,7 @@ description: Every keyboard shortcut in the Markdown Editor menus.
 | Editor | ⌘1 |
 | Split | ⌘2 |
 | Preview | ⌘3 |
+| Table of Contents | ⌃⌘S |
 | Enter Full Screen | ⌃⌘F |
 
 ## App and window
@@ -43,6 +73,6 @@ description: Every keyboard shortcut in the Markdown Editor menus.
 | Action | Shortcut |
 |---|---|
 | Minimize | ⌘M |
-| Hide Markdown Editor | ⌘H |
+| Hide Sting | ⌘H |
 | Hide Others | ⌥⌘H |
 | Quit | ⌘Q |
