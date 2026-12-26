@@ -1,0 +1,6 @@
+/* The picture of the app on the home page. */
+.app-window {
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.75rem;
+	box-shadow: 0 1.25rem 3rem -1rem rgb(0 0 0 / 0.3);
+}

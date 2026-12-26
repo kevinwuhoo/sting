@@ -1,22 +1,75 @@
 ---
 title: Sting - A Markdown Editor
-description: User guide for Sting, a native macOS Markdown editor with live preview.
-template: splash
+description: Sting is a fast, native macOS Markdown editor with live preview. Why it exists, how to build it, and how to use it.
 hero:
-  tagline: AI writes the code now. You read and write Markdown. Sting is a native macOS editor built to be the fastest at it.
-  image:
-    file: ../../assets/sting.png
-    alt: The Sting app icon
+  title: Sting
+  tagline: A native macOS Markdown editor, built to be the fastest there is.
   actions:
     - text: Get started
-      link: /getting-started/
-      icon: right-arrow
+      link: '#get-started'
+      icon: down-arrow
     - text: Why Sting
-      link: /why-sting/
+      link: '#why-sting'
       variant: minimal
 ---
 
+import { Image } from 'astro:assets';
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import appLight from '../../assets/app-light.png';
+import appDark from '../../assets/app-dark.png';
+
+<Image src={appLight} class="app-window dark:sl-hidden" loading="eager" alt="Sting showing a release plan: Markdown source on the left, the formatted preview on the right" />
+<Image src={appDark} class="app-window light:sl-hidden" loading="eager" alt="Sting showing a release plan: Markdown source on the left, the formatted preview on the right" />
+
+## Why Sting
+
+Now that AI writes much of the code, a developer's day is spent less on code and more on Markdown: plans, notes, reviews and documentation. Sting exists to make reading and editing Markdown feel instant.
+
+**The goal is to be the fastest Markdown editor on the Mac.** That's why Sting is a native app, why it starts with the text and adds the preview a moment later, and why every change has to stay within fixed speed limits.
+
+This is the time from pressing a key to seeing the change in the live preview:
+
+| Editor | 20 KB file | 1 MB file |
+|---|---|---|
+| **Sting** | **about 20 ms** | **about 18 ms** |
+| Obsidian | 33 ms | 68 ms |
+| MiaoYan | 191 ms | 763 ms |
+| Zed | 245 ms | 563 ms |
+| VS Code | 324 ms | 428 ms |
+
+Sting isn't ahead at everything. The [speed comparison](/reference/speed/) has the rest of the results and how they were measured.
+
+## Get started
+
+You need macOS 26 or later, and Xcode 27 to build the app. Sting has only been tested on macOS 27 so far.
+
+### Build the app
+
+Download or clone the repository, open Terminal in its folder, and run:
+
+```bash
+scripts/build-app.sh
+```
+
+This creates `build/Sting.app`, signed for use on your own Mac. Drag it to your Applications folder if you want to keep it there.
+
+### Open a document
+
+- Press **⌘N** for a new document, or **⌘O** to open one.
+- Recent documents are under **File > Open Recent**.
+
+More documents open as tabs in the same window. Sting opens most text files, not just Markdown, and saves new documents as `.md`.
+
+### Try it out
+
+1. On an empty line, type `/` and choose **Heading 1**.
+2. Write a title, then press **Return** twice.
+3. Type `- ` and a few words, then press **Return**. Sting starts the next list item for you.
+4. Select a word with the mouse, and use the bar that appears to make it bold.
+
+The preview on the right follows as you write.
+
+## Learn more
 
 <CardGrid>
 	<LinkCard title="Editing and preview" href="/guides/editing/" description="Layouts, table of contents, scrolling and find." />

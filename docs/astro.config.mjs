@@ -4,15 +4,20 @@ import starlight from '@astrojs/starlight';
 
 export default defineConfig({
 	site: 'https://sting.kevinformatics.com',
+	// These used to be pages of their own.
+	redirects: {
+		'/getting-started': '/#get-started',
+		'/why-sting': '/#why-sting',
+	},
 	integrations: [
 		starlight({
 			title: 'Sting',
 			logo: { src: './src/assets/sting.png', alt: '' },
+			customCss: ['./src/styles.css'],
 			favicon: '/favicon.png',
 			description: 'User guide for Sting, a native macOS editor with live preview.',
 			sidebar: [
-				{ label: 'Getting started', slug: 'getting-started' },
-				{ label: 'Why Sting', slug: 'why-sting' },
+				{ label: 'Start here', slug: 'index' },
 				{
 					label: 'Guides',
 					items: [
@@ -26,7 +31,7 @@ export default defineConfig({
 				},
 				{
 					label: 'Reference',
-					items: ['reference/keyboard-shortcuts', 'reference/known-limits'],
+					items: ['reference/keyboard-shortcuts', 'reference/speed', 'reference/known-limits'],
 				},
 			],
 		}),

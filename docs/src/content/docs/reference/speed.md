@@ -1,13 +1,9 @@
 ---
-title: Why Sting
-description: Why Sting exists, and how its speed compares with other editors.
+title: Speed comparison
+description: How fast Sting opens files and updates the preview, compared with other editors.
 ---
 
-Now that AI writes much of the code, a developer's day is spent less on code and more on Markdown: plans, notes, reviews and documentation. Sting exists to make reading and editing Markdown feel instant.
-
-**The goal is to be the fastest Markdown editor on the Mac.** That's why Sting is a native app, why it starts with the text and adds the preview a moment later, and why every change has to stay within fixed speed limits.
-
-## How fast it is
+## Typing
 
 The preview is where the difference shows. This is the time from pressing a key to seeing the change in the live preview:
 
@@ -18,6 +14,8 @@ The preview is where the difference shows. This is the time from pressing a key 
 | MiaoYan | 191 ms | 763 ms |
 | Zed | 245 ms | 563 ms |
 | VS Code | 324 ms | 428 ms |
+
+## Opening a file
 
 Opening a 20 KB file:
 
@@ -30,7 +28,9 @@ Opening a 20 KB file:
 | MiaoYan | 0.92 s | 0.97 s |
 | VS Code | 1.1 s | 3.4 s |
 
-Sting isn't ahead everywhere. With a 20 KB file, Zed and Obsidian show the preview about as soon as Sting does, and TextEdit and MiaoYan put typed text in the source just as quickly. TextEdit also uses less memory.
+## Where Sting isn't ahead
+
+With a 20 KB file, Zed and Obsidian show the preview about as soon as Sting does, and TextEdit and MiaoYan put typed text in the source just as quickly. TextEdit also uses less memory.
 
 ## How this was measured
 
