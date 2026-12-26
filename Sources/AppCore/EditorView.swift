@@ -62,6 +62,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         textView.defaultParagraphStyle = SyntaxTheme.base[.paragraphStyle] as? NSParagraphStyle
         textView.font = SyntaxTheme.font
         textView.setAccessibilityLabel("Markdown source")
+        textView.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: textView))
 
         hasVerticalScroller = true
         documentView = textView
@@ -154,6 +155,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     public func textDidChange(_ notification: Notification) {
         editCount += 1
         colorVisibleLines()
+        textView.hideTableButtons()
         if isUpdating { textView.closeInsertMenu() } else { textView.updateInsertMenu() }
         onEdit(!isUpdating)
     }
@@ -215,7 +217,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         for line in lines { isColored[line] = true }
     }
 
-    private func visibleLines() -> Range<Int> {
+    func visibleLines() -> Range<Int> {
         let origin = textView.textContainerOrigin
         let glyphs = layoutManager.glyphRange(forBoundingRect: textView.visibleRect.offsetBy(dx: -origin.x, dy: -origin.y), in: container)
         let characters = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
@@ -233,6 +235,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         colorVisibleLines()
         textView.barDidScroll()
         textView.insertMenuDidScroll()
+        textView.hideTableButtons()
         onScroll()
     }
 
@@ -373,6 +376,14 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         return frame.minY + frame.height * CGFloat(line - line.rounded(.down)) + textView.textContainerOrigin.y
     }
 
+    /// Where a line's text is in the text view, without the empty part at its right.
+    func textRect(ofLine line: Int) -> NSRect {
+        let start = index.start(of: line), length = index.contentEnd(of: line) - start
+        guard length > 0 else { return .null }
+        let glyphs = layoutManager.glyphRange(forCharacterRange: NSRange(location: start, length: length), actualCharacterRange: nil)
+        return layoutManager.boundingRect(forGlyphRange: glyphs, in: container).offsetBy(dx: textView.textContainerOrigin.x, dy: textView.textContainerOrigin.y)
+    }
+
     /// A source line's rectangle in container coordinates, covering all of its wrapped rows.
     private func frame(ofLine line: Int) -> NSRect {
         let start = index.start(of: line), length = index.start(of: line + 1) - start
@@ -385,12 +396,23 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 }
 
 public final class SourceTextView: NSTextView {
+    /// Where the typing help keeps its settings. Tests replace it, because their processes run side by side.
+    static var defaults = UserDefaults.standard
     fileprivate var onUserInput: () -> Void = {}
     fileprivate var beforeDrawing: () -> Void = {}
     var formatBar: FormatBar?
     var isBarDue = false
     var insertMenu: InsertMenu?
     var slash: Slash?
+    var tableButtons: [TableButton] = []
+    var hovered: HoveredTable?
+    var tableState: TableState?
+
+    /// The text wraps anew, so the buttons at a table would be in the wrong place.
+    public override func setFrameSize(_ size: NSSize) {
+        if size.width != frame.width { hideTableButtons() }
+        super.setFrameSize(size)
+    }
 
     public override func viewWillDraw() {
         beforeDrawing()
@@ -402,6 +424,7 @@ public final class SourceTextView: NSTextView {
         onUserInput()
         hideBar()
         closeInsertMenu()
+        hideTableButtons()
         super.mouseDown(with: event) // returns when the button is released
         selectionMade()
     }
@@ -415,7 +438,7 @@ public final class SourceTextView: NSTextView {
         super.doCommand(by: selector)
     }
 
-    private var overlays: [NSView] { [formatBar, insertMenu].compactMap { $0 }.filter { !$0.isHidden } }
+    private var overlays: [NSView] { ([formatBar, insertMenu].compactMap { $0 } + tableButtons).filter { !$0.isHidden } }
 
     /// `NSTextView` leaves its subviews out, so VoiceOver would not find them.
     public override func accessibilityChildren() -> [Any]? {
@@ -424,8 +447,15 @@ public final class SourceTextView: NSTextView {
 
     /// `NSTextView` sets its own pointer even over a subview.
     public override func mouseMoved(with event: NSEvent) {
-        if overlays.contains(where: { $0.frame.contains(convert(event.locationInWindow, from: nil)) }) { return NSCursor.arrow.set() }
+        let point = convert(event.locationInWindow, from: nil)
+        if overlays.contains(where: { $0.frame.contains(point) }) { return NSCursor.arrow.set() }
         super.mouseMoved(with: event)
+        updateTableButtons(at: point)
+    }
+
+    public override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        hideTableButtons()
     }
     public override func performFindPanelAction(_ sender: Any?) { onUserInput(); super.performFindPanelAction(sender) }
 

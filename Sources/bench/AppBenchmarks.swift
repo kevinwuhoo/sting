@@ -56,7 +56,7 @@ import TestCorpus
 }
 
 @MainActor private func launch(_ text: String, _ report: Report) throws -> (editor: [Double], screen: [Double], preview: [Double]) {
-    let program = URL(filePath: CommandLine.arguments[0]).deletingLastPathComponent().appending(path: "MarkdownEditor")
+    let program = URL(filePath: CommandLine.arguments[0]).deletingLastPathComponent().appending(path: "Sting")
     let file = FileManager.default.temporaryDirectory.appending(path: "bench-\(getpid()).md")
     try Data(text.utf8).write(to: file)
     defer { try? FileManager.default.removeItem(at: file) }
@@ -65,7 +65,7 @@ import TestCorpus
         let process = Process(), pipe = Pipe()
         process.executableURL = program
         process.arguments = [file.path(percentEncoded: false)]
-        process.environment = ProcessInfo.processInfo.environment.merging(["MARKDOWN_EDITOR_TRACE_LAUNCH": "1"]) { $1 }
+        process.environment = ProcessInfo.processInfo.environment.merging(["STING_TRACE_LAUNCH": "1"]) { $1 }
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
         try process.run()

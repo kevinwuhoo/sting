@@ -2,7 +2,7 @@ import AppKit
 
 @MainActor enum MainMenu {
     static func make(recents: any NSMenuDelegate) -> NSMenu {
-        let name = "Markdown Editor"
+        let name = "Sting"
         let main = NSMenu()
 
         add(to: main, name, [
@@ -68,6 +68,9 @@ import AppKit
         let callouts = NSMenuItem(title: "Callout", action: nil, keyEquivalent: "")
         callouts.submenu = NSMenu(title: "Callout")
         for callout in Format.callouts { callouts.submenu?.addItem(format(callout.mark.capitalized, callout.format, "")) }
+        let table = NSMenuItem(title: "Table", action: nil, keyEquivalent: "")
+        table.submenu = NSMenu(title: "Table")
+        table.submenu?.items = TableCommand.menuItems()
         add(to: main, "Format", [
             format("Bold", .bold, "b"),
             format("Italic", .italic, "i"),
@@ -89,10 +92,12 @@ import AppKit
             format("Quote", .quote, "'"),
             callouts,
             format("Code Block", .codeBlock, "c", [.command, .option, .shift]),
+            table,
             .separator(),
             item("Complete Lists and Pairs While Typing", #selector(SourceTextView.toggleCompletion(_:))),
             item("Show Formatting Bar on Selection", #selector(SourceTextView.toggleBar(_:))),
             item("Show Insert Menu After Typing /", #selector(SourceTextView.toggleInsertMenu(_:))),
+            item("Show + Buttons at Tables", #selector(SourceTextView.toggleTableButtons(_:))),
         ])
 
         add(to: main, "View", DocumentWindowController.Layout.allCases.map { layout in

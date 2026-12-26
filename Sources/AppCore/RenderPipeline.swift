@@ -18,7 +18,7 @@ import os
     private let renderer = Renderer()
     /// Separate, so that an edited block never waits for a full render.
     private let blockRenderer = Renderer()
-    private let log = Logger(subsystem: "MarkdownEditor", category: "preview")
+    private let log = Logger(subsystem: "Sting", category: "preview")
 
     /// What the page currently holds.
     private(set) var shown = RenderedDocument.empty

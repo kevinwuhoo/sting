@@ -201,4 +201,73 @@ import Testing
         #expect(await autosave(h) == nil)
         #expect(try onDisk(file) == "new\r\nline")
     }
+
+    /// A document with an unsaved edit, whose file then changed.
+    private func conflict() async throws -> (Harness, URL) {
+        let (h, file) = try await document("a.md", "one")
+        #expect(h.controller.changeNotice == nil)
+        h.type("mine ")
+        try await h.until("edited mark") { h.document.isDocumentEdited }
+        try Data("theirs".utf8).write(to: file)
+        try await h.until("notice") { h.controller.changeNotice != nil }
+        #expect(h.editor.text == "mine one")
+        return (h, file)
+    }
+
+    @Test func noticeReloadsAndUndoBringsTheEditsBack() async throws {
+        let (h, file) = try await conflict()
+        defer { h.close() }
+        let button = try #require(h.controller.changeNotice?.reloadButton)
+        // Not performClick: that stops the main run loop, which ends the test process, as no NSApplication is running.
+        #expect(button.sendAction(button.action, to: button.target))
+        try await h.until("their text") { h.editor.text == "theirs" }
+        #expect(h.controller.changeNotice == nil)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(!h.document.isDocumentEdited)
+        h.document.undoManager?.undo()
+        #expect(h.editor.text == "mine one")
+        try await h.until("edited mark") { h.document.isDocumentEdited }
+        #expect(try onDisk(file) == "theirs")
+    }
+
+    @Test func noticeGoesAwayWhenTheFileIsPutBack() async throws {
+        let (h, file) = try await conflict()
+        defer { h.close() }
+        try Data("one".utf8).write(to: file)
+        try await h.until("no notice") { h.controller.changeNotice == nil }
+        #expect(h.editor.text == "mine one")
+        #expect(h.document.isDocumentEdited)
+    }
+
+    @Test func noticeGoesAwayWhenTheEditsAreUndone() async throws {
+        let (h, _) = try await conflict()
+        defer { h.close() }
+        h.document.undoManager?.undo()
+        try await h.until("their text") { h.editor.text == "theirs" }
+        #expect(h.controller.changeNotice == nil)
+    }
+
+    @Test func noticeGoesAwayWhenTheEditsAreSavedOverTheChange() async throws {
+        let (h, file) = try await conflict()
+        defer { h.close() }
+        // What Save Anyway does in AppKit's prompt: takes on the file's date, then saves.
+        h.document.fileModificationDate = try FileManager.default.attributesOfItem(atPath: file.path())[.modificationDate] as? Date
+        try await h.document.save(to: file, ofType: MarkdownDocument.typeName, for: .saveOperation)
+        try await h.until("no notice") { h.controller.changeNotice == nil }
+        #expect(try onDisk(file) == "mine one")
+    }
+
+    @Test func noticeKeepsTheWindowSizeAndCoversNoText() async throws {
+        let (h, _) = try await conflict()
+        defer { h.close() }
+        let window = h.controller.window!, view = try #require(h.controller.changeNotice?.view)
+        window.layoutIfNeeded()
+        #expect(window.frame.size == NSSize(width: 1000, height: 700))
+        #expect(!view.convert(view.bounds, to: nil).intersects(h.editor.convert(h.editor.bounds, to: nil)))
+        if let path = ProcessInfo.processInfo.environment["NOTICE_PNG"], let frame = window.contentView?.superview {
+            let bitmap = frame.bitmapImageRepForCachingDisplay(in: frame.bounds)!
+            frame.cacheDisplay(in: frame.bounds, to: bitmap)
+            try bitmap.representation(using: .png, properties: [:])!.write(to: URL(filePath: path))
+        }
+    }
 }

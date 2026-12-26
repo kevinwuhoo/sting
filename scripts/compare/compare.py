@@ -123,8 +123,8 @@ class Editor:
 
 
 class Ours(Editor):
-    key, name, binary, copied = "ours", "Markdown Editor", "MarkdownEditor", True
-    app = ROOT / "build/Markdown Editor.app"
+    key, name, binary, copied = "ours", "Sting", "Sting", True
+    app = ROOT / "build/Sting.app"
 
 
 class TextEdit(Editor):
@@ -585,7 +585,7 @@ def summarize(records):
     out = ["# Editor comparison", "",
            f"{meta['date']}, {meta['machine']}, macOS {meta['macos']}, {meta['power']}. Seed {meta['seed']}.",
            "Versions: " + ", ".join(f"{e['name']} {e['version']}" for e in editors.values()) + ".", "",
-           "Each number is a median with its 95% interval. Better, worse and tie compare with Markdown Editor: "
+           "Each number is a median with its 95% interval. Better, worse and tie compare with Sting: "
            "overlapping intervals are a tie, and fewer than 6 runs get no verdict. Over the limit means later than the memory "
            "reading for a launch and later than 15 s for a key; it counts as slower than any time."]
     for size in sorted({r["size"] for r in runs}):

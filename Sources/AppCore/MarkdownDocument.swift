@@ -11,7 +11,16 @@ public final class MarkdownDocument: NSDocument {
     /// Identifies the bytes this document last read or wrote, to tell other programs' changes from our own.
     private var knownContents: SHA256.Digest?
     /// Another program changed the file while there were unsaved edits.
-    private var skippedChange = false
+    private var skippedChange = false {
+        didSet {
+            guard skippedChange != oldValue else { return }
+            if skippedChange {
+                windowController?.showChangeNotice { [weak self] in self?.reloadFromDisk(discardingEdits: true) }
+            } else {
+                windowController?.hideChangeNotice()
+            }
+        }
+    }
     public private(set) var windowController: DocumentWindowController?
 
     public override class var autosavesInPlace: Bool { true }
@@ -43,6 +52,7 @@ public final class MarkdownDocument: NSDocument {
             knownContents = SHA256.hash(data: data)
             file = new
             guard let windowController else { return }
+            skippedChange = false
             windowController.editor.update(to: new.text) // Revert
             windowController.show(format: new.format)
             file.text = ""
@@ -105,21 +115,33 @@ public final class MarkdownDocument: NSDocument {
     }
 
     /// Shows what another program wrote. Unsaved edits stay, and saving them brings up AppKit's own "changed by
-    /// another application" prompt.
-    private func reloadFromDisk(afterRename: Bool = false) {
+    /// another application" prompt. `discardingEdits` replaces them too, which can be undone.
+    private func reloadFromDisk(afterRename: Bool = false, discardingEdits: Bool = false) {
         guard let url = fileURL else { return }
         let before = (knownContents, isDocumentEdited)
         Task {
-            guard let (data, date, contents) = await Self.contents(of: url), url == fileURL else { return }
+            guard let (data, date, contents) = await Self.contents(of: url), url == fileURL else {
+                if discardingEdits { NSSound.beep() } // the file is gone or cannot be read
+                return
+            }
             // One of our own saves overlapped the read, so what was read may already be out of date.
-            guard before == (knownContents, isDocumentEdited) else { return reloadFromDisk(afterRename: afterRename) }
-            guard contents != knownContents else { return } // our own save, or only the date changed
-            guard !isDocumentEdited else {
+            guard before == (knownContents, isDocumentEdited) else { return reloadFromDisk(afterRename: afterRename, discardingEdits: discardingEdits) }
+            // Our own save, or only the date changed, or the other program put back what was there.
+            guard contents != knownContents else { return skippedChange = false }
+            guard !isDocumentEdited || discardingEdits else {
                 skippedChange = true
                 if afterRename { fileModificationDate = .distantPast } // makes sure that saving asks first
                 return
             }
-            guard let editor = windowController?.editor, let new = try? TextFile(decoding: data) else { return }
+            guard let editor = windowController?.editor, let new = try? TextFile(decoding: data) else {
+                if discardingEdits { NSSound.beep() }
+                return
+            }
+            skippedChange = false
+            if isDocumentEdited {
+                editor.textView.breakUndoCoalescing()
+                updateChangeCount(.changeCleared) // so that `clearEditedMark` sees the reload's own mark
+            }
             knownContents = contents
             fileModificationDate = date
             file.format = new.format

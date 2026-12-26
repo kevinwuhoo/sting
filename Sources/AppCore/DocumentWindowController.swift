@@ -152,6 +152,22 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         window?.subtitle = notes.joined(separator: " · ")
     }
 
+    /// Present while the file has changes that are not shown.
+    private(set) var changeNotice: ChangeNotice?
+
+    func showChangeNotice(onReload: @escaping () -> Void) {
+        guard changeNotice == nil, let window else { return }
+        let notice = ChangeNotice(onReload: onReload)
+        changeNotice = notice
+        window.addTitlebarAccessoryViewController(notice)
+        NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [.announcement: ChangeNotice.message])
+    }
+
+    func hideChangeNotice() {
+        changeNotice?.removeFromParent()
+        changeNotice = nil
+    }
+
     // MARK: Commands
 
     @objc func changeLayout(_ sender: Any?) {

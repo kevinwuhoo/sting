@@ -5,6 +5,18 @@ import Testing
 import WebKit
 @testable import AppCore
 
+/// Settings of this process only. The suites run at the same time and would share the usual ones.
+final class MemoryDefaults: UserDefaults {
+    private var values: [String: Bool] = [:]
+    override func bool(forKey key: String) -> Bool { values[key] ?? false }
+    override func set(_ value: Bool, forKey key: String) { values[key] = value }
+    override func removeObject(forKey key: String) { values[key] = nil }
+}
+
+/// Call before a test that depends on a setting of the typing help.
+@MainActor func useOwnSettings() { _ = ownSettings }
+@MainActor private let ownSettings: Void = { SourceTextView.defaults = MemoryDefaults() }()
+
 /// Drives the real document, window, editor and web view.
 @MainActor final class Harness {
     let document: MarkdownDocument
@@ -14,7 +26,10 @@ import WebKit
     var pipeline: RenderPipeline { controller.pipeline! }
 
     /// The first document controller created becomes the shared one, as in the app.
-    static func startApp() { _ = controllerOnce }
+    static func startApp() {
+        useOwnSettings()
+        _ = controllerOnce
+    }
     private static let controllerOnce = (NSApplication.shared, DocumentController())
 
     /// `whileLoading` runs when the preview exists but its page has not loaded yet.
