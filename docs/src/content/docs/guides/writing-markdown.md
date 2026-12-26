@@ -34,7 +34,9 @@ print("Hello")
 ```
 ````
 
-You can name the language, but the preview doesn't color the code.
+Name the language after the first backticks, as here, and the preview colors the code. The usual short names, such as `js`, `py` and `sh`, work too.
+
+Sting colors Swift, JavaScript, TypeScript, JSX, Python, Go, Rust, C, C++, Objective-C, C#, Java, Kotlin, Ruby, PHP, shell scripts, SQL, JSON, YAML, TOML, HTML, XML, CSS, diffs, Dockerfiles and Markdown. Code in any other language, or without a name, stays plain. In a `console` block, only the lines that start with a prompt such as `$` are colored.
 
 ## Task lists
 

@@ -20,7 +20,7 @@ description: Where Sting slows down or behaves unexpectedly.
 
 ## Preview
 
-- Code isn't colored by language.
+- **Code colors:** Sting recognizes the common parts of each language but doesn't fully understand it, so a color can be wrong here and there. Code without a language that Sting [knows](/guides/writing-markdown/#code-blocks) stays plain, as does a code block longer than 200,000 characters. In a very long line, only about the first 2,000 characters are colored.
 - Diagrams and math formulas are shown as text.
 - Find ignores accents, so `resume` also finds `résumé`. In the source it doesn't. The find bar doesn't show the number of matches, and its options, such as Ignore Case, apply when you press Return, not while you type.
 - Only the checkboxes of task lists can be changed there. To edit anything else, use the source.

@@ -34,6 +34,7 @@ enum PreviewPage {
         const e = createElement('div');
         e.className = 'block';
         e.innerHTML = html;
+        if (html.includes('<pre lang="')) noteCode(e);
         for (const bad of e.querySelectorAll('link, use')) Element.prototype.remove.call(bad);
         for (const x of e.querySelectorAll('[autofocus]')) Element.prototype.removeAttribute.call(x, 'autofocus');
         if (html.includes('\(TaskBox.attribute)')) e.querySelectorAll('[\(TaskBox.attribute)]').forEach(addTask);
@@ -71,6 +72,38 @@ enum PreviewPage {
         box.checked = box.hasAttribute('checked');
         waiting.delete(box);
       }, true);
+
+      // See CodeColors.swift. That script is sent only when a document first names a language it knows.
+      let colors = null, unknown = [];
+      const coded = new WeakSet(), languages = new Set();
+      function noteCode(block) {
+        coded.add(block);
+        if (colors) return;
+        for (const pre of block.querySelectorAll('pre[lang]')) {
+          const name = pre.lang.slice(0, 40);
+          if (!languages.has(name)) unknown.push(name);
+          languages.add(name);
+        }
+      }
+      function colorCode() {
+        if (colors) return colors.look();
+        if (unknown.length) webkit.messageHandlers.languages.postMessage(unknown);
+        unknown = [];
+      }
+      // Blocks on the screen, and those up to a distance from it that are laid out anyway.
+      function blocksInView(margin) {
+        const found = [], middle = blockAt(0);
+        for (const step of [1, -1]) {
+          let group = null;
+          for (let i = step > 0 ? middle : middle - 1; blocks[i]; i += step) {
+            if (blocks[i].parentNode !== group && isSkipped(group = blocks[i].parentNode)) break;
+            const r = rect(blocks[i]);
+            if (r.top > innerHeight + margin || r.bottom < -margin) break;
+            found.push(blocks[i]);
+          }
+        }
+        return found;
+      }
 
       // The page holds its blocks in plain groups. A change then lays out the blocks of one group and the list of
       // groups, rather than every block in the document.
@@ -161,6 +194,7 @@ enum PreviewPage {
         if (glide) { unpinIfScrolled(); finishGlide(); } // its target is one of the old blocks
         pinned = null;
         const added = html.map(make);
+        if (colors && removed) colors.replace(blocks.slice(start, start + removed), added);
         // Before the old ones go, because WebKit lays out a group that is new to the page twice.
         if (added.length) insert(added, blocks[start] || null);
         for (let i = start; i < start + removed; i++) {
@@ -176,6 +210,7 @@ enum PreviewPage {
         measureLater();
         // An edit can cut a selection short, which is not the user selecting something.
         if (selected.length && selectionChanged() && !selected.length) reportSelection();
+        colorCode();
         if (reveal && blocks[reveal[0]]) {
           const y = top(reveal[0], reveal[1]);
           if (y < scrollY || y > scrollY + innerHeight) scrollTo(0, y - innerHeight / 2);
@@ -283,8 +318,10 @@ enum PreviewPage {
       root.addEventListener('toggle', e => {
         remeasure([...root.children].filter(g => g.contains(e.target)));
         if (selected.length) showMatch(); // Find opens the <details> around a match, but too late to scroll there
+        colorCode();
       }, true);
-      addEventListener('resize', () => { remeasure(root.children); realign(); });
+      root.addEventListener('contentvisibilityautostatechange', colorCode, true); // a new group is skipped until WebKit has drawn once
+      addEventListener('resize', () => { remeasure(root.children); realign(); colorCode(); });
       for (const e of ['wheel', 'mousedown', 'keydown']) addEventListener(e, () => { pinned = null; measureLater(); }, { passive: true });
 
       let queued = false;
@@ -296,6 +333,7 @@ enum PreviewPage {
       addEventListener('scroll', () => {
         unpinIfScrolled(); // by the scrollbar, which sends no mouse events
         report();
+        colorCode();
       }, { passive: true });
 
       // Tells the app when the user or Find selects text. Selecting a match may also scroll to it.
@@ -323,7 +361,11 @@ enum PreviewPage {
         if (r.height > 0 && (r.bottom <= 0 || r.top >= innerHeight)) scrollBy(0, r.top - innerHeight / 2);
       }
 
-      return { splice, drawn, scrollToBlock, position, html: () => blocks.map(b => b.innerHTML), clean: h => make(h).innerHTML };
+      return {
+        splice, drawn, scrollToBlock, position, html: () => blocks.map(b => b.innerHTML), clean: h => make(h).innerHTML,
+        startColors: start => { if (!colors) { colors = start({ createElement, createFragment, rect, coded, blocksInView }); colors.look(); } },
+        colorAll: () => colors?.all(blocks), // for paper
+      };
     })();
     """
 
@@ -358,6 +400,12 @@ enum PreviewPage {
     kbd { border: 1px solid var(--line); }
     pre { padding: 14px 16px; overflow: auto; background: var(--soft); border-radius: 6px; line-height: 1.45; }
     pre code { padding: 0; background: none; font-size: 85%; }
+    /* As on GitHub, and at least 4.5:1 against --soft. */
+    :root { --comment: #59636e; --keyword: #cf222e; --string: #0a3069; --constant: #0550ae; --function: #6639ba; --type: #953800; --name: #116329; --deleted: #82071e; }
+    @media (prefers-color-scheme: dark) {
+      :root { --comment: #9198a1; --keyword: #ff7b72; --string: #a5d6ff; --constant: #79c0ff; --function: #d2a8ff; --type: #ffa657; --name: #7ee787; --deleted: #ffa198; }
+    }
+    \(CodeColors.css)
     blockquote { padding: 0 1em; color: var(--muted); border-left: .25em solid var(--line); }
     blockquote > :last-child, li > :last-child { margin-bottom: 0; }
     table { display: block; width: max-content; max-width: 100%; overflow: auto; border-collapse: collapse; }

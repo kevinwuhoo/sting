@@ -32,7 +32,9 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         configuration.userContentController.addUserScript(
             WKUserScript(source: PreviewPage.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.world))
         super.init(frame: .zero, configuration: configuration)
-        configuration.userContentController.add(ScrollMessages(self), contentWorld: Self.world, name: "scrolled")
+        for name in ["scrolled", "languages"] {
+            configuration.userContentController.add(Messages(self), contentWorld: Self.world, name: name)
+        }
         configuration.userContentController.addScriptMessageHandler(TaskMessages(self), contentWorld: Self.world, name: "toggled")
         navigationDelegate = self
         underPageBackgroundColor = .textBackgroundColor
@@ -122,6 +124,12 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         try? await call("const s = getSelection(); return s.toString() || (s.rangeCount ? s.getRangeAt(0).toString() : '')") as? String
     }
 
+    /// The preview colours only the code near the screen.
+    func colorAllCode() async throws {
+        _ = try await evaluateJavaScript(CodeColors.script + "; null", in: nil, contentWorld: Self.world)
+        try await call("preview.colorAll()")
+    }
+
     // MARK: User input
 
     public override func scrollWheel(with event: NSEvent) { onUserInput(); super.scrollWheel(with: event) }
@@ -129,10 +137,15 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     public override func keyDown(with event: NSEvent) { onUserInput(); super.keyDown(with: event) }
 
     /// The content controller retains its handlers, so it must not hold the view itself.
-    private final class ScrollMessages: NSObject, WKScriptMessageHandler {
+    private final class Messages: NSObject, WKScriptMessageHandler {
         weak var view: PreviewView?
         init(_ view: PreviewView) { self.view = view }
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "languages" {
+                guard (message.body as? [String])?.contains(where: { CodeTokenizer.language(named: $0) != nil }) == true else { return }
+                view?.evaluateJavaScript(CodeColors.script, in: nil, in: PreviewView.world)
+                return
+            }
             if let isSelected = message.body as? Bool {
                 view?.hasSelection = isSelected
                 if isSelected { view?.onUserInput() }

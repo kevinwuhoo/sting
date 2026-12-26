@@ -33,6 +33,18 @@ import Testing
         #expect(colours.contains { $0.brightnessComponent < 0.25 })
     }
 
+    @Test func allCodeHasItsColours() async throws {
+        let fence = "```swift\n" + String(repeating: "let a = 1\n", count: 120) + "```\n\n"
+        let h = try await Harness(String(repeating: fence, count: 30))
+        defer { h.close() }
+        let pdf = try await h.pdf()
+        #expect(pdf.pageCount > 40)
+        for i in 0..<pdf.pageCount {
+            let isRed = pdf.page(at: i)!.pixels().contains { $0.redComponent > 0.6 && $0.greenComponent < 0.45 && $0.blueComponent < 0.45 }
+            #expect(isRed, "page \(i)") // the keyword
+        }
+    }
+
     @Test func linksWork() async throws {
         let h = try await Harness("[web](https://example.com/a) [jump](#far)\n\n" + String(repeating: "text\n\n", count: 100) + "## Far\n\nend")
         defer { h.close() }

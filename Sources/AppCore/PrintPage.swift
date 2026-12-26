@@ -37,6 +37,7 @@ import WebKit
         view.configuration.preferences.shouldPrintBackgrounds = true
         try await view.loadPage(folder: folder, allowsRemoteImages: allowsRemoteImages, extraStyle: css)
         if let all = BlockSplice(from: [], to: document.blocks) { try await view.apply(all, toBlockCount: 0, revealing: nil) }
+        if document.blocks.contains(where: { $0.html.contains("<pre lang=\"") }) { try await view.colorAllCode() }
         try await view.call(script)
         return view
     }
