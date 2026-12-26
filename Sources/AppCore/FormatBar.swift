@@ -6,17 +6,20 @@ import SourceHighlighting
 /// It is a subview of the text view, not a window: it scrolls with the text, stays out from under the Find bar, and
 /// has no way to take the keyboard. It is made the first time it is shown.
 final class FormatBar: NSView {
-    private static let inlineFormats: [(format: Format, symbol: String, name: String)] = [
-        (.bold, "bold", "Bold (⌘B)"), (.italic, "italic", "Italic (⌘I)"), (.strikethrough, "strikethrough", "Strikethrough (⌥⌘X)"),
-        (.code, "chevron.left.forwardslash.chevron.right", "Inline Code (⌥⌘C)"), (.link, "link", "Link (⌘K)"),
+    private typealias Button = (format: Format, symbol: String, name: String)
+    private static let groups: [[Button]] = [
+        [(.bold, "bold", "Bold (⌘B)"), (.italic, "italic", "Italic (⌘I)"), (.strikethrough, "strikethrough", "Strikethrough (⌥⌘X)"),
+         (.code, "chevron.left.forwardslash.chevron.right", "Inline Code (⌥⌘C)"), (.link, "link", "Link (⌘K)")],
+        [(.bulleted, "list.bullet", "Bulleted List (⌥⌘4)"), (.numbered, "list.number", "Numbered List (⌥⌘5)"), (.task, "checklist", "Task List (⌥⌘6)")],
+        [(.quote, "text.quote", "Quote (⌘')"), (.codeBlock, "curlybraces", "Code Block (⇧⌥⌘C)"), (.note, "exclamationmark.bubble", "Callout")], // the last one opens a menu
     ]
-    private static let blockFormats: [(format: Format, name: String)] = [
-        (.body, "Text"), (.heading1, "Heading 1"), (.heading2, "Heading 2"), (.heading3, "Heading 3"),
-        (.bulleted, "Bulleted List"), (.numbered, "Numbered List"), (.task, "Task List"), (.quote, "Quote"),
-    ]
+    private static let callout = 2
 
+    /// The headings.
     private let blocks = NSPopUpButton(frame: .zero, pullsDown: true)
-    private let inline = NSSegmentedControl()
+    private let buttons = groups.map { _ in NSSegmentedControl() }
+    let callouts = NSMenu()
+    private var active: Set<Format> = []
     private weak var textView: SourceTextView?
 
     init(for textView: SourceTextView) {
@@ -25,26 +28,25 @@ final class FormatBar: NSView {
 
         blocks.isBordered = false
         blocks.addItem(withTitle: "") // a pull-down button shows its first item
-        for (format, name) in Self.blockFormats {
-            if format == .bulleted || format == .quote { blocks.menu?.addItem(.separator()) }
-            blocks.menu?.addItem(withTitle: name, action: #selector(turnInto), keyEquivalent: "").target = self
-            blocks.lastItem?.tag = format.rawValue
-        }
-        blocks.toolTip = "Turn into"
-        blocks.setAccessibilityLabel("Turn into")
+        add([(.body, "Text")] + Format.headings.map { ($0, "Heading \($0.headingLevel)") }, to: blocks.menu!)
+        blocks.toolTip = "Text or heading"
+        blocks.setAccessibilityLabel("Text or heading")
+        add(Format.callouts.map { ($0.format, $0.mark.capitalized) }, to: callouts)
 
-        inline.segmentCount = Self.inlineFormats.count
-        inline.trackingMode = .selectAny
-        for (i, f) in Self.inlineFormats.enumerated() {
-            inline.setImage(NSImage(systemSymbolName: f.symbol, accessibilityDescription: f.name), forSegment: i)
-            inline.setToolTip(f.name, forSegment: i)
+        for (control, group) in zip(buttons, Self.groups) {
+            control.segmentCount = group.count
+            control.trackingMode = .selectAny
+            for (i, button) in group.enumerated() {
+                let image = NSImage(systemSymbolName: button.symbol, accessibilityDescription: button.name)
+                control.setImage(image?.withSymbolConfiguration(.init(pointSize: 15, weight: .medium)), forSegment: i)
+                control.setToolTip(button.name, forSegment: i)
+            }
+            control.target = self
+            control.action = #selector(press)
         }
-        inline.target = self
-        inline.action = #selector(toggleInline)
-
-        for control in [blocks, inline] {
-            control.controlSize = .small
-            control.font = .systemFont(ofSize: 12)
+        for control in [blocks] + buttons {
+            control.controlSize = .large
+            control.font = .systemFont(ofSize: 14)
             control.refusesFirstResponder = true
             addSubview(control)
         }
@@ -57,26 +59,64 @@ final class FormatBar: NSView {
         setAccessibilityLabel("Formatting")
     }
 
+    private func add(_ formats: [(Format, String)], to menu: NSMenu) {
+        menu.autoenablesItems = false
+        for (format, name) in formats {
+            let item = menu.addItem(withTitle: name, action: #selector(choose), keyEquivalent: "")
+            item.target = self
+            item.tag = format.rawValue
+        }
+    }
+
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// Shows which formats the selection has.
-    func update(_ active: Set<Format>, canTurn: Bool) {
-        for (i, f) in Self.inlineFormats.enumerated() { inline.setSelected(active.contains(f.format), forSegment: i) }
-        for item in blocks.itemArray.dropFirst() { item.state = Format(rawValue: item.tag).map(active.contains) == true && !item.isSeparatorItem ? .on : .off }
-        blocks.item(at: 0)?.title = Self.blockFormats.first { active.contains($0.format) }?.name ?? "Style"
+    /// Shows which formats the selection has, and which it can get.
+    func update(_ active: Set<Format>, available: Set<Format>) {
+        self.active = active
+        let isCallout = Format.callouts.contains { active.contains($0.format) }
+        for (control, group) in zip(buttons, Self.groups) {
+            for (i, button) in group.enumerated() {
+                control.setSelected(button.format == .note ? isCallout : active.contains(button.format), forSegment: i)
+                control.setEnabled(available.contains(button.format), forSegment: i)
+            }
+        }
+        for item in blocks.itemArray.dropFirst() + callouts.items { item.state = Format(rawValue: item.tag).map(active.contains) == true ? .on : .off }
+        // Short, to leave room for the buttons.
+        let canTurn = available.contains(.body), level = active.map(\.headingLevel).max() ?? 0
+        blocks.item(at: 0)?.title = level > 0 ? "H\(level)" : active.contains(.codeBlock) ? "Code" : canTurn && active.isDisjoint(with: [.body] + Format.lists) ? "Mixed" : "Text"
         blocks.isEnabled = canTurn
     }
 
+    /// One row where the buttons get enough room, and otherwise two.
     private func fit(_ maxWidth: CGFloat) {
+        let gap = 6.0, rowHeight = 44.0
         blocks.sizeToFit() // for the height; the width it picks leaves a gap
-        // In the narrowest pane, leave the menu room for a few letters.
-        for i in 0..<inline.segmentCount { inline.setWidth(min(30, ((maxWidth - 62) / CGFloat(inline.segmentCount)).rounded(.down)), forSegment: i) }
-        inline.sizeToFit()
-        blocks.setFrameSize(NSSize(width: min(blocks.attributedTitle.size().width + 34, maxWidth - inline.frame.width - 18), height: blocks.frame.height)) // cuts its title short
-        let height = 32.0
-        blocks.setFrameOrigin(NSPoint(x: 6, y: ((height - blocks.frame.height) / 2).rounded()))
-        inline.setFrameOrigin(NSPoint(x: blocks.frame.maxX + 6, y: ((height - inline.frame.height) / 2).rounded()))
-        setFrameSize(NSSize(width: inline.frame.maxX + 6, height: height))
+        let title = blocks.attributedTitle.size().width + 38
+        let count = Self.groups.reduce(0) { $0 + $1.count }
+        let single = min(40, ((maxWidth - title - gap * CGFloat(buttons.count + 2)) / CGFloat(count)).rounded(.down))
+        let rows: [(controls: [NSControl], width: CGFloat)] = single >= 30 ? [([blocks] + buttons, single)] : [
+            // In the narrowest pane, leave the menu room for a few letters.
+            ([blocks, buttons[0]], min(40, ((maxWidth - 66) / CGFloat(Self.groups[0].count)).rounded(.down))),
+            (Array(buttons[1...]), min(40, ((maxWidth - gap * 3) / CGFloat(count - Self.groups[0].count)).rounded(.down))),
+        ]
+        var width = 0.0
+        for (i, row) in rows.enumerated() {
+            for control in row.controls.compactMap({ $0 as? NSSegmentedControl }) {
+                for segment in 0..<control.segmentCount { control.setWidth(row.width, forSegment: segment) }
+                control.sizeToFit()
+            }
+            if i == 0 { // cuts the title short
+                let others = row.controls.dropFirst().reduce(0) { $0 + $1.frame.width + gap }
+                blocks.setFrameSize(NSSize(width: min(title, maxWidth - others - gap * 2), height: blocks.frame.height))
+            }
+            var x = gap
+            for control in row.controls {
+                control.setFrameOrigin(NSPoint(x: x, y: CGFloat(rows.count - 1 - i) * (rowHeight - gap) + ((rowHeight - control.frame.height) / 2).rounded()))
+                x = control.frame.maxX + gap
+            }
+            width = max(width, x)
+        }
+        setFrameSize(NSSize(width: width, height: rowHeight + CGFloat(rows.count - 1) * (rowHeight - gap)))
     }
 
     /// Goes above the selection's first row, or below its last one where there is no room, and always stays in view.
@@ -88,11 +128,23 @@ final class FormatBar: NSView {
                                y: max(visible.minY + 4, min(y, visible.maxY - frame.height - 4)).rounded()))
     }
 
-    @objc private func toggleInline() { textView?.apply(Self.inlineFormats[inline.selectedSegment].format) }
-    @objc private func turnInto(_ item: NSMenuItem) { if let format = Format(rawValue: item.tag) { textView?.turn(into: format) } }
+    @objc private func press(_ control: NSSegmentedControl) {
+        guard let group = buttons.firstIndex(of: control), Self.groups[group].indices.contains(control.selectedSegment) else { return }
+        let format = Self.groups[group][control.selectedSegment].format
+        if format == .note {
+            // The click has already switched the button over.
+            control.setSelected(Format.callouts.contains { active.contains($0.format) }, forSegment: Self.callout)
+            callouts.popUp(positioning: nil, at: NSPoint(x: control.frame.maxX - control.width(forSegment: Self.callout), y: control.frame.minY - 4), in: self)
+        } else if format.rawValue <= Format.link.rawValue {
+            textView?.apply(format)
+        } else {
+            textView?.turn(into: format)
+        }
+    }
+    @objc private func choose(_ item: NSMenuItem) { if let format = Format(rawValue: item.tag) { textView?.turn(into: format) } }
 
     override func draw(_ dirtyRect: NSRect) {
-        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 8, yRadius: 8)
+        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
         NSColor.windowBackgroundColor.setFill()
         shape.fill()
         NSColor.separatorColor.setStroke()
@@ -147,7 +199,7 @@ extension SourceTextView {
     @objc func showBar() {
         isBarDue = false
         guard window?.firstResponder === self, isEditable, !hasMarkedText(), !isWritingToolsActive, let now = selectedDraft?.activeFormats() else { return }
-        bar.update(now.formats, canTurn: now.canTurn)
+        bar.update(now.formats, available: now.available)
         bar.isHidden = false
         placeBar()
     }

@@ -575,7 +575,7 @@ private func outline(_ text: String) -> String {
             return "\(i.keyEquivalent.lowercased()) \(i.keyEquivalentModifierMask.union(isUpper ? .shift : []).rawValue)"
         }
         #expect(Set(keys).count == keys.count)
-        #expect(all.filter { $0.action == #selector(SourceTextView.applyFormat(_:)) }.count == Format.allCases.count)
+        #expect(all.filter { $0.action == #selector(SourceTextView.applyFormat(_:)) }.count == Format.allCases.count - 3 - Format.callouts.count) // headings 4 to 6 have none either
     }
 
     /// Lines in code, as far as typing help is concerned, against what the preview shows as code.

@@ -1,4 +1,5 @@
 import Foundation
+import Frontmatter
 import SourceHighlighting
 
 typealias Units = [UInt16]
@@ -40,6 +41,7 @@ struct Draft {
     let index: LineIndex
     var selections: [Selection] = []
     private var changed: [Int: Units] = [:]
+    private var removed: Set<Int> = []
 
     init(_ text: NSString, _ index: LineIndex, selections: [NSRange]) {
         self.text = text
@@ -77,6 +79,9 @@ struct Draft {
         }
     }
 
+    /// Takes a line out together with its newline. It can still be read.
+    mutating func remove(_ line: Int) { removed.insert(line) }
+
     /// The lines a selection covers. One that ends at the start of a line does not cover that line.
     func lines(_ s: Selection) -> ClosedRange<Int> { s.start.line...max(s.start.line, s.end.offset == 0 ? s.end.line - 1 : s.end.line) }
     var selectedLines: [Int] { Set(selections.flatMap { Array(lines($0)) }).sorted() }
@@ -84,7 +89,19 @@ struct Draft {
     /// Nil when nothing would change.
     func change(movesCaret: Bool = false) -> TextChange? {
         var edits: [TextChange.Edit] = [], shifts: [(line: Int, delta: Int)] = []
-        for (line, new) in changed.sorted(by: { $0.key < $1.key }) {
+        var collapsed: [Int: Int] = [:] // where removed lines were, before anything moves
+        for line in Set(changed.keys).union(removed).sorted() {
+            if removed.contains(line) {
+                guard !removed.contains(line - 1) else { continue }
+                let end = (line...).first { !removed.contains($0) }!, isLast = end >= index.count
+                // The last line has no newline of its own, so the one before it goes.
+                let from = isLast && line > 0 ? index.contentEnd(of: line - 1) : index.start(of: line), to = isLast ? index.length : index.start(of: end)
+                for l in line..<end { collapsed[l] = from }
+                if to > from { edits.append(.init(range: NSRange(location: from, length: to - from), text: "")) }
+                shifts.append((end - 1, from - to))
+                continue
+            }
+            let new = changed[line]!
             let old = original(line), shorter = min(old.count, new.count)
             guard old != new else { continue }
             var prefix = 0, suffix = 0
@@ -98,7 +115,8 @@ struct Draft {
         var next = 0, shift = 0
         func location(_ p: Point) -> Int { // points arrive in document order
             while next < shifts.count, shifts[next].line < p.line { shift += shifts[next].delta; next += 1 }
-            return index.start(of: p.line) + p.offset + shift
+            // Further removed lines have not been counted yet, but the first one of a group has to come first.
+            return (collapsed[p.line] ?? index.start(of: p.line) + p.offset) + shift
         }
         return TextChange(edits: edits, selections: selections.map {
             let start = location($0.start)
@@ -369,7 +387,12 @@ extension Draft {
     func isInnerCode(_ line: Int) -> Bool { innerCode(line...line).contains(line) }
 
     /// All such lines, read in one go.
-    private func innerCode(_ lines: ClosedRange<Int>) -> Set<Int> {
+    private func innerCode(_ lines: ClosedRange<Int>) -> Set<Int> { readCode(lines).code }
+
+    /// A fenced block. `last` is its closing fence, or its last line when it has none.
+    private struct Fence { var open: Int, last: Int, isClosed = false }
+
+    private func readCode(_ lines: ClosedRange<Int>) -> (code: Set<Int>, fences: [Fence]) {
         var first = lines.lowerBound
         while first > max(index.frontmatterLineCount, lines.lowerBound - 1_000) {
             let h = head(first)
@@ -379,15 +402,19 @@ extension Draft {
         var depth = 0, inText = false
         var items: [Int] = [] // the content columns of the open list items
         var fence: (char: UInt16, count: Int, column: Int)?
-        var code: Set<Int> = []
+        var code: Set<Int> = [], fences: [Fence] = []
         for l in first...lines.upperBound {
             let u = units(l)
             if let open = fence {
                 let h = LineHead(u, depth: depth)
                 if h.depth == depth, h.isBlank || h.column >= open.column {
                     let run = u[h.indent...].prefix { $0 == open.char }.count
-                    if run >= open.count, h.column < open.column + 4, u[(h.indent + run)...].allSatisfy(\.isBlank) { fence = nil }
+                    if run >= open.count, h.column < open.column + 4, u[(h.indent + run)...].allSatisfy(\.isBlank) {
+                        fence = nil
+                        fences[fences.count - 1].isClosed = true
+                    }
                     code.insert(l)
+                    if !h.isBlank || fence != nil { fences[fences.count - 1].last = l }
                     continue
                 }
                 fence = nil
@@ -409,10 +436,32 @@ extension Draft {
             if let c = text.first, c == 96 || c == 126, run >= 3, c == 126 || !text.dropFirst(run).contains(96) {
                 fence = (c, run, items.last ?? 0)
                 code.insert(l)
+                fences.append(Fence(open: l, last: l))
             }
             inText = !text.isEmpty && fence == nil && (h.marker != nil || !h.startsBlock)
         }
-        return code
+        return (code, fences)
+    }
+
+    /// The fenced block that the line is in, with its fences.
+    private func fence(around line: Int) -> Fence? {
+        guard line >= index.frontmatterLineCount else { return nil }
+        guard !index.isProse(line) else {
+            guard isInnerCode(line) else { return nil }
+            var span = 1_000
+            while true {
+                let end = min(index.count - 1, line + span)
+                guard let fence = readCode(line...end).fences.first(where: { $0.open <= line && line <= $0.last }) else { return nil }
+                if fence.isClosed || end == index.count - 1 || (fence.last + 1...end + 1).contains(where: { $0 <= end && !head($0).isBlank }) { return fence }
+                span *= 4 // it goes on
+            }
+        }
+        var open = line, last = line
+        while index.isFenced(open) { open -= 1 }
+        while last + 1 < index.count, index.isFenced(last + 1) { last += 1 }
+        let mark = units(open)[head(open, depth: 0).indent...], count = mark.prefix { $0 == mark.first }.count
+        let end = units(last)[head(last, depth: 0).indent...], run = end.prefix { $0 == mark.first }
+        return Fence(open: open, last: last, isClosed: last > open && run.count >= count && end[run.endIndex...].allSatisfy(\.isBlank))
     }
 }
 
@@ -461,11 +510,12 @@ extension Draft {
                 (start, inTable, inHTML) = (line + 1, false, false)
                 continue
             }
-            if h.depth != depth {
+            if h.depth != depth, !inHTML || h.depth < depth {
                 if h.depth > depth { start = line }
                 (depth, inTable, inHTML) = (h.depth, false, false)
             }
             if inHTML { blocks.html.insert(line); continue }
+            if callout(line) != nil { blocks.signs.insert(line); continue }
             let text = u[h.body...], sign = u[u.trimmed(h.indent..<u.count)]
             if line > start, sign.allSatisfy({ $0 == 45 }) || sign.allSatisfy({ $0 == 61 }), !inTable {
                 blocks.signs.insert(line)
@@ -537,8 +587,9 @@ extension Draft {
         return cells
     }
 
-    private func isTableHead(_ line: Int) -> Bool {
-        guard line + 1 < index.count, index.isProse(line), index.isProse(line + 1) else { return false }
+    /// `inFence` reads what is between fences as if they were gone.
+    private func isTableHead(_ line: Int, inFence: Bool = false) -> Bool {
+        guard line + 1 < index.count, inFence || (index.isProse(line) && index.isProse(line + 1)) else { return false }
         let below = units(line + 1), body = head(line + 1).body
         guard below[body...].contains(124), below[body...].allSatisfy({ $0.isBlank || [45, 58, 124].contains($0) }), head(line).depth == head(line + 1).depth else { return false }
         let marks = cells(line + 1)
@@ -553,8 +604,17 @@ extension Draft {
 
 enum Format: Int, CaseIterable {
     case bold, italic, code, strikethrough, link
-    case heading1, heading2, heading3, body
-    case bulleted, numbered, task, quote
+    case heading1, heading2, heading3, heading4, heading5, heading6, body
+    case bulleted, numbered, task, quote, codeBlock
+    case note, tip, important, warning, caution
+
+    static let headings: [Format] = [.heading1, .heading2, .heading3, .heading4, .heading5, .heading6]
+    static let lists: [Format] = [.bulleted, .numbered, .task]
+    /// GitHub's, by the word that marks them.
+    static let callouts: [(format: Format, mark: String)] = [(.note, "NOTE"), (.tip, "TIP"), (.important, "IMPORTANT"), (.warning, "WARNING"), (.caution, "CAUTION")]
+
+    /// Zero for anything but a heading.
+    var headingLevel: Int { Self.headings.firstIndex(of: self).map { $0 + 1 } ?? 0 }
 }
 
 extension Draft {
@@ -567,19 +627,20 @@ extension Draft {
         case .code: draft.toggle(.code)
         case .strikethrough: draft.toggle(.strikethrough)
         case .link: draft.toggleLink()
-        case .heading1, .heading2, .heading3: draft.toggleHeading(format.rawValue - Format.heading1.rawValue + 1)
-        case .body: draft.toggleHeading(0)
+        case .heading1, .heading2, .heading3, .heading4, .heading5, .heading6, .body: draft.toggleHeading(format.headingLevel)
         case .bulleted, .numbered, .task: draft.toggleList(format)
         case .quote: draft.toggleQuote()
+        case .codeBlock: draft.toggleCodeBlock()
+        case .note, .tip, .important, .warning, .caution: draft.toggleCallout(format)
         }
-        if [.bulleted, .numbered, .task].contains(format) { draft.keepTablesApart(below: selectedLines) }
+        if Format.lists.contains(format) { draft.keepTablesApart(below: selectedLines) }
         return draft.change(movesCaret: true)
     }
 
     /// Selected lines with text, or the caret's line even when it is empty.
     private var formattedLines: [Int] {
         let blocks = blocks(), selected = selectedLines, lines = selected.filter { index.isProse($0) && !blocks.code.contains($0) && !blocks.html.contains($0) && !blocks.tableRows.contains($0) }
-        return selected.count == 1 ? lines : lines.filter { !head($0).isBlank && !blocks.signs.contains($0) }
+        return selected.count == 1 ? lines.filter { callout($0) == nil } : lines.filter { !head($0).isBlank && !blocks.signs.contains($0) }
     }
 
     private mutating func toggleHeading(_ level: Int) {
@@ -665,31 +726,279 @@ extension Draft {
         return first..<end
     }
 
-    /// `apart` keeps the rest of a paragraph out with an empty line, which repeating the command does not take back.
-    private mutating func toggleQuote(apart: Bool = false) {
+    /// The selected lines, with all of their list items and code blocks, but without empty lines around them. Nil inside a code block, which a mark would end up in.
+    private var quotableLines: [Int]? {
         var lines: [Int] = []
-        for line in selectedLines where line > lines.last ?? -1 { // with all of a list item, and the rest of a code block that the selection ends in
-            lines += index.isProse(line) && head(line).marker != nil && !isInnerCode(line) ? Array(itemLines(line)) : [line]
+        let code = blocks().code
+        for line in selectedLines where line > lines.last ?? -1 {
+            lines += index.isProse(line) && head(line).marker != nil && !code.contains(line) ? Array(itemLines(line)) : [line]
             while let next = lines.last.map({ $0 + 1 }), next < index.count, index.isFenced(next) { lines.append(next) }
         }
         if let last = lines.last, last + 1 < index.count {
             let code = innerCode(last...min(index.count - 1, last + 1_000))
             if code.contains(last) { lines += (last + 1..<index.count).prefix(while: code.contains) }
         }
-        // Quoting a whole code block is fine. Starting inside one is not.
-        guard let first = lines.first, !index.isFenced(first), first == 0 || !isInnerCode(first) || !isInnerCode(first - 1), index.isProse(first) || (first + 1 < index.count && index.isFenced(first + 1)) else { return }
-        let isOn = lines.allSatisfy { head($0).depth > 0 || (lines.count > 1 && head($0).isBlank) } && lines.contains { head($0).depth > 0 }
-        for line in lines {
-            let u = units(line)
-            if !isOn {
-                replace(line, 0..<0, with: Units(u.isEmpty && lines.count > 1 ? ">" : "> "))
-            } else if let mark = u.firstIndex(of: 62), head(line).depth > 0 {
-                replace(line, mark..<LineHead(u, depth: 1).quote, with: [])
-            }
+        if lines.contains(where: { !head($0).isBlank }) {
+            func isEmpty(_ line: Int) -> Bool { head(line).isBlank && head(line).depth == 0 }
+            lines = Array(lines.drop(while: isEmpty))
+            while let last = lines.last, isEmpty(last) { lines.removeLast() }
         }
+        // Quoting a whole code block is fine. Starting inside one is not.
+        guard let first = lines.first, !index.isFenced(first), first == 0 || !isInnerCode(first) || !isInnerCode(first - 1), index.isProse(first) || (first + 1 < index.count && index.isFenced(first + 1)) else { return nil }
+        return lines
+    }
+
+    private func areQuoted(_ lines: [Int]) -> Bool {
+        lines.allSatisfy { head($0).depth > 0 || (lines.count > 1 && head($0).isBlank) } && lines.contains { head($0).depth > 0 }
+    }
+
+    /// `apart` keeps the rest of a paragraph out with an empty line, which repeating the command does not take back.
+    private mutating func toggleQuote(apart: Bool = false) {
+        guard let lines = quotableLines else { return }
+        let isOn = areQuoted(lines), callouts = isOn ? quoteTops(lines).filter { callout($0) != nil } : []
+        guard callouts.isEmpty else { // which become plain quotes
+            for top in callouts { _ = removeCalloutMark(top) }
+            return
+        }
+        if isOn { unquote(lines) } else { quote(lines) }
         // Without an empty line, a paragraph would go on across the edge, and a table would become part of it.
         let own = Set(lines), edges = isOn ? lines.filter { !own.contains($0 - 1) } : lines.map { $0 + 1 }.filter { !own.contains($0) }
         for line in edges.filter({ (apart || isTableHead($0)) && continuesParagraphAbove($0) }) { insertEmptyLine(above: line) }
+    }
+
+    private mutating func quote(_ lines: [Int]) {
+        // Items and paragraphs deep in a list would be indented code outside of it.
+        let own = Set(lines), code = blocks().code
+        for first in lines where !own.contains(first - 1) && !code.contains(first) {
+            let run = (first...).prefix(while: own.contains), columns = run.map { head($0, depth: 0) }.filter { !$0.isBlank }.map(\.column)
+            guard let column = columns.min(), column > 3, head(first).marker != nil || itemColumn(above: first, depth: 0, column: column) > 0,
+                  head(first).marker != nil || first == 0 || head(first - 1).isBlank else { continue }
+            for line in run {
+                let h = head(line, depth: 0)
+                if !h.isBlank { replace(line, 0..<h.indent, with: Units(repeating: 32, count: h.column - column)) }
+            }
+        }
+        for line in lines { replace(line, 0..<0, with: Units(units(line).isEmpty && lines.count > 1 ? ">" : "> ")) }
+    }
+
+    private mutating func unquote(_ lines: some Sequence<Int>) {
+        for line in lines {
+            let u = units(line)
+            if let mark = u.firstIndex(of: 62), head(line).depth > 0 { replace(line, mark..<LineHead(u, depth: 1).quote, with: []) }
+        }
+    }
+}
+
+// MARK: - Callouts
+
+extension Draft {
+    /// The kind of callout that starts with this line, which is `> [!NOTE]` and nothing else.
+    func callout(_ line: Int) -> Format? {
+        let u = units(line), h = LineHead(u, depth: 1)
+        guard h.depth == 1, h.column < 4, u[h.indent...].starts(with: [91, 33]) else { return nil }
+        let mark = String(decoding: u[u.trimmed(h.indent..<u.count)], as: UTF16.self).uppercased()
+        guard let kind = Format.callouts.first(where: { mark == "[!\($0.mark)]" }), quoteTop(line) == line, !isInItem(line) else { return nil }
+        return kind.format
+    }
+
+    /// GitHub does not make callouts of quotes in lists.
+    private func isInItem(_ top: Int) -> Bool { itemColumn(above: top, depth: 0, column: head(top, depth: 0).column) > 0 }
+
+    /// The first line of the quote that the line is in. Text may go on in it without quote marks.
+    private func quoteTop(_ line: Int) -> Int {
+        var top = line
+        while top > index.frontmatterLineCount {
+            var above = top - 1
+            while above > max(0, top - 1_000), head(above).depth == 0, continuesParagraphAbove(above) { above -= 1 }
+            guard index.isProse(above), head(above).depth > 0 else { break }
+            top = above
+        }
+        return top
+    }
+
+    private func quoteLines(from top: Int) -> ClosedRange<Int> {
+        var last = top
+        while last + 1 < index.count, index.isProse(last + 1), head(last + 1).depth > 0 || continuesParagraphAbove(last + 1) { last += 1 }
+        return top...last
+    }
+
+    private func quoteTops(_ lines: [Int]) -> [Int] {
+        var tops: [Int] = [], last = -1
+        for line in lines where line > last && head(line).depth > 0 {
+            tops.append(quoteTop(line))
+            last = quoteLines(from: line).upperBound
+        }
+        return tops
+    }
+
+    /// GitHub knows callouts only as whole quotes, so a quote changes as a whole.
+    private mutating func toggleCallout(_ kind: Format, apart: Bool = false) {
+        guard let lines = quotableLines, let mark = Format.callouts.first(where: { $0.format == kind }).map({ Units("[!\($0.mark)]") }) else { return }
+        let blocks = blocks(), own = Set(lines)
+        guard !areQuoted(lines) else {
+            let tops = quoteTops(lines).filter { !isInItem($0) }, isOn = tops.allSatisfy { callout($0) == kind }
+            for top in tops {
+                if isOn {
+                    let all = quoteLines(from: top), first = removeCalloutMark(top)
+                    unquote(first..<all.upperBound + 1)
+                    if first <= all.upperBound, apart || isTableHead(first), continuesParagraph(first, above: top - 1) { insertEmptyLine(above: first) }
+                    let next = all.upperBound + 1
+                    if apart || isTableHead(next), continuesParagraphAbove(next) { insertEmptyLine(above: next) }
+                } else if callout(top) != nil {
+                    let u = units(top)
+                    replace(top, u.trimmed(LineHead(u, depth: 1).indent..<u.count), with: mark)
+                } else {
+                    let quote = Units(units(top)[...units(top).firstIndex(of: 62)!])
+                    replace(top, 0..<0, with: quote + [32] + mark + [10] + (needsGap(top, blocks, isAlone: quoteLines(from: top).count == 1) ? quote + [10] : []))
+                }
+            }
+            return
+        }
+        quote(lines)
+        for line in lines where !own.contains(line + 1) && line + 1 < index.count {
+            // Another quote right below would become part of this one.
+            if index.isProse(line + 1), head(line + 1).depth > 0 { replace(line + 1, 0..<0, with: [10]) }
+            else if apart || isTableHead(line + 1), continuesParagraphAbove(line + 1) { insertEmptyLine(above: line + 1) }
+        }
+        for line in lines where !own.contains(line - 1) {
+            let isAlone = !own.contains(line + 1), joins = quoteTop(line) != line
+            replace(line, 0..<0, with: (joins ? [10] : []) + [62, 32] + mark + [10] + (needsGap(line, blocks, isAlone: isAlone) ? [62, 10] : []))
+        }
+    }
+
+    /// Whether the quoted line would be read together with the callout's mark right above it, or not start its own block.
+    private func needsGap(_ line: Int, _ blocks: Blocks, isAlone: Bool) -> Bool {
+        let u = units(line), h = LineHead(u, depth: 1)
+        if h.isBlank { return !isAlone }
+        if h.column > 3 || blocks.signs.contains(line) || blocks.html.contains(line) || blocks.underlined.contains(line) || (blocks.code.contains(line) && !h.startsBlock) { return true }
+        if let marker = h.marker { return u[h.gapEnd...].allSatisfy(\.isBlank) || marker != marker.first }
+        let text = u[h.body...]
+        return text.starts(with: [91, 94]) || text.allSatisfy { $0 == 61 || $0.isBlank } || text.allSatisfy { $0 == 45 || $0.isBlank }
+    }
+
+    /// Leaves a plain quote, and returns its first line. An empty line below the mark goes with it.
+    private mutating func removeCalloutMark(_ top: Int) -> Int {
+        let all = quoteLines(from: top)
+        remove(top)
+        guard top + 1 < all.upperBound, head(top + 1).depth == 1, head(top + 1).isBlank else { return top + 1 }
+        remove(top + 1)
+        return top + 2
+    }
+}
+
+// MARK: - Code blocks
+
+extension Draft {
+    /// Puts fences around the selected lines, or takes away those around them. What is between them stays as it is.
+    private mutating func toggleCodeBlock() {
+        var runs = selections.map(lines).sorted { $0.lowerBound < $1.lowerBound }.map(withoutBlankEdges)
+        let around = runs.map { run in fence(around: run.lowerBound).flatMap { $0.last >= run.upperBound ? $0 : nil } }
+        if around.allSatisfy({ $0 != nil }) {
+            var done = -1
+            for fence in around.compactMap({ $0 }) where fence.open > done { removeFences(fence); done = fence.last }
+            return
+        }
+        guard runs.allSatisfy({ $0.lowerBound >= index.frontmatterLineCount }) else { return }
+        let blocks = blocks()
+        runs = runs.map { whole($0, blocks) }
+        var joined: [ClosedRange<Int>] = []
+        for run in runs {
+            if let last = joined.last, run.lowerBound <= last.upperBound + 1 { joined[joined.count - 1] = last.lowerBound...max(last.upperBound, run.upperBound) } else { joined.append(run) }
+        }
+        for run in joined { addFences(run) }
+    }
+
+    private func withoutBlankEdges(_ lines: ClosedRange<Int>) -> ClosedRange<Int> {
+        guard let first = lines.first(where: { !head($0).isBlank }), let last = lines.last(where: { !head($0).isBlank }) else { return lines }
+        return first...last
+    }
+
+    /// With the rest of a code block, table, HTML block or underlined heading, which would not survive without it.
+    private func whole(_ lines: ClosedRange<Int>, _ blocks: Blocks) -> ClosedRange<Int> {
+        var first = fence(around: lines.lowerBound)?.open ?? lines.lowerBound, last = fence(around: lines.upperBound)?.last ?? lines.upperBound
+        func goesOn(_ line: Int) -> Bool { // into the next one
+            if blocks.html.contains(line), blocks.html.contains(line + 1) { return true }
+            if blocks.tableRows.contains(line) { return blocks.tableRows.contains(line + 1) || (blocks.signs.contains(line + 1) && blocks.underlined.contains(line + 1)) }
+            guard blocks.underlined.contains(line) else { return false }
+            return blocks.signs.contains(line) ? blocks.tableRows.contains(line + 1) && !blocks.underlined.contains(line - 1) : blocks.underlined.contains(line + 1)
+        }
+        while first > 0, goesOn(first - 1) { first -= 1 }
+        while last + 1 < index.count, goesOn(last) { last += 1 }
+        return first...last
+    }
+
+    private mutating func addFences(_ lines: ClosedRange<Int>) {
+        let depth = lines.map { head($0).depth }.min()!
+        let column = lines.map { head($0, depth: depth) }.filter { !$0.isBlank }.map(\.column).min() ?? 0
+        let item = itemColumn(above: lines.lowerBound, depth: depth, column: column)
+        let quote = units(lines.lowerBound)[..<head(lines.lowerBound, depth: depth).quote]
+        var longest = 2, run = 0
+        for line in lines { run = 0; for c in units(line) { run = c == 96 ? run + 1 : 0; longest = max(longest, run) } }
+        // Four columns more than the text of the list item would be indented code.
+        let fence = quote + Units(repeating: 32, count: column < item + 4 ? column : item) + Units(repeating: 96, count: longest + 1)
+        let before = selections // a caret at the end stays inside
+        replace(lines.upperBound, units(lines.upperBound).count..<units(lines.upperBound).count, with: [10] + fence)
+        selections = before
+        replace(lines.lowerBound, 0..<0, with: fence + [10])
+    }
+
+    /// Where the text starts in the list item that holds a line with this column. Zero outside of lists.
+    private func itemColumn(above line: Int, depth: Int, column: Int) -> Int {
+        var limit = column, above = line - 1
+        while limit > 1, above >= max(index.frontmatterLineCount, line - 1_000) {
+            defer { above -= 1 }
+            guard index.isProse(above) else { continue }
+            let h = head(above, depth: depth)
+            guard h.depth == depth else { return 0 }
+            if h.isBlank { continue }
+            // An item without text ends at an empty line.
+            let isEmpty = h.marker != nil && units(above)[h.gapEnd...].allSatisfy(\.isBlank) && above + 1 < index.count && head(above + 1).isBlank
+            if h.marker != nil, h.contentColumn <= limit, !isEmpty { return h.contentColumn }
+            if h.marker != nil || h.startsBlock || above == 0 || head(above - 1, depth: depth).isBlank { limit = min(limit, h.column) }
+        }
+        return 0
+    }
+
+    private mutating func removeFences(_ fence: Fence) {
+        let own = head(fence.open), content = fence.open + 1..<(fence.isClosed ? fence.last : fence.last + 1)
+        if own.marker == nil {
+            remove(fence.open)
+        } else if let first = content.first { // the item's text starts with the code
+            let h = head(first, depth: own.depth)
+            replace(first, 0..<h.indent, with: units(fence.open)[..<own.body] + Units(repeating: 32, count: max(0, h.column - own.contentColumn)))
+            remove(fence.open)
+        } else {
+            replace(fence.open, own.body..<units(fence.open).count, with: [])
+        }
+        if fence.isClosed { remove(fence.last) }
+        // An example of frontmatter must not become the document's.
+        if fence.open == 0, own.marker == nil, let first = content.first {
+            let after = Array(content) + Array((fence.last + 1)..<max(fence.last + 1, min(index.count, fence.last + FrontmatterRule.maxLines)))
+            let count = FrontmatterRule.lineCount(of: after.count) { line, buffer in
+                let u = units(after[line]).prefix(buffer.count)
+                _ = buffer.update(fromContentsOf: u)
+                return u.count
+            }
+            if count > 0 { replace(first, 0..<0, with: [10]) }
+        }
+        // The code must not become a heading because of a line below it.
+        let next = fence.last + 1
+        guard fence.isClosed, next < index.count, index.isProse(next), head(next).depth == own.depth, !content.isEmpty else { return }
+        let u = units(next), sign = u[u.trimmed(head(next).indent..<u.count)]
+        func isUnderline(_ u: ArraySlice<UInt16>) -> Bool { !u.isEmpty && (u.allSatisfy { $0 == 45 } || u.allSatisfy { $0 == 61 }) }
+        let end = units(content.last!)
+        guard isUnderline(sign), !isUnderline(end[end.trimmed(head(content.last!).indent..<end.count)]) else { return }
+        var line = fence.last - 1, isParagraph = false
+        while line >= max(index.frontmatterLineCount, fence.open - 1_000) {
+            defer { line -= 1 }
+            if line == fence.open { continue }
+            let h = head(line)
+            if h.isBlank || h.depth != own.depth || h.startsBlock || (line < fence.open && !index.isProse(line)) { break }
+            if line > 0, isTableHead(line - 1, inFence: true) { isParagraph = false; break }
+            isParagraph = h.marker == nil && h.column < 4
+            if h.marker != nil { break }
+        }
+        if isParagraph { insertEmptyLine(above: next) }
     }
 }
 
@@ -699,24 +1008,29 @@ extension Draft {
     /// Unlike `toggling`, replaces a heading by a list and the other way round, and keeps what is around it as it was.
     /// Quotes can hold both, so they stay.
     func turning(into format: Format) -> TextChange? {
-        guard let now = activeFormats(), !now.formats.contains(format) || format == .quote, now.canTurn else { return nil }
-        guard format != .quote else {
+        guard format != .codeBlock else { return toggling(.codeBlock) }
+        guard let now = activeFormats(), now.available.contains(format) else { return nil }
+        guard format.rawValue < Format.quote.rawValue else {
             var draft = self
-            draft.toggleQuote(apart: true)
+            if format == .quote { draft.toggleQuote(apart: true) } else { draft.toggleCallout(format, apart: true) }
             return draft.change(movesCaret: true)
         }
+        let isOff = now.formats.contains(format)
+        guard !isOff || Format.lists.contains(format) else { return nil }
         let lines = itemStarts
         let edges = Set(lines.flatMap { line in
             head(line).marker != nil ? [line, itemLines(line).upperBound] : heading(line).level > 0 ? [line, line + 1] : []
         })
         var draft = self
-        if [.bulleted, .numbered, .task].contains(format) {
+        if isOff { // a heading in the item stays one
+            for line in lines { draft.removeMarker(line) }
+        } else if Format.lists.contains(format) {
             for line in lines { draft.setHeading(line, 0) }
             draft.toggleList(format, canRemove: false)
         } else {
             for line in lines {
                 draft.removeMarker(line)
-                draft.setHeading(line, format == .body ? 0 : format.rawValue - Format.heading1.rawValue + 1)
+                draft.setHeading(line, format.headingLevel)
             }
         }
         for line in edges.filter(draft.continuesParagraphAbove) { draft.insertEmptyLine(above: line) }
@@ -724,17 +1038,29 @@ extension Draft {
         return draft.change(movesCaret: true)
     }
 
-    /// The formats that all of the selected text has, and whether it can become another kind of block. That is not so in
-    /// tables, HTML and underlined headings, which a mark at the start of a line would break. Nil when there is nothing to format.
-    func activeFormats() -> (formats: Set<Format>, canTurn: Bool)? {
-        let segments = segments()
-        guard !segments.isEmpty else { return nil }
+    /// The formats that all of the selected text has, and those that a command can change. Tables, HTML and underlined
+    /// headings cannot become another kind of block, because a mark at the start of a line would break them.
+    /// Nil when there is nothing to format.
+    func activeFormats() -> (formats: Set<Format>, available: Set<Format>)? {
+        let segments = segments(), callouts = Format.callouts.map(\.format)
+        guard !segments.isEmpty else {
+            guard selections.contains(where: { !$0.isCaret }) else { return nil }
+            let runs = selections.map(lines).map(withoutBlankEdges)
+            // Text in a fenced block has no other formats.
+            if runs.allSatisfy({ run in fence(around: run.lowerBound).map { $0.last >= run.upperBound } ?? false }) { return ([.codeBlock], [.codeBlock]) }
+            let marks = Set(runs.flatMap { $0 }.map(callout))
+            guard marks.count == 1, let kind = marks.first ?? nil else { return nil }
+            return ([kind], Set([.quote, .codeBlock] + callouts))
+        }
         var active: Set<Format> = []
         for (format, kind) in [(Format.bold, InlineSpan.Kind.strong), (.italic, .emphasis), (.strikethrough, .strikethrough), (.code, .code)]
         where segments.allSatisfy({ isFormatted($0, kind) }) { active.insert(format) }
         if !segments.allSatisfy({ links($0).isEmpty }) { active.insert(.link) }
         let lines = itemStarts
-        if !lines.isEmpty, lines.allSatisfy({ head($0).depth > 0 }) { active.insert(.quote) }
+        if !lines.isEmpty, lines.allSatisfy({ head($0).depth > 0 }) {
+            let kinds = Set(quoteTops(lines).map(callout))
+            if kinds.count == 1 { active.insert(kinds.first! ?? .quote) } // Quote makes plain quotes of a mixture first
+        }
         let blocks = blocks(), fixed = blocks.tableRows.union(blocks.html).union(blocks.underlined)
         let canTurn = !lines.isEmpty && !selectedLines.contains(where: fixed.contains)
         let kinds = Set(lines.map { line -> Format? in
@@ -743,11 +1069,18 @@ extension Draft {
             case _? where h.isTask: return .task
             case .bullet: return .bulleted
             case .number: return .numbered
-            case nil: return [.body, .heading1, .heading2, .heading3, nil, nil, nil][heading(line).level]
+            case nil: return ([.body] + Format.headings)[heading(line).level]
             }
         })
         if canTurn, kinds.count == 1, let kind = kinds.first ?? nil { active.insert(kind) }
-        return (active, canTurn)
+        var available: Set<Format> = [.bold, .italic, .code, .strikethrough, .link]
+        if canTurn { available.formUnion([.body] + Format.headings + Format.lists) }
+        if canTurn, let quotable = quotableLines {
+            available.insert(.quote)
+            if !areQuoted(quotable) || quoteTops(quotable).contains(where: { !isInItem($0) }) { available.formUnion(callouts) }
+        }
+        if selectedLines.first! >= index.frontmatterLineCount { available.insert(.codeBlock) }
+        return (active, available)
     }
 
     /// Takes a line out of its list, and moves what was inside the item to the left with it.
@@ -776,10 +1109,13 @@ extension Draft {
     }
 
     /// Whether GFM reads the line as part of the paragraph above, or as its underline.
-    private func continuesParagraphAbove(_ line: Int) -> Bool {
-        guard line > 0, line < index.count, index.isProse(line), index.isProse(line - 1) else { return false }
-        let above = head(line - 1), own = head(line)
-        guard !above.isBlank, !own.isBlank, own.depth <= above.depth, !above.startsBlock, heading(line - 1).level == 0 else { return false }
+    private func continuesParagraphAbove(_ line: Int) -> Bool { continuesParagraph(line, above: line - 1) }
+
+    private func continuesParagraph(_ line: Int, above other: Int) -> Bool {
+        guard other >= 0, line < index.count, index.isProse(line), index.isProse(other) else { return false }
+        let above = head(other), own = head(line)
+        guard !above.isBlank, !own.isBlank, own.depth <= above.depth, !above.startsBlock, heading(other).level == 0 else { return false }
+        if above.depth == 1, own.depth == 1, own.marker == nil, !own.startsBlock, callout(other) != nil { return false } // text belongs right below the mark
         return switch own.marker {
         case nil: !own.startsBlock || units(line)[own.indent] == 45
         case .bullet: false

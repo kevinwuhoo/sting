@@ -22,7 +22,7 @@ let package = Package(
         // Foundation-only: bytes <-> text without losing encoding, BOM or line endings.
         .target(name: "DocumentIO"),
         // AppKit + WebKit. A library so that tests and benchmarks drive the real app.
-        .target(name: "AppCore", dependencies: ["MarkdownCore", "SourceHighlighting", "DocumentIO"]),
+        .target(name: "AppCore", dependencies: ["Frontmatter", "MarkdownCore", "SourceHighlighting", "DocumentIO"]),
         .executableTarget(name: "MarkdownEditor", dependencies: ["AppCore"]),
 
         .target(name: "TestCorpus"),

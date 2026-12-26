@@ -128,7 +128,7 @@ import Testing
         let bar = view.formatBar!, edge = bar.convert(NSPoint(x: 2, y: 16), to: window.contentView!.superview)
         #expect(window.contentView!.superview!.hitTest(edge) === bar)
         #expect(view.accessibilityChildren()?.contains { $0 as? FormatBar === bar } == true)
-        #expect(bar.accessibilityChildren()?.count == 2)
+        #expect(bar.accessibilityChildren()?.count == 4)
         #expect(!bar.acceptsFirstResponder && bar.subviews.allSatisfy { !$0.acceptsFirstResponder })
     }
 
@@ -136,9 +136,12 @@ import Testing
         let h = try await Harness(Self.text), view = h.editor.textView
         defer { h.close() }
         let code = (Self.text as NSString).range(of: "code")
-        h.select(code.location, 4)
+        view.scrollRangeToVisible(code)
+        h.select(code.location, 4) // only to take the fences away
         view.showBar()
-        #expect(!view.isBarVisible)
+        #expect(view.isBarVisible)
+        let buttons = view.formatBar!.subviews.compactMap { $0 as? NSSegmentedControl }
+        #expect(buttons.flatMap { b in (0..<b.segmentCount).map(b.isEnabled(forSegment:)) }.count { $0 } == 1 && buttons[2].isEnabled(forSegment: 1) && buttons[2].isSelected(forSegment: 1))
         h.select(14, 1) // an empty line
         view.showBar()
         #expect(!view.isBarVisible)
@@ -175,22 +178,23 @@ import Testing
         view.showBar()
         let bar = view.formatBar!
         let inline = bar.subviews.compactMap { $0 as? NSSegmentedControl }.first!, blocks = bar.subviews.compactMap { $0 as? NSPopUpButton }.first!
-        func press(_ segment: Int) { inline.selectedSegment = segment; inline.sendAction(inline.action, to: inline.target) }
+        let lists = bar.subviews.compactMap { $0 as? NSSegmentedControl }[1], others = bar.subviews.compactMap { $0 as? NSSegmentedControl }[2]
+        func press(_ segment: Int, _ inline: NSSegmentedControl) { inline.selectedSegment = segment; inline.sendAction(inline.action, to: inline.target) }
         func turn(_ title: String) { blocks.menu!.performActionForItem(at: blocks.indexOfItem(withTitle: title)) }
         func nextEvent() async throws { try await h.until("undo group") { undo.groupingLevel == 0 } }
 
-        press(0)
+        press(0, inline)
         #expect(h.editor.text == "one **two**\n")
         #expect(view.isBarVisible && inline.isSelected(forSegment: 0) && !inline.isSelected(forSegment: 1))
         #expect(blocks.title == "Text")
         try await nextEvent()
         turn("Heading 2")
         #expect(h.editor.text == "## one **two**\n")
-        #expect(blocks.title == "Heading 2")
+        #expect(blocks.title == "H2")
         try await nextEvent()
-        turn("Task List")
+        press(2, lists)
         #expect(h.editor.text == "- [ ] one **two**\n")
-        #expect(blocks.title == "Task List" && view.isBarVisible)
+        #expect(blocks.title == "Text" && lists.isSelected(forSegment: 2) && view.isBarVisible)
         #expect(h.controller.window!.firstResponder === view)
         for want in ["## one **two**\n", "one **two**\n", "one two\n"] {
             try await nextEvent()
@@ -199,9 +203,27 @@ import Testing
         }
         #expect(!undo.canUndo && !view.isBarVisible)
 
+        // Pressing a lit button takes the format off again.
         h.select(4, 3)
         view.showBar()
-        press(4) // a link leaves the caret where the address goes
+        for (control, segment, want) in [(lists, 0, "- one two\n"), (others, 0, "> one two\n"), (others, 1, "```\none two\n```\n")] {
+            press(segment, control)
+            #expect(h.editor.text == want && control.isSelected(forSegment: segment) && view.isBarVisible)
+            press(segment, control)
+            #expect(h.editor.text == "one two\n" && !control.isSelected(forSegment: segment) && view.isBarVisible)
+        }
+        for name in ["Tip", "Caution"] { bar.callouts.performActionForItem(at: bar.callouts.indexOfItem(withTitle: name)) }
+        #expect(h.editor.text == "> [!CAUTION]\n> one two\n" && others.isSelected(forSegment: 2) && !others.isSelected(forSegment: 0))
+        press(0, others)
+        #expect(h.editor.text == "> one two\n")
+        press(0, others)
+        turn("Heading 6")
+        #expect(h.editor.text == "###### one two\n" && blocks.title == "H6")
+        turn("Text")
+
+        h.select(4, 3)
+        view.showBar()
+        press(4, inline) // a link leaves the caret where the address goes
         #expect(h.editor.text == "one [two]()\n" && !view.isBarVisible)
     }
 
@@ -274,6 +296,126 @@ import Testing
         #expect(e.text == want ?? text)
     }
 
+    @Test(arguments: [
+        ("‹a›", "```\na\n```"), ("x\n‹a\n\nb›\ny", "x\n```\na\n\nb\n```\ny"), ("‹\na\n›\n", "\n```\na\n```\n\n"), ("a‹›", "```\na\n```"), ("‹›", "```\n\n```"),
+        ("> ‹a›\n> b", "> ```\n> a\n> ```\n> b"), ("‹> a\nb›", "```\n> a\nb\n```"), (">‹a›", ">```\n>a\n>```"),
+        ("- a\n\n  ‹b›\n- c", "- a\n\n  ```\n  b\n  ```\n- c"), ("- a\n  - ‹b›\n- c", "- a\n  ```\n  - b\n  ```\n- c"), ("- a\n- ‹b›\n- c", "- a\n```\n- b\n```\n- c"),
+        ("1. a\n\n        ‹b›", "1. a\n\n   ```\n        b\n   ```"), ("    ‹a›", "```\n    a\n```"),
+        ("‹| a |›\n|---|\n| b |\n\nc", "```\n| a |\n|---|\n| b |\n```\n\nc"), ("| a |\n|---|\n| ‹b› |", "```\n| a |\n|---|\n| b |\n```"),
+        ("‹Two›\nlines\n===\nb", "```\nTwo\nlines\n===\n```\nb"), ("<div>\n‹a›\n</div>\n\nb", "```\n<div>\na\n</div>\n```\n\nb"),
+        ("‹a\n```\nb›\nc\n```\nd", "````\na\n```\nb\nc\n```\n````\nd"), ("‹a ```` b›", "`````\na ```` b\n`````"),
+    ]) func codeBlocksGoAroundWholeLinesAndComeOffAgain(marked: String, want: String) {
+        for isTurn in [false, true] where !isTurn || !marked.contains("‹›") {
+            let e = EditorView(), text = load(marked, e)
+            func press() { if isTurn { e.textView.turn(into: .codeBlock) } else { e.textView.apply(.codeBlock) } }
+            press()
+            #expect(e.text == want)
+            press()
+            #expect(e.text == text)
+        }
+    }
+
+    @Test(arguments: [
+        ("~~~swift\n‹a›\n~~~\nb", "a\nb"), ("```\n‹a›", "a"), ("‹```\na\n```›", "a"), ("- ```\n  ‹a›\n    b\n  ```\n- c", "- a\n    b\n- c"),
+        ("> - ```\n>   ‹a›\n>   ```", "> - a"), ("```\n‹a›\n```\n---", "a\n\n---"), ("```\n‹a›\n```\n> ---", "a\n> ---"),
+        ("```\n---\n‹x: 1›\n---\n```", "\n---\nx: 1\n---"), ("```\n---\n\n‹x›\n---\n```", "---\n\nx\n---"), ("---\nt: ‹x›\n---\na", nil),
+        ("```\n‹a›\n```\n\n```\nb\n```", "a\n\n```\nb\n```"),
+    ] as [(String, String?)]) func fencesOfAnyKindComeOff(marked: String, want: String?) {
+        let e = EditorView(), text = load(marked, e)
+        e.textView.apply(.codeBlock)
+        #expect(e.text == want ?? text)
+    }
+
+    @Test(arguments: [
+        ("‹a›", Format.note, "> [!NOTE]\n> a"), ("‹a\n\n- b›", .tip, "> [!TIP]\n> a\n>\n> - b"), ("> ‹a›\n> b", .warning, "> [!WARNING]\n> a\n> b"),
+        ("> [!NOTE]\n> ‹a›\n> b", .caution, "> [!CAUTION]\n> a\n> b"), ("> [!NOTE]\n> ‹a›\n> b", .note, "a\nb"), ("> [!note]  \n>\n> ‹a›\n\nb", .note, "a\n\nb"),
+        ("> [!NOTE]\n> ‹a›", .quote, "> a"), ("> [!NOTE]\n> ‹a›", .heading1, "> [!NOTE]\n> # a"), ("‹> [!NOTE]\n> a\n> b›", .bulleted, "> [!NOTE]\n> - a\n> - b"),
+        ("‹> [!NOTE]\n> a›", .bold, "> [!NOTE]\n> **a**"), ("‹a›\nb", .note, "> [!NOTE]\n> a\n\nb"), ("a\n‹b›", .note, "a\n> [!NOTE]\n> b"),
+        ("> a\n\n‹b›\n\n> c", .note, "> a\n\n> [!NOTE]\n> b\n\n> c"), ("‹a›\n> b", .note, "> [!NOTE]\n> a\n\n> b"), ("> # x\n‹a›", .note, "> # x\n\n> [!NOTE]\n> a"),
+        ("‹2. a›", .note, "> [!NOTE]\n>\n> 2. a"), ("- ‹a›\n  - b\n- c", .tip, "> [!TIP]\n> - a\n>   - b\n- c"), ("> a\n> > ‹b›", .note, "> [!NOTE]\n> a\n> > b"),
+        // Deep items come out of their list.
+        ("- a\n  - b\n    - ‹c›\n      - d", .note, "- a\n  - b\n> [!NOTE]\n> - c\n>   - d"), ("- a\n    - ‹b›", .quote, "- a\n> - b"), ("- a\n  - b\n\n    ‹c›", .tip, "- a\n  - b\n\n> [!TIP]\n> c"),
+        ("- a\n  > ‹b›", .note, "- a\n  > b"), ("- a\n  > [!NOTE]\n  > ‹b›", .quote, "- a\n  > [!NOTE]\n\n  b"),
+        ("‹> [!NOTE]\n›> a", .tip, "> [!TIP]\n> a"), ("‹> [!NOTE]›\n> a", .note, "a"), ("‹> [!NOTE]\n> a\n\n> b›", .quote, "> a\n\n> b"),
+        ("- # ‹a›\n- b", .bulleted, "# a\n- b"), ("- [ ] ‹a›", .task, "a"),
+        ("| ‹a› |\n|---|", .note, "| a |\n|---|"), ("‹Title›\n===", .note, "Title\n==="),
+    ]) func callouts(marked: String, format: Format, want: String) {
+        let e = EditorView()
+        _ = load(marked, e)
+        if format == .bold { e.textView.apply(format) } else { e.textView.turn(into: format) }
+        #expect(e.text == want)
+    }
+
+    @Test(arguments: [
+        ("‹a›", "all"), ("```\n‹a\n```\n\nb›", "inline lists code"), ("‹---\nt: x\n---\n\na›", "inline lists"), ("| ‹a› |\n|---|", "inline code"), ("- a\n  > ‹b›", "inline lists quote code"),
+        ("```\n‹a›\n```", "code"), ("‹> [!NOTE]›\n> a", "quote code callouts"),
+    ]) func offersOnlyWhatWorks(marked: String, want: String) {
+        let e = EditorView(), text = load(marked, e)
+        let available = Draft(text as NSString, e.index, selections: [e.textView.selectedRange()]).activeFormats()!.available
+        let groups: [(String, Format)] = [("inline", .bold), ("lists", .bulleted), ("quote", .quote), ("code", .codeBlock), ("callouts", .note)]
+        #expect(groups.filter { available.contains($0.1) }.map(\.0).joined(separator: " ") == (want == "all" ? "inline lists quote code callouts" : want))
+    }
+
+    @Test func fencesOfLongQuotedBlocksComeOff() {
+        let e = EditorView(), quoted = "> a\n" + String(repeating: "> b\n", count: 1_200) + "> c"
+        e.load(quoted + "\n\n# After")
+        e.textView.setSelectedRange(NSRange(location: 0, length: quoted.utf16.count))
+        e.textView.turn(into: .codeBlock)
+        e.textView.setSelectedRange(NSRange(location: 8, length: 1))
+        e.textView.turn(into: .codeBlock)
+        #expect(e.text == quoted + "\n\n# After")
+    }
+
+    /// Against the preview: code shows exactly what was selected, callouts look like callouts, and nothing else changes.
+    @Test func codeBlocksAndCalloutsInRandomDocuments() async {
+        let parts = ["W one\nW two", "- W\n  - W\n- W", "1. W\n2. W", "7. W", "> W\n> W", "> - W\n>   - W", "> [!NOTE]\n> W", "- [ ] W", "# W", "W\n===", "---", "```\nW\n```", "[^1]: W",
+                     "    W", "- W\n\n  ```\n  W\n  ```", "> ```\n> W\n> ```", "| W | W |\n|---|:-:|\n| W | W |", "<div>\nW\n</div>", "- W\n\n  W", "1. W\n\n       W", "- "]
+        var r = Corpus.Random(seed: UInt64(ProcessInfo.processInfo.environment["SEED"] ?? "") ?? 21), changed = 0, called = 0
+        func html(_ text: String) -> String { TextSnapshot(copying: text as NSString).withUTF8(GFMDialect().render).blocks.map(\.html).joined().replacing(#/ id="[^"]*"/#, with: "") }
+        func inCode(_ html: String) -> Set<String> { Set(html.matches(of: #/(?s)<pre.*?</pre>/#).flatMap { $0.output.matches(of: #/w\d+x/#).map { String($0.output) } }) }
+        func words(_ s: String) -> [String] { s.matches(of: #/w\d+x/#).map { String($0.output) } }
+        for _ in 0..<3_000 {
+            await Task.yield()
+            var n = 0
+            var text = (0..<Int.random(in: 1...4, using: &r)).map { _ in parts.randomElement(using: &r)! }.joined(separator: "\n\n")
+            if !text.contains("<div>"), Int.random(in: 0..<3, using: &r) == 0 { text = text.replacing("\n\n", with: "\n") }
+            while let at = text.range(of: "W") { n += 1; text.replaceSubrange(at, with: "w\(n)x") }
+            let length = text.utf16.count, a = Int.random(in: 0..<length, using: &r), b = Int.random(in: 0..<length, using: &r)
+            guard a != b else { continue }
+            let e = EditorView()
+            e.load(text)
+            e.textView.setSelectedRange(NSRange(location: min(a, b), length: abs(a - b)))
+            let selection = e.textView.selectedRange(), selected = Set(words((text as NSString).substring(with: (text as NSString).lineRange(for: selection))))
+            let old = html(text), wasCode = inCode(old)
+            func note(_ what: String, _ now: String) -> Comment { "\(what) \(selection):\n\(text)\n->\n\(now)" }
+
+            e.textView.apply(.codeBlock)
+            let coded = e.text
+            if coded != text, coded.utf16.count > length {
+                changed += 1
+                let new = html(coded), code = inCode(new)
+                #expect(selected.isSubset(of: code), note("not all code", coded))
+                #expect(wasCode.subtracting(code).isEmpty, note("code lost", coded))
+                #expect(words(new).sorted() == words(old).sorted() || text.contains("[^1]"), note("words lost", coded))
+                e.textView.apply(.codeBlock)
+                #expect(e.text == text, note("not undone, \(coded)", e.text))
+            }
+
+            e.load(text)
+            e.textView.setSelectedRange(selection)
+            guard !text.contains("[!NOTE]") else { continue }
+            e.textView.turn(into: .warning)
+            guard e.text != text else { continue }
+            called += 1
+            let new = html(e.text), callouts = new.components(separatedBy: "class=\"alert warning\"").count - 1
+            let kept = words(new).sorted() == words(old).sorted() || text.contains("[^1]")
+            // Known: text indented by 4 that only continues a paragraph or footnote becomes code, as with Quote.
+            let sameCode = text.contains(#/\n +w/#) ? inCode(new).isSuperset(of: wasCode) : inCode(new) == wasCode
+            #expect(callouts >= 1 && !new.contains("[!") && kept && sameCode, note("callout", e.text))
+        }
+        #expect(changed > 1_000 && called > 500)
+    }
+
     /// What the user did not select keeps its kind, and marks never show up as text.
     @Test func formattingRandomDocumentsBreaksNothing() async {
         let parts = ["W one W two", "W one\nW two", "- W\n  - W\n- W", "1. W\n2. W", "> W\n> W", "> - W\n>   - W", "- [ ] W\n- [x] W", "# W", "W\n===", "---", "```\nC\n```",
@@ -300,7 +442,7 @@ import Testing
             var text = (0..<Int.random(in: 1...4, using: &r)).map { _ in parts.randomElement(using: &r)! }.joined(separator: "\n\n")
             for c in ["W", "C"] { while let at = text.range(of: c) { n += 1; text.replaceSubrange(at, with: "\(c.lowercased())\(n)x") } }
             let length = text.utf16.count, a = Int.random(in: 0..<length, using: &r), b = Int.random(in: 0..<length, using: &r)
-            let format = Format.allCases.filter { $0 != .link }.randomElement(using: &r)!, isTurn = format.rawValue > Format.link.rawValue
+            let format = Format.allCases.filter { $0 != .link && $0.rawValue < Format.codeBlock.rawValue }.randomElement(using: &r)!, isTurn = format.rawValue > Format.link.rawValue
             guard a != b else { continue } // an empty pair to type in does show
             let e = EditorView()
             e.load(text)
@@ -356,7 +498,7 @@ import Testing
 
     @Test func menuStaysUsableInTheNarrowestPane() {
         let bar = FormatBar(for: EditorView().textView)
-        bar.update([.numbered], canTurn: true)
+        bar.update([.numbered], available: Set(Format.allCases))
         bar.place(first: NSRect(x: 10, y: 50, width: 20, height: 16), last: NSRect(x: 10, y: 50, width: 20, height: 16), in: NSRect(x: 0, y: 0, width: 180, height: 300))
         #expect(bar.subviews.compactMap { $0 as? NSPopUpButton }.first!.frame.width >= 40)
         #expect(bar.frame.maxX <= 180)
@@ -412,7 +554,7 @@ import Testing
     @Test(arguments: [
         ("‹a›", [Format.body]), ("**‹a›**", [.bold, .body]), ("‹**a** b›", [.body]), ("***‹a›***", [.bold, .italic, .body]),
         ("# ‹`a`›", [.code, .heading1]), ("- [ ] ~~‹a›~~", [.strikethrough, .task]), ("> 1. [‹a›](u)", [.link, .numbered, .quote]),
-        ("‹# a\nb›", []), ("‹**a**\n\n**b**›", [.bold, .body]), ("‹- a\n  more›", [.bulleted]), ("#### ‹a›", []), ("**‹a›**\n===", [.bold]),
+        ("‹# a\nb›", []), ("> [!tip]\n> ‹a›", [.tip, .body]), ("> a\n> [!TIP]\n> ‹b›", [.quote, .body]), ("‹**a**\n\n**b**›", [.bold, .body]), ("‹- a\n  more›", [.bulleted]), ("#### ‹a›", [.heading4]), ("```\n‹a›\n```", [.codeBlock]), ("> ~~~\n> ‹a›", [.codeBlock]), ("**‹a›**\n===", [.bold]),
     ]) func showsWhatTheSelectionHas(marked: String, want: [Format]) {
         let e = EditorView(), text = load(marked, e)
         #expect(Draft(text as NSString, e.index, selections: [e.textView.selectedRange()]).activeFormats()?.formats == Set(want))
