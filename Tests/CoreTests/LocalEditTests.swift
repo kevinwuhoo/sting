@@ -165,6 +165,7 @@ private func edit(_ text: String, _ old: String, _ new: String, sourceLocation: 
             "x", " ", "word **b**", "# h", "# h\n", "## quick", "- item", "  nested", "    code", "1. one", "> quote", "```", "~~~", "| a |\n|---|", "|", "---",
             "===", "<details>", "</details>", "<div>", "</div>", "a <b>x</b>", "</b>", "<!--", "-->", "<script>", "</script>", "[^1]", "[^1]: note", "[r]", "[r]: /url",
             "[a](b)", "![i](j)", "[", "]", "]:", "\\", "`", "\t", "\u{FEFF}", "é😀", "\0", "- [ ] task", "> [!NOTE]", "<p align=center>", "www.a.com",
+            "$", "$$", "$x_1$", "$$\na_b\n$$", "$`a*b`$", "a $5 b", "$[a]$", "```math\nx\n```",
         ]
         var tried = 0, local = 0
         let yaml = ["---", "...", "key: value", "tags: [a, b]", "list:", "- item", "# note", "<b>: &amp;", "[^1]: note", "", "x"]

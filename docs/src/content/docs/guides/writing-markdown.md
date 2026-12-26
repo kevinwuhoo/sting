@@ -104,6 +104,44 @@ This text is hidden at first.
 
 You can open and edit `.mdx` files, but they are previewed as ordinary Markdown. Imports and components are not run.
 
-## Diagrams and math
+## Diagrams
 
-Mermaid diagrams and math formulas aren't drawn. The preview shows them as text.
+A code block with the language `mermaid` is drawn as a diagram:
+
+````md
+```mermaid
+flowchart LR
+  Draft --> Review --> Publish
+```
+````
+
+[Mermaid's guide](https://mermaid.js.org/intro/syntax-reference.html) explains how to write flowcharts, sequence diagrams, Gantt charts, pie charts and more. Diagrams follow the light or dark appearance of your Mac. Links and clicks in them don't work.
+
+VoiceOver reads the words in a diagram. To describe it yourself, add lines such as `accTitle: How we publish` and `accDescr: From draft to publication` below its first line.
+
+## Math
+
+Write formulas in LaTeX, as on GitHub:
+
+| To get | Type |
+|---|---|
+| A formula in a sentence | `$x^2 + y^2$` |
+| The same, if Markdown gets in the way | `` $`x^2 + y^2`$ `` |
+| A formula on its own line | `$$x^2 + y^2$$` |
+
+Longer formulas fit well in a code block with the language `math`:
+
+````md
+```math
+\begin{aligned}
+  a &= b + c \\
+    &= d
+\end{aligned}
+```
+````
+
+Prices such as $5 and $10 stay ordinary text, because a formula can't end right after a space or right before a letter or digit. If other text turns into a formula, put a backslash before the dollar sign: `\$`. Inside a formula, `\$` is a dollar sign too.
+
+## While you type
+
+A diagram or formula is drawn again when you stop typing for a moment. Until then the preview keeps the last drawing. If something is wrong with it, you see what you typed and a short explanation.

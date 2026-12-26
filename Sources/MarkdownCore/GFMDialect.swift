@@ -69,6 +69,7 @@ public struct GFMDialect: Dialect {
         guard let parser = cmark_parser_new(Self.options) else { return nil }
         defer { cmark_parser_free(parser) }
         for ext in Self.extensions { cmark_parser_attach_syntax_extension(parser, ext) }
+        if !body.isEmpty, memchr(body.baseAddress!, 36, body.count) != nil { cmark_parser_attach_syntax_extension(parser, MathSyntax.cmarkExtension) }
         body.withMemoryRebound(to: CChar.self) { cmark_parser_feed(parser, $0.baseAddress, $0.count) }
         guard let root = cmark_parser_finish(parser) else { return nil }
         defer { cmark_node_free(root) }

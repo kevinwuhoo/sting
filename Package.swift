@@ -5,7 +5,7 @@ let package = Package(
     name: "Sting",
     platforms: [.macOS(.v26)],
     dependencies: [
-        // GitHub's own CommonMark + GFM parser (C). The only dependency; pinned on purpose.
+        // GitHub's own CommonMark + GFM parser (C). The only package; pinned on purpose.
         .package(url: "https://github.com/swiftlang/swift-cmark.git", exact: "0.9.0"),
     ],
     targets: [
@@ -22,7 +22,9 @@ let package = Package(
         // Foundation-only: bytes <-> text without losing encoding, BOM or line endings.
         .target(name: "DocumentIO"),
         // AppKit + WebKit. A library so that tests and benchmarks drive the real app.
-        .target(name: "AppCore", dependencies: ["Frontmatter", "MarkdownCore", "SourceHighlighting", "DocumentIO"]),
+        .target(name: "AppCore", dependencies: ["Frontmatter", "MarkdownCore", "SourceHighlighting", "DocumentIO"],
+                // Mermaid and Temml, which `Drawings` loads when a document needs them.
+                resources: [.copy("Resources/Drawing")]),
         .executableTarget(name: "Sting", dependencies: ["AppCore"]),
 
         .target(name: "TestCorpus"),

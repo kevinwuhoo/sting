@@ -23,6 +23,7 @@ enum PreviewPage {
 
       const createElement = document.createElement.bind(document);
       const createFragment = document.createDocumentFragment.bind(document);
+      const createMath = document.createElementNS.bind(document, 'http://www.w3.org/1998/Math/MathML');
       const isHidden = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden').get.bind(document);
 
       // Builds a block outside the page, so that unwanted parts are gone before they can act:
@@ -37,6 +38,7 @@ enum PreviewPage {
         if (e.querySelector('img[align=left], img[align=right], table[align=left], table[align=right]')) e.className = 'block beside';
         // These can draw far outside their block, above or below.
         else if (e.querySelector('svg, math, dialog, textarea, [popover]') || /\\p{M}{4}/u.test(e.textContent)) e.className = 'block loose';
+        if (/lang="m|class="math/.test(html)) findDrawings(e);
         return e;
       }
 
@@ -127,7 +129,9 @@ enum PreviewPage {
         if (blocks.length !== expected) return false;
         if (glide) { unpinIfScrolled(); finishGlide(); } // its target is one of the old blocks
         pinned = null;
+        undrawn = [];
         const added = html.map(make);
+        if (undrawn.length) takeDrawings(blocks.slice(start, start + removed), undrawn, removed ? 250 : 0);
         // Before the old ones go, because WebKit lays out a group that is new to the page twice.
         if (added.length) insert(added, blocks[start] || null);
         for (let i = start; i < start + removed; i++) {
@@ -249,6 +253,154 @@ enum PreviewPage {
       addEventListener('resize', () => { remeasure(root.children); realign(); });
       for (const e of ['wheel', 'mousedown', 'keydown']) addEventListener(e, () => { pinned = null; measureLater(); }, { passive: true });
 
+      // Diagrams and formulas. The app draws them after the text is on screen (see Drawings.swift), nearest first, and
+      // only once typing pauses. Until then, one that is being edited shows its last drawing. A place for one is
+      // { kind, source, plain, box, shown, failed, isDone }: `plain` is the source as an element, `shown` the drawing.
+      let undrawn = [], drawTimer = 0, drawing = null, quietUntil = 0;
+      const places = new WeakMap(), sources = new WeakMap(); // by block; only for blocks that have any
+      const isDark = matchMedia('(prefers-color-scheme: dark)');
+
+      function findDrawings(e) {
+        const found = [...e.querySelectorAll('pre[lang=mermaid], pre[lang=math], span.math')].filter(x => !x.querySelector('span.math'));
+        if (!found.length) return;
+        sources.set(e, e.innerHTML);
+        places.set(e, found.map(plain => {
+          const isBlock = plain.localName === 'pre';
+          const kind = plain.lang === 'mermaid' ? 'diagram' : isBlock || plain.classList.contains('display') ? 'display' : 'inline';
+          const box = createElement(isBlock ? 'div' : 'span');
+          box.className = 'drawing ' + kind;
+          plain.replaceWith(box);
+          box.append(plain);
+          return { kind, source: plain.textContent, plain, box };
+        }));
+        undrawn = undrawn.concat(places.get(e));
+      }
+
+      // Moves drawings from blocks that are about to go to those that replace them. Moving them keeps images loaded.
+      function takeDrawings(oldBlocks, added, delay) {
+        const old = oldBlocks.flatMap(b => places.get(b) ?? []), done = new Map();
+        const key = p => p.kind + p.source;
+        for (const p of old) if (p.isDone) done.has(key(p)) ? done.get(key(p)).push(p) : done.set(key(p), [p]);
+        const taken = new Set();
+        const left = added.filter(p => {
+          const same = done.get(key(p))?.pop();
+          if (!same) return true;
+          taken.add(same);
+          p.box.replaceWith(same.box);
+          Object.assign(p, same);
+          return false;
+        });
+        const spare = old.filter(p => !taken.has(p));
+        if (left.length === spare.length) left.forEach((p, i) => {
+          if (p.kind !== spare[i].kind || !(spare[i].shown || spare[i].failed)) return;
+          p.shown = spare[i].shown;
+          p.failed = spare[i].failed;
+          fill(p);
+        });
+        if (left.length) drawLater(delay);
+      }
+
+      function fill(p) {
+        p.box.classList.toggle('drawn', !!p.shown);
+        if (p.shown) return p.box.replaceChildren(p.shown);
+        p.box.replaceChildren(p.plain);
+        if (!p.failed) return;
+        const note = createElement('small');
+        note.textContent = p.failed;
+        p.box.append(note);
+      }
+
+      function drawLater(delay) {
+        quietUntil = performance.now() + delay;
+        clearTimeout(drawTimer);
+        drawTimer = setTimeout(draw, delay);
+      }
+      function draw() { return drawing ??= drawAll().finally(() => { drawing = null; }); }
+      async function drawAll() {
+        await drawn();
+        // A few at first, then more at a time, because the page is laid out after each round.
+        for (let count = 24; performance.now() >= quietUntil; count = Math.min(count * 2, 400)) {
+          const some = nextToDraw(count), dark = isDark.matches;
+          if (!some.length) return;
+          const made = await webkit.messageHandlers.draw.postMessage(some.map(p => [p.kind, p.source, dark])).catch(() => []);
+          const ready = await Promise.all(some.map((p, i) => receive(p, made[i] ?? {})));
+          keepPlace(() => some.forEach((p, i) => {
+            if (p.kind === 'diagram' && dark !== isDark.matches) return; // drawn again
+            [p.shown, p.failed] = ready[i];
+            p.isDone = true;
+            fill(p);
+          }));
+          remeasure([...root.children].filter(g => some.some(p => g.contains(p.box))));
+        }
+      }
+      // From the block at the top of the window down, then from the start.
+      function nextToDraw(count) {
+        const some = [], from = blocks.length ? blockAt(0) : 0;
+        for (let i = 0; i < blocks.length; i++) {
+          for (const p of places.get(blocks[(from + i) % blocks.length]) ?? []) if (!p.isDone && some.push(p) === count) return some;
+        }
+        return some;
+      }
+      async function allDrawn() {
+        do {
+          quietUntil = 0;
+          await draw();
+        } while (nextToDraw(1).length);
+      }
+      isDark.addEventListener('change', () => {
+        for (const b of blocks) for (const p of places.get(b) ?? []) if (p.kind === 'diagram') p.isDone = false;
+        if (blocks.some(b => places.has(b))) drawLater(0);
+      });
+
+      // [element, null] or [null, why not]. As an image, a diagram can run no scripts, load nothing and style nothing.
+      async function receive(p, made) {
+        try {
+          if (made.svg) {
+            const image = createElement('img');
+            image.alt = made.label;
+            image.width = Math.ceil(made.width);
+            image.height = Math.ceil(made.height);
+            image.src = 'data:image/svg+xml,' + encodeURIComponent(made.svg);
+            await image.decode();
+            return [image, null];
+          }
+          if (made.math) return [copyMath(new DOMParser().parseFromString(made.math, 'text/xml').documentElement), null];
+        } catch { }
+        return [null, made.error || 'Can’t be drawn'];
+      }
+
+      // Builds a formula from what is known to be harmless in it. Styles are set one by one, because the content policy
+      // rejects style attributes. Whatever it draws outside its box is cut off by the style sheet.
+      const mathTags = new Set('math mrow mi mn mo ms mtext mspace mfrac msqrt mroot msub msup msubsup munder mover munderover mmultiscripts mprescripts none mtable mtr mtd mstyle mpadded mphantom menclose'.split(' '));
+      const mathAttributes = new Set('display displaystyle scriptlevel mathvariant stretchy fence separator form lspace rspace symmetric minsize maxsize largeop movablelimits accent accentunder width height depth voffset linethickness notation mathcolor mathbackground mathsize columnalign rowspacing columnspacing'.split(' '));
+      const mathStyles = /^(color|width|height|padding.*|border.*|margin-left|text-align|math-depth|font-weight|font-style|position|display|justify-content|left|right|bottom|transform)$/;
+      function copyMath(from) {
+        const to = createMath(from.localName);
+        for (const { name, value } of from.attributes) {
+          if (mathAttributes.has(name)) to.setAttribute(name, value);
+          else if (name === 'class') to.setAttribute('class', value.split(' ').filter(c => /^(tml|wbk)-|^(upstrike|downstrike|sout)$/.test(c)).join(' '));
+          else if (name === 'style') for (const part of value.split(';')) {
+            const [property, ...rest] = part.split(':');
+            if (mathStyles.test(property) && !/[(]|fixed/.test(rest.join(':').replace('scaleX(', ''))) to.style.setProperty(property, rest.join(':'));
+          }
+        }
+        for (const child of from.childNodes) {
+          if (child.nodeType === 3) to.append(child.data);
+          else if (mathTags.has(child.localName)) to.append(copyMath(child));
+        }
+        return to;
+      }
+
+      // Changes heights without moving the text in view.
+      function keepPlace(change) {
+        if (!blocks.length) return change();
+        unpinIfScrolled();
+        const distance = shiftOfView(change);
+        if (glide) shiftGlide(distance);
+        else if (pinned) realign();
+        else if (distance) scrollBy(0, distance);
+      }
+
       let queued = false;
       function report() {
         if (queued) return;
@@ -260,7 +412,8 @@ enum PreviewPage {
         report();
       }, { passive: true });
 
-      return { splice, drawn, scrollToBlock, position, html: () => blocks.map(b => b.innerHTML), clean: h => make(h).innerHTML };
+      const asWritten = b => sources.get(b) ?? b.innerHTML; // before anything was drawn
+      return { splice, drawn, scrollToBlock, position, allDrawn, html: () => blocks.map(asWritten), clean: h => asWritten(make(h)) };
     })();
     """
 
@@ -309,6 +462,29 @@ enum PreviewPage {
     pre.frontmatter { border: 0; }
     hr { height: 3px; margin: 24px 0; border: 0; background: var(--line); }
     img { max-width: 100%; }
+    .drawing { max-width: 100%; }
+    div.drawing { margin: 0 0 16px; }
+    .drawing > pre { margin: 0; }
+    .drawing > small { color: var(--muted); font-size: .8em; } .drawing > :not(pre) + small { margin-left: .5em; }
+    span.display:not(.drawn) { white-space: pre-wrap; }
+    .diagram.drawn { text-align: center; }
+    .diagram > img { display: block; margin: 0 auto; height: auto; }
+    /* Nothing in a formula can draw outside its box. The room is for accents, which reach a little beyond it. */
+    .inline.drawn { display: inline-block; max-width: none; contain: paint; padding: .4em .15em; margin: -.4em -.15em; }
+    .display.drawn { display: block; contain: paint; overflow: auto hidden; padding: .4em 0; text-align: center; }
+    .drawn math { font-family: math; font-size: 1.1em; line-height: normal; } .drawn math * { border-color: currentColor; }
+    .display.drawn > math { display: block; width: max-content; min-width: 100%; }
+    .display.drawn > math:has(> mtable[style*="width: 100%"]) { width: 100%; } .tml-tageqn > :last-child { text-align: right; } /* numbered */
+    /* The system's font has these too high up. */
+    .tml-prime { transform: translateY(.3em) scale(1.25); } .tml-overline > mo { transform: translateY(.4em); }
+    /* From Temml's style sheet. */
+    .drawn :is(mfrac > :nth-child(2), msqrt, mover > :first-child) { math-shift: compact; }
+    .tml-right { text-align: right; } .tml-left { text-align: left; }
+    .tml-sml-pad { padding-left: .05em; } .tml-med-pad { padding-left: .1em; } .tml-lrg-pad { padding-left: .15em; }
+    .tml-jot > mtr > mtd { padding-top: .7ex; padding-bottom: .7ex; } .tml-small mtd { padding-top: .35ex; padding-bottom: .35ex; }
+    .wbk-acc { transform: translate(0, .431em); } .wbk-sml { transform: translate(.07em, 0); } .wbk-med { transform: translate(.14em, 0); } .wbk-lrg { transform: translate(.21em, 0); }
+    .wbk-sml-acc { transform: translate(.07em, .431em); } .wbk-med-acc { transform: translate(.14em, .431em); } .wbk-lrg-acc { transform: translate(.21em, .431em); }
+    .wbk-sml-vec { transform: scale(.75) translate(.07em, 0); } .wbk-med-vec { transform: scale(.75) translate(.14em, 0); } .wbk-lrg-vec { transform: scale(.75) translate(.21em, 0); }
     .footnotes { font-size: .85em; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
     .alert { color: inherit; border-color: var(--accent); }
     .alert-title { margin-bottom: 4px; font-weight: 600; color: var(--accent); }

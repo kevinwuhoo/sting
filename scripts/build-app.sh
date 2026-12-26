@@ -7,6 +7,7 @@ app="build/Sting.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/Sting.icns "$app/Contents/Resources/Sting.icns"
+cp -R Sources/AppCore/Resources/Drawing "$app/Contents/Resources/Drawing"
 cp "$(swift build -c release --show-bin-path)/Sting" "$app/Contents/MacOS/Sting"
 strip -x "$app/Contents/MacOS/Sting"
 cat > "$app/Contents/Info.plist" <<'PLIST'

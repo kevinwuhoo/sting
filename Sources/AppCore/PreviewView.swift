@@ -27,6 +27,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
             WKUserScript(source: PreviewPage.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.world))
         super.init(frame: .zero, configuration: configuration)
         configuration.userContentController.add(ScrollMessages(self), contentWorld: Self.world, name: "scrolled")
+        configuration.userContentController.addScriptMessageHandler(DrawingMessages(), contentWorld: Self.world, name: DrawingMessages.name)
         navigationDelegate = self
         underPageBackgroundColor = .textBackgroundColor
         setAccessibilityLabel("Preview")
@@ -85,6 +86,10 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
                                    ["count": blockCount, "block": position.block, "fraction": position.fraction, "glides": glides])
         return done as? Bool ?? false
     }
+
+    /// Returns when every diagram and formula in the page is drawn or shows why it can't be. Printing needs this: they
+    /// are otherwise drawn a moment after the text. Returns at once if there are none.
+    func finishDrawings() async throws { try await call("await preview.allDrawn()") }
 
     func position() async -> BlockPosition? { Self.position(try? await call("return preview.position()")) }
 

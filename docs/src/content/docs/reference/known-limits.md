@@ -21,7 +21,10 @@ description: Where Sting slows down or behaves unexpectedly.
 ## Preview
 
 - Code isn't colored by language.
-- Diagrams and math formulas are shown as text.
+- **Formulas between `$$` lines:** an empty line ends the formula, and a line that starts like a list, quote or heading, such as `- b`, breaks it. Use a `math` code block instead.
+- **LaTeX:** chemistry (`\ce`), links and images aren't supported in formulas. A command you define in one formula doesn't work in the others.
+- **Large diagrams and formulas:** a diagram with more than 500 connections or 50,000 characters, a very long formula, and anything that takes longer than 3 seconds to draw is shown as text.
+- **Math in HTML:** formulas inside HTML blocks are shown as text.
 - Checkboxes can't be clicked, and nothing else can be edited there.
 
 ## Not available yet
