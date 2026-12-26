@@ -154,6 +154,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     public func textDidChange(_ notification: Notification) {
         editCount += 1
         colorVisibleLines()
+        if isUpdating { textView.closeInsertMenu() } else { textView.updateInsertMenu() }
         onEdit(!isUpdating)
     }
 
@@ -161,6 +162,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     /// calls it while refining layout.
     public func textViewDidChangeSelection(_ notification: Notification) {
         textView.hideBar()
+        textView.checkSlash()
         if !isLoading, !isUpdating { userWillScroll() }
     }
 
@@ -230,6 +232,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     @objc private func didScroll() {
         colorVisibleLines()
         textView.barDidScroll()
+        textView.insertMenuDidScroll()
         onScroll()
     }
 
@@ -244,11 +247,25 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
     /// TextKit refines its height estimates in the background, which would let a synced position drift.
     @objc private func heightChanged() {
-        if textView.isBarVisible { DispatchQueue.main.async { [weak self] in self?.textView.placeBar() } }
+        placeOverlays()
         guard heldLine != nil, glideLink == nil else { return }
         DispatchQueue.main.async { [weak self] in // not during layout, which is when this arrives
             guard let self, let heldLine, glideLink == nil else { return }
             scroll(toSyncLine: heldLine)
+        }
+    }
+
+    /// The text keeps its height when only the pane gets shorter.
+    public override func setFrameSize(_ size: NSSize) {
+        super.setFrameSize(size)
+        placeOverlays()
+    }
+
+    private func placeOverlays() {
+        guard textView.isBarVisible || textView.isInsertMenuVisible else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.textView.placeBar()
+            self?.textView.placeInsertMenu()
         }
     }
 
@@ -372,6 +389,8 @@ public final class SourceTextView: NSTextView {
     fileprivate var beforeDrawing: () -> Void = {}
     var formatBar: FormatBar?
     var isBarDue = false
+    var insertMenu: InsertMenu?
+    var slash: Slash?
 
     public override func viewWillDraw() {
         beforeDrawing()
@@ -382,27 +401,30 @@ public final class SourceTextView: NSTextView {
     public override func mouseDown(with event: NSEvent) {
         onUserInput()
         hideBar()
+        closeInsertMenu()
         super.mouseDown(with: event) // returns when the button is released
         selectionMade()
     }
 
-    public override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) { hideBar(); super.willOpenMenu(menu, with: event) }
-    public override func resignFirstResponder() -> Bool { hideBar(); return super.resignFirstResponder() }
+    public override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) { hideBar(); closeInsertMenu(); super.willOpenMenu(menu, with: event) }
+    public override func resignFirstResponder() -> Bool { hideBar(); closeInsertMenu(); return super.resignFirstResponder() }
 
     public override func doCommand(by selector: Selector) {
+        if insertMenuHandles(selector) { return }
         if selector == #selector(cancelOperation(_:)), isBarVisible || isBarDue { return hideBar() }
         super.doCommand(by: selector)
     }
 
-    /// `NSTextView` leaves its subviews out, so VoiceOver would not find the bar.
+    private var overlays: [NSView] { [formatBar, insertMenu].compactMap { $0 }.filter { !$0.isHidden } }
+
+    /// `NSTextView` leaves its subviews out, so VoiceOver would not find them.
     public override func accessibilityChildren() -> [Any]? {
-        guard isBarVisible, let formatBar else { return super.accessibilityChildren() }
-        return (super.accessibilityChildren() ?? []) + [formatBar]
+        overlays.isEmpty ? super.accessibilityChildren() : (super.accessibilityChildren() ?? []) + overlays
     }
 
     /// `NSTextView` sets its own pointer even over a subview.
     public override func mouseMoved(with event: NSEvent) {
-        if isBarVisible, let bar = formatBar, bar.frame.contains(convert(event.locationInWindow, from: nil)) { return NSCursor.arrow.set() }
+        if overlays.contains(where: { $0.frame.contains(convert(event.locationInWindow, from: nil)) }) { return NSCursor.arrow.set() }
         super.mouseMoved(with: event)
     }
     public override func performFindPanelAction(_ sender: Any?) { onUserInput(); super.performFindPanelAction(sender) }
@@ -416,6 +438,11 @@ public final class SourceTextView: NSTextView {
         defer { clean.releaseGlobally() }
         clean.setString(TextFile.normalizingLineEndings(text), forType: type)
         return super.readSelection(from: clean, type: type)
+    }
+
+    public override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        updateInsertMenu() // AppKit does not always say that the text has changed
     }
 
     /// Committing a composition may leave the text unchanged, so AppKit sends no change notification.

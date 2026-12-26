@@ -166,6 +166,7 @@ extension SourceTextView {
         if replacementRange.location == NSNotFound, let s = string as? String, s.utf16.count == 1, let c = s.utf16.first,
            Draft.reacts(to: c), complete({ $0.typing(c) }) { return }
         super.insertText(string, replacementRange: replacementRange)
+        if replacementRange.location == NSNotFound, string as? String == "/" { slashTyped() }
     }
 
     /// An address pasted over text becomes that text's link. Dropping, Services and rectangular selections are left alone.
@@ -185,6 +186,7 @@ extension SourceTextView {
         switch item.action {
         case #selector(toggleCompletion(_:)): item.state = Self.completes ? .on : .off; return true
         case #selector(toggleBar(_:)): item.state = Self.showsBar ? .on : .off; return true
+        case #selector(toggleInsertMenu(_:)): item.state = Self.showsInsertMenu ? .on : .off; return true
         case #selector(applyFormat(_:)): return isEditable && !hasMarkedText()
         default: return super.validateMenuItem(item)
         }
@@ -192,14 +194,16 @@ extension SourceTextView {
 
     private func complete(_ command: (Draft) -> TextChange?) -> Bool { Self.completes && edit(command) }
 
-    /// Separate from `edit`, so that no copy of the line index is alive when the text changes.
-    private func change(_ command: (Draft) -> TextChange?) -> TextChange? {
+    var draft: Draft? {
         guard let editor = delegate as? EditorView, let storage = textStorage else { return nil }
-        return command(Draft(storage.mutableString, editor.index, selections: selectedRanges.map(\.rangeValue)))
+        return Draft(storage.mutableString, editor.index, selections: selectedRanges.map(\.rangeValue))
     }
 
+    /// Separate from `edit`, so that no copy of the line index is alive when the text changes.
+    private func change(_ command: (Draft) -> TextChange?) -> TextChange? { draft.flatMap(command) }
+
     /// Makes the change as one undo step. False when there is none to make.
-    @discardableResult private func edit(_ command: (Draft) -> TextChange?) -> Bool {
+    @discardableResult func edit(_ command: (Draft) -> TextChange?) -> Bool {
         guard isEditable, !hasMarkedText(), let storage = textStorage, let steps = change(command) else { return false }
         let change = steps.joined(in: storage.mutableString), anchor = steps.edits.isEmpty ? nil : anchor(movedBy: steps.edits)
         if !change.edits.isEmpty {
@@ -232,7 +236,7 @@ extension SourceTextView {
 
     /// Keeps the text still. Heights above are estimates until TextKit looks there, so look until they stop changing.
     private func hold(_ anchor: (location: Int, above: CGFloat)) {
-        guard let layoutManager, anchor.location < string.utf16.count else { return }
+        guard let layoutManager, anchor.location < textStorage?.length ?? 0 else { return }
         for _ in 0..<5 {
             let row = layoutManager.lineFragmentRect(forGlyphAt: layoutManager.glyphIndexForCharacter(at: anchor.location), effectiveRange: nil)
             let y = min(max(0, row.minY + textContainerOrigin.y + anchor.above), max(0, frame.height - visibleRect.height))

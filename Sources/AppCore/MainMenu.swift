@@ -92,6 +92,7 @@ import AppKit
             .separator(),
             item("Complete Lists and Pairs While Typing", #selector(SourceTextView.toggleCompletion(_:))),
             item("Show Formatting Bar on Selection", #selector(SourceTextView.toggleBar(_:))),
+            item("Show Insert Menu After Typing /", #selector(SourceTextView.toggleInsertMenu(_:))),
         ])
 
         add(to: main, "View", DocumentWindowController.Layout.allCases.map { layout in

@@ -675,7 +675,8 @@ extension Draft {
         }
     }
 
-    private mutating func toggleList(_ format: Format, canRemove: Bool = true) {
+    /// `isApart`: an empty line will follow, so nothing below becomes part of the new item.
+    mutating func toggleList(_ format: Format, canRemove: Bool = true, isApart: Bool = false) {
         func has(_ h: LineHead) -> Bool {
             switch h.marker {
             case nil: false
@@ -699,7 +700,7 @@ extension Draft {
             case .bullet(let c) where format != .numbered: .bullet(c)
             default: format == .numbered ? .number(1, 46) : .bullet(45)
             }
-            let inside = old.marker == nil ? codeBelow(line, unless: items) : itemLines(line).dropFirst()
+            let inside = old.marker == nil ? codeBelow(line, unless: items, isApart: isApart) : isApart ? 0..<0 : itemLines(line).dropFirst()
             // A task box takes the place of a heading, as in `setHeading`.
             replace(line, old.indent..<(format == .task ? heading(line).mark.upperBound : old.body), with: marker.units + Units(format == .task ? " [ ] " : " "))
             shift(inside, of: old, by: head(line).contentColumn - old.contentColumn)
@@ -708,11 +709,11 @@ extension Draft {
 
     /// The indented code block after a paragraph and an empty line. It has to move along to stay code when the paragraph
     /// becomes a list item. Of several lines that become items, only the last one takes it.
-    private func codeBelow(_ line: Int, unless items: Set<Int>) -> Range<Int> {
+    private func codeBelow(_ line: Int, unless items: Set<Int>, isApart: Bool) -> Range<Int> {
         let own = head(line)
         func isText(_ l: Int) -> Bool { l < index.count && index.isProse(l) && head(l).depth == own.depth && !head(l).isBlank }
         var first = line + 1
-        while isText(first) {
+        while !isApart, isText(first) {
             if head(first).marker != nil || head(first).startsBlock || items.contains(first) { return first..<first }
             first += 1
         }
@@ -943,7 +944,7 @@ extension Draft {
     }
 
     /// Where the text starts in the list item that holds a line with this column. Zero outside of lists.
-    private func itemColumn(above line: Int, depth: Int, column: Int) -> Int {
+    func itemColumn(above line: Int, depth: Int, column: Int) -> Int {
         var limit = column, above = line - 1
         while limit > 1, above >= max(index.frontmatterLineCount, line - 1_000) {
             defer { above -= 1 }
@@ -1111,7 +1112,7 @@ extension Draft {
     /// Whether GFM reads the line as part of the paragraph above, or as its underline.
     private func continuesParagraphAbove(_ line: Int) -> Bool { continuesParagraph(line, above: line - 1) }
 
-    private func continuesParagraph(_ line: Int, above other: Int) -> Bool {
+    func continuesParagraph(_ line: Int, above other: Int) -> Bool {
         guard other >= 0, line < index.count, index.isProse(line), index.isProse(other) else { return false }
         let above = head(other), own = head(line)
         guard !above.isBlank, !own.isBlank, own.depth <= above.depth, !above.startsBlock, heading(other).level == 0 else { return false }
