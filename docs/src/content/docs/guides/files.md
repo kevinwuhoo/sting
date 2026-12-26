@@ -1,11 +1,24 @@
 ---
 title: Files and saving
-description: Autosave, changes from other programs, and text encodings.
+description: Autosave, printing and PDF, changes from other programs, and text encodings.
 ---
 
 ## Saving
 
 Documents save automatically as you work. Press **⌘S** to save right away, or choose **File > Revert to Saved** to go back.
+
+## Print or export as PDF
+
+Press **⌘P** to print, or choose **File > Export as PDF…** to save a PDF. Links in the PDF can be clicked.
+
+You get the document as the preview shows it, with your latest edits, whichever layout you're in. A few things are different on paper:
+
+- **Colors** are always the light ones, even in Dark Mode.
+- **Long lines of code** continue on the next line, and tables that are too wide are made smaller.
+- **Collapsible sections** are open.
+- **Images from the web** are included only if you turned on **View > Load Remote Images**.
+
+To change the paper size or orientation for both, choose **File > Page Setup…**. Sting forgets the choice when you close the document.
 
 ## Which files open
 

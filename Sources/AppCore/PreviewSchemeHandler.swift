@@ -13,6 +13,7 @@ final class PreviewSchemeHandler: NSObject, WKURLSchemeHandler {
     /// Nil for an unsaved document, which has no folder for images to be relative to.
     var folder: URL?
     var allowsRemoteImages = false
+    var extraStyle = ""
 
     var pageURL: URL {
         var c = URLComponents()
@@ -30,7 +31,7 @@ final class PreviewSchemeHandler: NSObject, WKURLSchemeHandler {
         guard let url = task.request.url else { return }
         if url == pageURL {
             let nonce = UUID().uuidString
-            respond(to: task, url, 200, "text/html; charset=utf-8", Data(PreviewPage.html(nonce: nonce).utf8),
+            respond(to: task, url, 200, "text/html; charset=utf-8", Data(PreviewPage.html(nonce: nonce, extraStyle: extraStyle).utf8),
                     ["Content-Security-Policy": PreviewPage.contentSecurityPolicy(nonce: nonce, allowsRemoteImages: allowsRemoteImages)])
             return
         }

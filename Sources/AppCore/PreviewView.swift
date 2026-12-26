@@ -47,10 +47,11 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
 
     // MARK: Content
 
-    func loadPage(folder: URL?, allowsRemoteImages: Bool) async throws {
+    func loadPage(folder: URL?, allowsRemoteImages: Bool, extraStyle: String = "") async throws {
         files.folder = folder
         files.allowsRemoteImages = allowsRemoteImages
         hasSelection = false
+        files.extraStyle = extraStyle
         pageLoad?.resume(throwing: CancellationError())
         try await withCheckedThrowingContinuation { continuation in
             pageLoad = continuation
