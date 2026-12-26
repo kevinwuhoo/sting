@@ -1,5 +1,6 @@
 import AppKit
 import DocumentIO
+import MarkdownCore
 
 public final class DocumentWindowController: NSWindowController, NSMenuItemValidation, NSToolbarDelegate {
     enum Layout: Int, CaseIterable {
@@ -17,16 +18,31 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     private let editorItem: NSSplitViewItem
     private let previewItem: NSSplitViewItem
     private let layoutControl = NSSegmentedControl()
+    /// How much of the two panes' width the editor had when both were last on screen.
+    private var editorShare = 0.5
+    private var laidOutWidths: (CGFloat, CGFloat) = (0, 0)
+
+    /// The table of contents. Made when it is first shown.
+    private(set) var outline: OutlineSidebar?
+    private var outlineItem: NSSplitViewItem?
+    private let outlineRenderer = Renderer()
+    private var outlineTask: Task<Void, Never>?
+    private var isHighlightDue = false
 
     var folder: URL? { didSet { pipeline?.folder = folder } }
 
     private(set) var layout = Layout.split {
         didSet {
+            noteEditorShare()
+            shrinkCollapsedPanes()
             editorItem.isCollapsed = layout == .preview
             previewItem.isCollapsed = layout == .editor
+            layOutPanes()
             layoutControl.selectedSegment = layout.rawValue
             pipeline?.isActive = layout != .editor
             window?.makeFirstResponder(layout == .preview ? preview : editor.textView)
+            // A preview that has yet to catch up reports back when it has.
+            if layout == .editor || pipeline?.shownGeneration == pipeline?.generation { updateOutline() }
         }
     }
 
@@ -35,7 +51,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             let controller = NSViewController()
             controller.view = view
             let item = NSSplitViewItem(viewController: controller)
-            item.minimumThickness = 240
+            item.minimumThickness = Self.opensWithOutline ? Self.narrowPaneWidth : Self.paneWidth
             item.canCollapse = true
             return item
         }
@@ -44,9 +60,11 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
+        window.depthLimit = .twentyfourBitRGB // plenty for text; the default takes twice the memory on wide-colour displays
         super.init(window: window)
 
         split.splitView.isVertical = true
+        if Self.opensWithOutline { split.addSplitViewItem(makeOutlineItem()) } // empty for now, as the preview is
         split.addSplitViewItem(editorItem)
         split.addSplitViewItem(previewItem)
         window.contentViewController = split
@@ -55,25 +73,35 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         window.center()
         window.setFrameAutosaveName("Document")
         window.tabbingMode = .preferred
-        window.toolbar = makeToolbar()
+        window.toolbar = NSToolbar() // empty for now, but already as high as it will be; see showWindow
+        window.toolbar?.displayMode = .iconOnly
+        window.toolbar?.delegate = self
+        layoutControl.segmentCount = Layout.allCases.count
         window.toolbarStyle = .unifiedCompact
         window.layoutIfNeeded()
-        split.splitView.setPosition(split.splitView.bounds.width / 2, ofDividerAt: 0)
+        layOutPanes()
 
         editor.documentUndoManager = undoManager
         editor.load(text)
         window.initialFirstResponder = editor.textView
-        editor.onEdit = { [weak self] in self?.pipeline?.textChanged(byUser: $0) }
+        editor.onEdit = { [weak self] in
+            self?.pipeline?.textChanged(byUser: $0)
+            if self?.layout == .editor { self?.updateOutline(afterPause: true) }
+        }
     }
 
-    /// Starting WebKit blocks the main thread for tens of milliseconds, so draw the text first.
+    /// Starting WebKit and laying out the toolbar's control each take tens of milliseconds, so draw the text first.
     public override func showWindow(_ sender: Any?) {
         super.showWindow(sender)
         guard preview == nil else { return }
         window?.displayIfNeeded()
         CATransaction.flush()
         LaunchTrace.windowWasDrawn()
-        DispatchQueue.main.async { [weak self] in self?.attachPreview() }
+        DispatchQueue.main.async { [weak self] in
+            self?.attachPreview()
+            self?.fillToolbar() // while WebKit starts its processes
+            if self?.showsOutline == true { self?.fillOutline() }
+        }
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
@@ -92,12 +120,14 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             if let error { NSApp.presentError(error) }
         } }
 
-        let pipeline = RenderPipeline(preview: preview, source: { [weak editor] in editor?.snapshot() }, caretLine: { [weak editor] in editor?.visibleCaretLine })
+        let pipeline = RenderPipeline(preview: preview, editor: editor)
         let sync = ScrollSync(editor: editor, preview: preview, shown: { [weak pipeline] in pipeline?.shown ?? .empty })
-        pipeline.onShown = { [weak preview, weak sync] _ in
+        pipeline.onShown = { [weak self, weak preview, weak sync] _ in
             preview?.alphaValue = 1
             sync?.previewDidUpdate()
+            self?.updateOutline()
         }
+        sync.onMove = { [weak self] in self?.highlightSection() }
         pipeline.onReload = { [weak sync] in sync?.pageWillReload() }
         self.preview = preview
         self.sync = sync
@@ -110,6 +140,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     func stop() {
         isStopped = true
+        editor.stopGliding()
         pipeline?.isActive = false
     }
 
@@ -119,6 +150,22 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         if format.encoding != .utf8 || format.hasBOM { notes.append(format.encoding.name + (format.encoding == .utf8 ? " with BOM" : "")) }
         if format.hadMixedLineEndings { notes.append("Mixed line endings, saved as \(format.lineEnding.name)") } else if format.lineEnding != .lf { notes.append(format.lineEnding.name) }
         window?.subtitle = notes.joined(separator: " · ")
+    }
+
+    /// Present while the file has changes that are not shown.
+    private(set) var changeNotice: ChangeNotice?
+
+    func showChangeNotice(onReload: @escaping () -> Void) {
+        guard changeNotice == nil, let window else { return }
+        let notice = ChangeNotice(onReload: onReload)
+        changeNotice = notice
+        window.addTitlebarAccessoryViewController(notice)
+        NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [.announcement: ChangeNotice.message])
+    }
+
+    func hideChangeNotice() {
+        changeNotice?.removeFromParent()
+        changeNotice = nil
     }
 
     // MARK: Commands
@@ -134,6 +181,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     public func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(changeLayout): item.state = item.tag == layout.rawValue ? .on : .off
+        case #selector(toggleOutline): item.state = showsOutline ? .on : .off
         case #selector(toggleSyncScrolling): item.state = sync?.isEnabled == true ? .on : .off
         case #selector(toggleRemoteImages): item.state = pipeline?.allowsRemoteImages == true ? .on : .off
         default: break
@@ -141,12 +189,145 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         return true
     }
 
+    // MARK: Table of contents
+
+    /// Where the choice is remembered. Tests use their own.
+    static var defaults = UserDefaults.standard
+    private static let outlineKey = "showsOutline"
+    private static var opensWithOutline: Bool { defaults.bool(forKey: outlineKey) }
+
+    var showsOutline: Bool { outlineItem.map(split.splitViewItems.contains) ?? false }
+
+    @objc func toggleOutline(_ sender: Any?) {
+        noteEditorShare()
+        if showsOutline, let outlineItem {
+            if let list = outline?.list, window?.firstResponder === list { window?.makeFirstResponder(layout == .preview ? preview : editor.textView) }
+            split.removeSplitViewItem(outlineItem)
+        } else {
+            split.insertSplitViewItem(outlineItem ?? makeOutlineItem(), at: 0)
+        }
+        layOutPanes()
+        Self.defaults.set(showsOutline, forKey: Self.outlineKey)
+        if showsOutline { fillOutline() }
+    }
+
+    private func makeOutlineItem() -> NSSplitViewItem {
+        let controller = NSViewController()
+        controller.view = NSView(frame: NSRect(x: 0, y: 0, width: OutlineSidebar.width, height: 700))
+        let item = NSSplitViewItem(viewController: controller)
+        item.minimumThickness = Self.narrowestOutline
+        item.maximumThickness = 480
+        item.holdingPriority = .defaultLow + 10 // resizing the window changes the other panes
+        outlineItem = item
+        return item
+    }
+
+    private static let paneWidth = 240.0, narrowPaneWidth = 180.0, narrowestOutline = 140.0
+    private var showsBothPanes: Bool { !editorItem.isCollapsed && !previewItem.isCollapsed }
+
+    /// Only when the user has moved the divider or resized the window since: a pane that was too narrow for its share
+    /// gets that share back. A collapsed pane's width is out of date.
+    private func noteEditorShare() {
+        let widths = (editor.frame.width, previewItem.viewController.view.frame.width)
+        if showsBothPanes, widths != laidOutWidths, widths.0 + widths.1 > 0 { editorShare = widths.0 / (widths.0 + widths.1) }
+    }
+
+    /// A pane comes back as wide as it was, and widens the window if that no longer fits.
+    private func shrinkCollapsedPanes() {
+        let room = split.splitView.bounds.width - Self.paneWidth - (showsOutline ? Self.narrowestOutline : 0) - 2
+        for view in [editorItem, previewItem].filter(\.isCollapsed).map(\.viewController.view) where view.frame.width > room {
+            view.setFrameSize(NSSize(width: Self.narrowPaneWidth, height: view.frame.height))
+        }
+    }
+
+    private func layOutPanes() {
+        let view = split.splitView, divider = view.dividerThickness
+        // With the sidebar there is less room for the panes. All three have to fit into the smallest window, or they
+        // would widen it.
+        for item in [editorItem, previewItem] { item.minimumThickness = showsOutline ? Self.narrowPaneWidth : Self.paneWidth }
+        view.layoutSubtreeIfNeeded()
+        var x = 0.0
+        if showsOutline {
+            let panes = showsBothPanes ? 2 * Self.narrowPaneWidth + divider : Self.narrowPaneWidth
+            // As wide as it was last time.
+            let width = min(outline?.frame.width ?? CGFloat(OutlineSidebar.width), view.bounds.width - panes - divider)
+            view.setPosition(width, ofDividerAt: 0)
+            x = width + divider
+        }
+        guard showsBothPanes else { return }
+        view.setPosition(x + (view.bounds.width - x - divider) * editorShare, ofDividerAt: showsOutline ? 1 : 0)
+        view.layoutSubtreeIfNeeded()
+        laidOutWidths = (editor.frame.width, previewItem.viewController.view.frame.width)
+    }
+
+    private func fillOutline() {
+        if outline == nil, let pane = outlineItem?.viewController.view {
+            let outline = OutlineSidebar()
+            outline.frame = pane.bounds
+            outline.autoresizingMask = [.width, .height]
+            pane.addSubview(outline)
+            outline.onSelect = { [weak self] in self?.jump(toLine: $0) }
+            self.outline = outline
+        }
+        updateOutline()
+    }
+
+    private func jump(toLine line: Int) {
+        // Typing goes on from there. While an input method is composing, that would end it.
+        if !editor.isComposing { editor.textView.setSelectedRange(NSRange(location: editor.index.start(of: line), length: 0)) }
+        sync?.jump(to: line)
+    }
+
+    /// The preview's document has the headings already. Without a preview nothing is rendered, so then this renders the
+    /// text itself, in the background and only when typing pauses.
+    private func updateOutline(afterPause: Bool = false) {
+        guard showsOutline, let outline else { return }
+        if layout != .editor {
+            guard let pipeline, pipeline.shownGeneration >= 0 else { return }
+            outline.show(pipeline.shown.outline)
+            return highlightSection()
+        }
+        guard outlineTask == nil else { return } // it notices the edit
+        outlineTask = Task {
+            defer { outlineTask = nil }
+            var mayWait = afterPause
+            while showsOutline, layout == .editor, !isStopped {
+                let edit = editor.editCount
+                if mayWait {
+                    try? await Task.sleep(for: .milliseconds(200))
+                    guard edit == editor.editCount else { continue }
+                }
+                mayWait = true
+                guard let text = editor.snapshot() else { return } // composing; the commit is another edit
+                let document = await outlineRenderer.render(text, as: GFMDialect())
+                guard layout == .editor, edit == editor.editCount else { continue }
+                outline.show(document.outline)
+                return highlightSection()
+            }
+        }
+    }
+
+    /// Once per turn of the run loop, and never while a key is being handled.
+    private func highlightSection() {
+        guard showsOutline, !isHighlightDue else { return }
+        isHighlightDue = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            isHighlightDue = false
+            guard showsOutline, let sync, let outline else { return }
+            // At the top, a title right below frontmatter counts as reached. Scrolling to a heading may end a fraction
+            // of a line early, hence the rounding.
+            let front = editor.index.frontmatterLineCount
+            outline.highlight(above: max(Int(sync.readingLine.rounded(.up)), front == 0 ? 0 : front + 1) + 1)
+        }
+    }
+
     // MARK: Toolbar
 
     private static let layoutItem = NSToolbarItem.Identifier("layout")
+    private static let outlineButton = NSToolbarItem.Identifier("outline")
 
-    private func makeToolbar() -> NSToolbar {
-        layoutControl.segmentCount = Layout.allCases.count
+    private func fillToolbar() {
         for l in Layout.allCases {
             layoutControl.setImage(NSImage(systemSymbolName: l.symbol, accessibilityDescription: l.title), forSegment: l.rawValue)
             layoutControl.setToolTip(l.title, forSegment: l.rawValue)
@@ -154,17 +335,24 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         layoutControl.selectedSegment = layout.rawValue
         layoutControl.target = self
         layoutControl.action = #selector(changeLayout)
-        let toolbar = NSToolbar(identifier: "Document")
-        toolbar.delegate = self
-        toolbar.displayMode = .iconOnly
-        return toolbar
+        window?.toolbar?.itemIdentifiers = [Self.outlineButton, .flexibleSpace, Self.layoutItem]
     }
 
-    public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, Self.layoutItem] }
-    public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
+    public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [] }
+    public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.outlineButton, .flexibleSpace, Self.layoutItem] }
     public func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-        guard id == Self.layoutItem else { return nil }
         let item = NSToolbarItem(itemIdentifier: id)
+        if id == Self.outlineButton {
+            item.label = "Table of Contents"
+            item.toolTip = "Table of Contents (⌃⌘S)"
+            item.image = NSImage(systemSymbolName: "sidebar.leading", accessibilityDescription: "Table of Contents")
+            item.isBordered = true
+            item.isNavigational = true // goes before the window's title
+            item.target = self
+            item.action = #selector(toggleOutline)
+            return item
+        }
+        guard id == Self.layoutItem else { return nil }
         item.label = "Layout"
         item.view = layoutControl
         return item

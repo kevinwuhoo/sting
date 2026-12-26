@@ -1,39 +1,49 @@
+import Foundation
+
 /// One top-level piece of the preview.
 public struct Block: Sendable, Equatable {
     public var html: String
-    public var hash: UInt64
     /// Zero-based source line where the block starts.
     public var startLine: Int
+    /// The anchors of the headings in it.
+    var headings: [HeadingSlugs.Heading]
+    /// False for a table right below a paragraph. Its header row was the last line of that paragraph until the
+    /// parser reached the next line, and without the paragraph it could be a list, HTML or code instead.
+    var startsAlone = true
 
-    public init(html: String, startLine: Int) {
+    public init(html: String, startLine: Int) { self.init(html: html, startLine: startLine, headings: []) }
+
+    init(html: String, startLine: Int, headings: [HeadingSlugs.Heading]) {
         self.html = html
+        self.html.makeContiguousUTF8() // for rendersSame
         self.startLine = startLine
-        hash = Self.hash(html)
+        self.headings = headings
     }
 
-    /// Line numbers are ignored: a block that only moved needs no DOM change.
-    func rendersSame(as other: Block) -> Bool { hash == other.hash && html == other.html }
-
-    private static func hash(_ s: String) -> UInt64 {
-        var s = s
-        return s.withUTF8 { b in
-            var h: UInt64 = 0xcbf2_9ce4_8422_2325
-            let raw = UnsafeRawBufferPointer(b)
-            var i = 0
-            while i + 8 <= raw.count {
-                h = (h ^ raw.loadUnaligned(fromByteOffset: i, as: UInt64.self)) &* 0x9E37_79B9_7F4A_7C15
-                h ^= h >> 29
-                i += 8
+    /// Line numbers are ignored: a block that only moved needs no DOM change. Compares bytes, because `==` on
+    /// strings also accepts another Unicode spelling of the same text.
+    func rendersSame(as other: Block) -> Bool {
+        html.utf8.withContiguousStorageIfAvailable { a in
+            other.html.utf8.withContiguousStorageIfAvailable { b in
+                a.count == b.count && (a.isEmpty || memcmp(a.baseAddress!, b.baseAddress!, a.count) == 0)
             }
-            while i < raw.count { h = (h ^ UInt64(raw[i])) &* 0x100_0000_01b3; i += 1 }
-            return h
-        }
+        } == true
     }
 }
 
-public struct RenderedDocument: Sendable {
+public struct RenderedDocument: Sendable, Equatable {
     public var blocks: [Block]
     public var lineCount: Int
+    /// The top-level headings, in order. Those inside quotes and lists are left out, as they have no anchors either.
+    public internal(set) var outline: [OutlineHeading] = []
+
+    // What `region(for:)` needs to know about the rest of the document.
+    /// Where the text after any frontmatter starts. If above 0, the first block is the frontmatter.
+    var bodyStart = 0
+    /// Lines that may define a link or a footnote.
+    var definitionLines: [Int] = []
+    var slugs = HeadingSlugs()
+    var isCutShort = false
 
     public init(blocks: [Block], lineCount: Int) {
         self.blocks = blocks

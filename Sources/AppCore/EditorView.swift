@@ -25,6 +25,8 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     /// The argument is false when another program made the change.
     var onEdit: (_ byUser: Bool) -> Void = { _ in }
     private(set) var editCount = 0
+    /// The lines changed since `takeEdits` was last called.
+    private var edits: LineChange?
     var onScroll: () -> Void = {}
     /// The user is working in this pane, so it should lead scroll sync.
     var onUserInput: () -> Void = {}
@@ -60,6 +62,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         textView.defaultParagraphStyle = SyntaxTheme.base[.paragraphStyle] as? NSParagraphStyle
         textView.font = SyntaxTheme.font
         textView.setAccessibilityLabel("Markdown source")
+        textView.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: textView))
 
         hasVerticalScroller = true
         documentView = textView
@@ -85,7 +88,20 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
     /// Nil while an input method is composing, because that text is not final.
     func snapshot() -> TextSnapshot? {
-        textView.hasMarkedText() ? nil : TextSnapshot(copying: storage.mutableString)
+        isComposing ? nil : TextSnapshot(copying: storage.mutableString)
+    }
+
+    /// Lines past the end are left out.
+    func snapshot(ofLines lines: Range<Int>) -> TextSnapshot {
+        let start = index.start(of: lines.lowerBound), end = index.start(of: lines.upperBound)
+        return TextSnapshot(copying: storage.mutableString, range: NSRange(location: start, length: end - start))
+    }
+
+    var isComposing: Bool { textView.hasMarkedText() }
+
+    func takeEdits() -> LineChange? {
+        defer { edits = nil }
+        return edits
     }
 
     public func load(_ text: String) {
@@ -139,12 +155,16 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     public func textDidChange(_ notification: Notification) {
         editCount += 1
         colorVisibleLines()
+        textView.hideTableButtons()
+        if isUpdating { textView.closeInsertMenu() } else { textView.updateInsertMenu() }
         onEdit(!isUpdating)
     }
 
     /// Covers typing, clicking and Find. `scrollRangeToVisible` would be no use as a signal, because TextKit also
     /// calls it while refining layout.
     public func textViewDidChangeSelection(_ notification: Notification) {
+        textView.hideBar()
+        textView.checkSlash()
         if !isLoading, !isUpdating { userWillScroll() }
     }
 
@@ -157,6 +177,16 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
             isColored.replaceSubrange(change.replaced, with: repeatElement(false, count: change.insertedCount))
         }
         for line in change.dirty { isColored[line] = false }
+        let edit = LineChange(old: change.replaced, newCount: change.insertedCount)
+        edits = edits?.followed(by: edit) ?? edit
+    }
+
+    /// Lets AppKit check the fonts of all the text, for characters that need another one. It does that lazily, and
+    /// until it has reached the end of the text once, every key makes it check the next 64 K characters again.
+    /// The first call takes a few milliseconds per MB, later ones nothing.
+    func finishCheckingFonts() {
+        guard storage.length <= 2_000_000 else { return } // too long a stall
+        storage.ensureAttributesAreFixed(in: NSRange(location: 0, length: storage.length))
     }
 
     // MARK: Highlighting
@@ -187,7 +217,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         for line in lines { isColored[line] = true }
     }
 
-    private func visibleLines() -> Range<Int> {
+    func visibleLines() -> Range<Int> {
         let origin = textView.textContainerOrigin
         let glyphs = layoutManager.glyphRange(forBoundingRect: textView.visibleRect.offsetBy(dx: -origin.x, dy: -origin.y), in: container)
         let characters = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
@@ -203,23 +233,42 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
     @objc private func didScroll() {
         colorVisibleLines()
+        textView.barDidScroll()
+        textView.insertMenuDidScroll()
+        textView.hideTableButtons()
         onScroll()
     }
 
     /// The line this pane was last told to show, held until the user scrolls here.
-    private var heldLine: Double?
+    private(set) var heldLine: Double?
 
     @objc private func userWillScroll() {
         heldLine = nil
+        stopGliding()
         onUserInput()
     }
 
     /// TextKit refines its height estimates in the background, which would let a synced position drift.
     @objc private func heightChanged() {
-        guard heldLine != nil else { return }
+        placeOverlays()
+        guard heldLine != nil, glideLink == nil else { return }
         DispatchQueue.main.async { [weak self] in // not during layout, which is when this arrives
-            guard let self, let heldLine else { return }
+            guard let self, let heldLine, glideLink == nil else { return }
             scroll(toSyncLine: heldLine)
+        }
+    }
+
+    /// The text keeps its height when only the pane gets shorter.
+    public override func setFrameSize(_ size: NSSize) {
+        super.setFrameSize(size)
+        placeOverlays()
+    }
+
+    private func placeOverlays() {
+        guard textView.isBarVisible || textView.isInsertMenuVisible else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.textView.placeBar()
+            self?.textView.placeInsertMenu()
         }
     }
 
@@ -240,14 +289,62 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         return line(atY: scroll * textView.frame.height / maxScroll)
     }
 
+    /// The line the user is looking at. Text that fits the pane never scrolls, so there the caret has to tell.
+    var readingLine: Double { heldLine ?? (maxScroll > 0 ? syncLine : Double(index.line(at: textView.selectedRange().location))) }
+
+    private var glide: Glide?
+    private var glideLink: CADisplayLink?
+    /// Tests replace this, because their windows cover each other.
+    lazy var isWindowVisible: () -> Bool = { [weak self] in self?.window?.occlusionState.contains(.visible) == true }
+
+    /// Follows the other pane smoothly. A pane or window that cannot be seen gets no frames, so there it moves at once.
+    func glide(toSyncLine line: Double) {
+        guard isWindowVisible(), !isHiddenOrHasHiddenAncestor else { return scroll(toSyncLine: line) }
+        heldLine = line
+        guard glideLink == nil else { return }
+        glide = Glide(from: contentView.bounds.minY)
+        glideLink = displayLink(target: self, selector: #selector(glideOn))
+        glideLink?.add(to: .main, forMode: .common)
+    }
+
+    @objc private func glideOn(_ link: CADisplayLink) {
+        guard let line = heldLine, maxScroll > 0, var next = glide else { return stopGliding() }
+        let seconds = min(max(link.targetTimestamp - link.timestamp, 0), 0.05)
+        guard next.step(to: target(ofSyncLine: line), seconds: seconds, limit: contentView.bounds.height) else { return scroll(toSyncLine: line) }
+        glide = next
+        let scale = window?.backingScaleFactor ?? 1
+        contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: (next.position * scale).rounded() / scale))
+        reflectScrolledClipView(contentView)
+    }
+
+    public override func viewDidHide() {
+        super.viewDidHide()
+        if glideLink != nil, let heldLine { scroll(toSyncLine: heldLine) }
+    }
+
+    var isGliding: Bool { glideLink != nil }
+
+    /// The link holds on to this view, so this has to be called before the window closes.
+    func stopGliding() {
+        glideLink?.invalidate()
+        glideLink = nil
+        glide = nil
+    }
+
+    /// How far to scroll for a line. An estimate as long as TextKit has not looked at the text there.
+    private func target(ofSyncLine line: Double) -> Double {
+        let y = self.y(ofLine: line)
+        return min(max(y * maxScroll / textView.frame.height, 0), maxScroll)
+    }
+
     func scroll(toSyncLine line: Double) {
+        stopGliding()
         heldLine = line
         // Heights far from the viewport are estimates until something looks there, and scrolling makes TextKit
         // look. Correct the position until it stops moving; one extra pass is usually enough.
         for _ in 0..<5 {
-            let y = self.y(ofLine: line)
             guard maxScroll > 0 else { return }
-            let target = min(max(y * maxScroll / textView.frame.height, 0), maxScroll).rounded()
+            let target = target(ofSyncLine: line).rounded()
             if abs(contentView.bounds.minY - target) <= 1 { break }
             contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: target))
         }
@@ -279,6 +376,14 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         return frame.minY + frame.height * CGFloat(line - line.rounded(.down)) + textView.textContainerOrigin.y
     }
 
+    /// Where a line's text is in the text view, without the empty part at its right.
+    func textRect(ofLine line: Int) -> NSRect {
+        let start = index.start(of: line), length = index.contentEnd(of: line) - start
+        guard length > 0 else { return .null }
+        let glyphs = layoutManager.glyphRange(forCharacterRange: NSRange(location: start, length: length), actualCharacterRange: nil)
+        return layoutManager.boundingRect(forGlyphRange: glyphs, in: container).offsetBy(dx: textView.textContainerOrigin.x, dy: textView.textContainerOrigin.y)
+    }
+
     /// A source line's rectangle in container coordinates, covering all of its wrapped rows.
     private func frame(ofLine line: Int) -> NSRect {
         let start = index.start(of: line), length = index.start(of: line + 1) - start
@@ -291,8 +396,23 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 }
 
 public final class SourceTextView: NSTextView {
+    /// Where the typing help keeps its settings. Tests replace it, because their processes run side by side.
+    static var defaults = UserDefaults.standard
     fileprivate var onUserInput: () -> Void = {}
     fileprivate var beforeDrawing: () -> Void = {}
+    var formatBar: FormatBar?
+    var isBarDue = false
+    var insertMenu: InsertMenu?
+    var slash: Slash?
+    var tableButtons: [TableButton] = []
+    var hovered: HoveredTable?
+    var tableState: TableState?
+
+    /// The text wraps anew, so the buttons at a table would be in the wrong place.
+    public override func setFrameSize(_ size: NSSize) {
+        if size.width != frame.width { hideTableButtons() }
+        super.setFrameSize(size)
+    }
 
     public override func viewWillDraw() {
         beforeDrawing()
@@ -300,7 +420,43 @@ public final class SourceTextView: NSTextView {
     }
 
     public override func keyDown(with event: NSEvent) { onUserInput(); super.keyDown(with: event) }
-    public override func mouseDown(with event: NSEvent) { onUserInput(); super.mouseDown(with: event) }
+    public override func mouseDown(with event: NSEvent) {
+        onUserInput()
+        hideBar()
+        closeInsertMenu()
+        hideTableButtons()
+        super.mouseDown(with: event) // returns when the button is released
+        selectionMade()
+    }
+
+    public override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) { hideBar(); closeInsertMenu(); super.willOpenMenu(menu, with: event) }
+    public override func resignFirstResponder() -> Bool { hideBar(); closeInsertMenu(); return super.resignFirstResponder() }
+
+    public override func doCommand(by selector: Selector) {
+        if insertMenuHandles(selector) { return }
+        if selector == #selector(cancelOperation(_:)), isBarVisible || isBarDue { return hideBar() }
+        super.doCommand(by: selector)
+    }
+
+    private var overlays: [NSView] { ([formatBar, insertMenu].compactMap { $0 } + tableButtons).filter { !$0.isHidden } }
+
+    /// `NSTextView` leaves its subviews out, so VoiceOver would not find them.
+    public override func accessibilityChildren() -> [Any]? {
+        overlays.isEmpty ? super.accessibilityChildren() : (super.accessibilityChildren() ?? []) + overlays
+    }
+
+    /// `NSTextView` sets its own pointer even over a subview.
+    public override func mouseMoved(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        if overlays.contains(where: { $0.frame.contains(point) }) { return NSCursor.arrow.set() }
+        super.mouseMoved(with: event)
+        updateTableButtons(at: point)
+    }
+
+    public override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        hideTableButtons()
+    }
     public override func performFindPanelAction(_ sender: Any?) { onUserInput(); super.performFindPanelAction(sender) }
 
     /// Cleans up line endings before AppKit starts the paste, so that rectangular selections and undo work as usual.
@@ -312,6 +468,11 @@ public final class SourceTextView: NSTextView {
         defer { clean.releaseGlobally() }
         clean.setString(TextFile.normalizingLineEndings(text), forType: type)
         return super.readSelection(from: clean, type: type)
+    }
+
+    public override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        updateInsertMenu() // AppKit does not always say that the text has changed
     }
 
     /// Committing a composition may leave the text unchanged, so AppKit sends no change notification.

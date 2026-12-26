@@ -2,7 +2,7 @@ import AppKit
 
 @MainActor enum MainMenu {
     static func make(recents: any NSMenuDelegate) -> NSMenu {
-        let name = "Markdown Editor"
+        let name = "Sting"
         let main = NSMenu()
 
         add(to: main, name, [
@@ -60,12 +60,53 @@ import AppKit
             item("Check Spelling While Typing", #selector(NSTextView.toggleContinuousSpellChecking(_:))),
         ])
 
+        func format(_ title: String, _ format: Format, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+            let i = item(title, #selector(SourceTextView.applyFormat(_:)), key, modifiers)
+            i.tag = format.rawValue
+            return i
+        }
+        let callouts = NSMenuItem(title: "Callout", action: nil, keyEquivalent: "")
+        callouts.submenu = NSMenu(title: "Callout")
+        for callout in Format.callouts { callouts.submenu?.addItem(format(callout.mark.capitalized, callout.format, "")) }
+        let table = NSMenuItem(title: "Table", action: nil, keyEquivalent: "")
+        table.submenu = NSMenu(title: "Table")
+        table.submenu?.items = TableCommand.menuItems()
+        add(to: main, "Format", [
+            format("Bold", .bold, "b"),
+            format("Italic", .italic, "i"),
+            format("Inline Code", .code, "c", [.command, .option]),
+            format("Strikethrough", .strikethrough, "x", [.command, .option]),
+            format("Link", .link, "k"),
+            .separator(),
+            format("Heading 1", .heading1, "1", [.command, .option]),
+            format("Heading 2", .heading2, "2", [.command, .option]),
+            format("Heading 3", .heading3, "3", [.command, .option]),
+            format("Heading 4", .heading4, ""),
+            format("Heading 5", .heading5, ""),
+            format("Heading 6", .heading6, ""),
+            format("Body", .body, "0", [.command, .option]),
+            .separator(),
+            format("Bulleted List", .bulleted, "4", [.command, .option]),
+            format("Numbered List", .numbered, "5", [.command, .option]),
+            format("Task List", .task, "6", [.command, .option]),
+            format("Quote", .quote, "'"),
+            callouts,
+            format("Code Block", .codeBlock, "c", [.command, .option, .shift]),
+            table,
+            .separator(),
+            item("Complete Lists and Pairs While Typing", #selector(SourceTextView.toggleCompletion(_:))),
+            item("Show Formatting Bar on Selection", #selector(SourceTextView.toggleBar(_:))),
+            item("Show Insert Menu After Typing /", #selector(SourceTextView.toggleInsertMenu(_:))),
+            item("Show + Buttons at Tables", #selector(SourceTextView.toggleTableButtons(_:))),
+        ])
+
         add(to: main, "View", DocumentWindowController.Layout.allCases.map { layout in
             let i = item(layout.title, #selector(DocumentWindowController.changeLayout(_:)), "\(layout.rawValue + 1)")
             i.tag = layout.rawValue
             return i
         } + [
             .separator(),
+            item("Table of Contents", #selector(DocumentWindowController.toggleOutline(_:)), "s", [.command, .control]),
             item("Sync Scrolling", #selector(DocumentWindowController.toggleSyncScrolling(_:))),
             item("Load Remote Images", #selector(DocumentWindowController.toggleRemoteImages(_:))),
             .separator(),

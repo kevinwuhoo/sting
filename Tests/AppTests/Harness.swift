@@ -5,6 +5,18 @@ import Testing
 import WebKit
 @testable import AppCore
 
+/// Settings of this process only. The suites run at the same time and would share the usual ones.
+final class MemoryDefaults: UserDefaults {
+    private var values: [String: Bool] = [:]
+    override func bool(forKey key: String) -> Bool { values[key] ?? false }
+    override func set(_ value: Bool, forKey key: String) { values[key] = value }
+    override func removeObject(forKey key: String) { values[key] = nil }
+}
+
+/// Call before a test that depends on a setting of the typing help.
+@MainActor func useOwnSettings() { _ = ownSettings }
+@MainActor private let ownSettings: Void = { SourceTextView.defaults = MemoryDefaults() }()
+
 /// Drives the real document, window, editor and web view.
 @MainActor final class Harness {
     let document: MarkdownDocument
@@ -14,29 +26,36 @@ import WebKit
     var pipeline: RenderPipeline { controller.pipeline! }
 
     /// The first document controller created becomes the shared one, as in the app.
-    static func startApp() { _ = controllerOnce }
+    static func startApp() {
+        useOwnSettings()
+        _ = controllerOnce
+    }
     private static let controllerOnce = (NSApplication.shared, DocumentController())
 
-    init(_ text: String) async throws {
+    /// `whileLoading` runs when the preview exists but its page has not loaded yet.
+    init(_ text: String, whileLoading: (Harness) async throws -> Void = { _ in }) async throws {
         Self.startApp()
         document = MarkdownDocument()
         try document.read(from: Data(text.utf8), ofType: MarkdownDocument.typeName)
-        try await open()
+        try await open(whileLoading)
     }
 
-    init(contentsOf url: URL) async throws {
+    /// `beforePreview` runs when the window shows the text but there is no preview yet.
+    init(contentsOf url: URL, whileLoading: (Harness) async throws -> Void = { _ in }, beforePreview: (Harness) -> Void = { _ in }) async throws {
         Self.startApp()
         document = try MarkdownDocument(contentsOf: url, ofType: MarkdownDocument.typeName)
-        try await open()
+        try await open(whileLoading, beforePreview)
     }
 
-    private func open() async throws {
+    private func open(_ whileLoading: (Harness) async throws -> Void, _ beforePreview: (Harness) -> Void = { _ in }) async throws {
         document.makeWindowControllers()
         controller.window!.setFrame(NSRect(x: 60, y: 60, width: 1000, height: 700), display: true)
         controller.showWindow(nil)
         controller.window!.orderFrontRegardless()
+        beforePreview(self)
         try await until("preview attached") { self.controller.pipeline != nil }
         preview.keepRenderingWhenHidden()
+        try await whileLoading(self)
         try await settle()
     }
 
@@ -49,21 +68,50 @@ import WebKit
     }
     struct Timeout: Error { var what: String }
 
-    func settle() async throws { try await until("preview settled") { self.pipeline.shownGeneration == self.pipeline.generation } }
+    func settle() async throws { try await until("preview settled") { self.pipeline.confirmedGeneration == self.pipeline.generation } }
 
     func type(_ s: String) { editor.textView.insertText(s, replacementRange: NSRange(location: NSNotFound, length: 0)) }
     func select(_ location: Int, _ length: Int = 0) { editor.textView.setSelectedRange(NSRange(location: location, length: length)) }
     func js(_ s: String) async throws -> Any? { try await preview.call(s) }
 
+    func fullRender() -> RenderedDocument { TextSnapshot(copying: editor.text as NSString).withUTF8(GFMDialect().render) }
+
     /// The page must hold exactly what a from-scratch render of the current text would give.
     func pageMatchesText() async throws -> Bool {
-        let want = TextSnapshot(copying: editor.text as NSString).withUTF8(GFMDialect().render).blocks.map(\.html)
+        let want = fullRender().blocks.map(\.html)
         return try await preview.call("""
             const want = html.map(preview.clean);
             const have = preview.html();
             return want.length === have.length && want.every((h, i) => h === have[i]);
             """, ["html": want]) as? Bool ?? false
     }
+
+    /// Both panes show the same line, and it is not the top.
+    func panesAgree(within lines: Double = 2.5) async throws {
+        try await until("panes agree") {
+            let p = try #require(await self.preview.position())
+            return self.editor.syncLine > 1 && abs(self.pipeline.shown.line(for: p) - self.editor.syncLine) < lines
+        }
+    }
+
+    func scrollEditor(to fraction: Double) {
+        editor.contentView.scroll(to: NSPoint(x: 0, y: editor.textView.frame.height * fraction))
+    }
+
+    /// Waits until the page is as high as it would be with every block laid out.
+    func pageHeightIsExact(after step: String) async throws {
+        try await until("exact height after \(step)") {
+            try await Task.sleep(for: .milliseconds(100)) // the check itself disturbs the page
+            return (try await self.js("""
+                const root = document.querySelector('main'), height = root.offsetHeight;
+                for (const g of root.children) g.style.contentVisibility = 'visible';
+                const real = root.offsetHeight;
+                for (const g of root.children) g.style.contentVisibility = '';
+                return Math.abs(real - height);
+                """) as! Double) <= 1
+        }
+    }
+
     func close() { document.updateChangeCount(.changeCleared); document.close() }
 }
 

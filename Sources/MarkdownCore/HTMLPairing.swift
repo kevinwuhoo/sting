@@ -10,6 +10,9 @@ struct HTMLPairing {
     /// Elements opened inside the paragraph being scanned. They pair up first and never reach other blocks.
     private var inlineOpen: [String: Int]?
 
+    /// A closing tag had nothing to close.
+    private var hasStrayClose = false
+
     private static let void: Set<String> = [
         "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr",
     ]
@@ -25,6 +28,8 @@ struct HTMLPairing {
     }
 
     var hasOpenElement: Bool { !open.isEmpty }
+    /// Nothing here could pair up with an element elsewhere in the document.
+    var isSelfContained: Bool { open.isEmpty && !hasStrayClose }
 
     /// Call before scanning the inline HTML of each block.
     mutating func beginInline() { inlineOpen = [:] }
@@ -70,7 +75,7 @@ struct HTMLPairing {
     }
 
     private mutating func close(_ name: String, block: Int) {
-        guard openCount[name, default: 0] > 0 else { return }
+        guard openCount[name, default: 0] > 0 else { hasStrayClose = true; return }
         while let top = open.popLast() {
             openCount[top.name]! -= 1
             guard top.name == name else { continue }
@@ -92,7 +97,8 @@ struct HTMLPairing {
             var upper = sorted[k].upperBound
             while k < sorted.count, sorted[k].lowerBound <= upper { upper = max(upper, sorted[k].upperBound); k += 1 }
             out += blocks[next..<lower]
-            out.append(Block(html: blocks[lower...upper].map(\.html).joined(), startLine: blocks[lower].startLine))
+            let merged = blocks[lower...upper]
+            out.append(Block(html: merged.map(\.html).joined(), startLine: blocks[lower].startLine, headings: merged.flatMap(\.headings)))
             next = upper + 1
         }
         return out + blocks[next...]
