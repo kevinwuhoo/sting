@@ -44,6 +44,12 @@ final class DocumentController: NSDocumentController {
 
     public func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
+    // MARK: Help
+
+    var openInBrowser: (URL) -> Void = { NSWorkspace.shared.open($0) } // replaced by the tests
+
+    @objc func openUserGuide(_ sender: Any?) { openInBrowser(URL(string: "https://sting.kevinformatics.com")!) }
+
     // MARK: Open Recent
 
     public func menuNeedsUpdate(_ menu: NSMenu) {
