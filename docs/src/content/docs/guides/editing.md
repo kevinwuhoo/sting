@@ -37,9 +37,11 @@ The panes scroll together, whichever one you scroll. To scroll them separately, 
 
 ## Find and replace
 
-Press **⌘F** to find text in the source, or **⌥⌘F** to find and replace. **⌘G** and **⇧⌘G** move between matches. To search for the selected text, press **⌘E**, then **⌘G**.
+Press **⌘F** to find text in the pane you're working in: the source or the preview. If you only see the preview, it searches there. **⌘G** and **⇧⌘G** move between matches and start over at the other end. To search for the selected text, press **⌘E**, then **⌘G**. **Escape** closes the find bar.
 
-Find doesn't work in the preview. Click in the source first, or switch to Editor or Split if you only see the preview.
+In Split, the source scrolls along when you go to a match in the preview. Text inside closed collapsible sections is found too, and the section opens.
+
+To find and replace, click in the source and press **⌥⌘F**. The preview can't be edited, so you can't replace text there.
 
 ## Check spelling
 

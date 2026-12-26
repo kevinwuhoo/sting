@@ -142,6 +142,8 @@ enum PreviewPage {
         root.offsetHeight; // lay out now, so that the reply means the change is ready to show
         if (added.length) loosen([added[0].parentNode]); // its size may be the same as before
         measureLater();
+        // An edit can cut a selection short, which is not the user selecting something.
+        if (selected.length && selectionChanged() && !selected.length) reportSelection();
         if (reveal && blocks[reveal[0]]) {
           const y = top(reveal[0], reveal[1]);
           if (y < scrollY || y > scrollY + innerHeight) scrollTo(0, y - innerHeight / 2);
@@ -246,7 +248,10 @@ enum PreviewPage {
       const unpinIfScrolled = () => { if (Math.abs(scrollY - pinnedY) > 1) pinned = null; };
       const realign = () => { if (pinned && !glide) finishGlide(); };
       root.addEventListener('load', e => { remeasure([...root.children].filter(g => g.contains(e.target))); realign(); }, true);
-      root.addEventListener('toggle', e => remeasure([...root.children].filter(g => g.contains(e.target))), true);
+      root.addEventListener('toggle', e => {
+        remeasure([...root.children].filter(g => g.contains(e.target)));
+        if (selected.length) showMatch(); // Find opens the <details> around a match, but too late to scroll there
+      }, true);
       addEventListener('resize', () => { remeasure(root.children); realign(); });
       for (const e of ['wheel', 'mousedown', 'keydown']) addEventListener(e, () => { pinned = null; measureLater(); }, { passive: true });
 
@@ -260,6 +265,31 @@ enum PreviewPage {
         unpinIfScrolled(); // by the scrollbar, which sends no mouse events
         report();
       }, { passive: true });
+
+      // Tells the app when the user or Find selects text. Selecting a match may also scroll to it.
+      let selected = [];
+      function selectionChanged() {
+        const s = getSelection(), old = selected;
+        selected = s.isCollapsed ? [] : [s.anchorNode, s.anchorOffset, s.focusNode, s.focusOffset];
+        return selected.length !== old.length || selected.some((x, i) => x !== old[i]);
+      }
+      const reportSelection = () => webkit.messageHandlers.scrolled.postMessage(selected.length > 0);
+      addEventListener('selectionchange', () => {
+        if (!selectionChanged()) return;
+        reportSelection();
+        if (!selected.length) return;
+        pinned = null;
+        showMatch();
+      }, true);
+      // Find scrolls by the stated heights, so it can miss while those are guesses. Whatever the user selects by hand
+      // is at least partly in view, so this leaves it alone.
+      function showMatch() {
+        const group = [...root.children].find(g => g.contains(selected[0]));
+        if (!group) return;
+        measure([group, group.previousSibling, group.nextSibling].filter(g => unmeasured.has(g) && isSkipped(g)));
+        const r = getSelection().getRangeAt(0).getBoundingClientRect();
+        if (r.height > 0 && (r.bottom <= 0 || r.top >= innerHeight)) scrollBy(0, r.top - innerHeight / 2);
+      }
 
       return { splice, drawn, scrollToBlock, position, html: () => blocks.map(b => b.innerHTML), clean: h => make(h).innerHTML };
     })();

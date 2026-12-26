@@ -24,10 +24,12 @@ description: Sting's menu shortcuts, and the keys that help while you type.
 | Paste | ⌘V |
 | Select All | ⌘A |
 | Find | ⌘F |
-| Find and Replace | ⌥⌘F |
+| Find and Replace, in the source only | ⌥⌘F |
 | Find Next | ⌘G |
 | Find Previous | ⇧⌘G |
 | Use Selection for Find | ⌘E |
+
+The Find shortcuts work in the pane you're in, the source or the preview. In the find bar, **Return** and **⇧Return** go to the next and previous match, and **Escape** closes the bar.
 
 ## Format
 

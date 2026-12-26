@@ -17,6 +17,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     private let split = NSSplitViewController()
     private let editorItem: NSSplitViewItem
     private let previewItem: NSSplitViewItem
+    let previewPane = PreviewPane()
     private let layoutControl = LayoutControl()
     /// How much of the two panes' width the editor had when both were last on screen.
     private var editorShare = 0.5
@@ -56,7 +57,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             return item
         }
         editorItem = item(editor)
-        previewItem = item(NSView())
+        previewItem = item(previewPane)
 
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
@@ -111,11 +112,8 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     private func attachPreview() {
         guard preview == nil, !isStopped else { return }
         let preview = PreviewView()
-        let pane = previewItem.viewController.view
-        preview.frame = pane.bounds
-        preview.autoresizingMask = [.width, .height]
         preview.alphaValue = 0 // until there is something to show, to avoid a white flash in dark mode
-        pane.addSubview(preview)
+        previewPane.attach(preview)
         preview.onOpenDocument = { NSDocumentController.shared.openDocument(withContentsOf: $0, display: true) { _, _, error in
             if let error { NSApp.presentError(error) }
         } }
@@ -142,6 +140,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         isStopped = true
         editor.stopGliding()
         pipeline?.isActive = false
+        previewPane.detachFinder()
     }
 
     /// Mentions the file's format only when it is out of the ordinary.
@@ -190,6 +189,11 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         }
     }
 
+    /// Reached when neither pane has the focus, but the table of contents, for example.
+    @objc func performFindPanelAction(_ sender: Any?) {
+        if layout == .preview { previewPane.performFindPanelAction(sender) }
+    }
+
     public func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(makeTextActualSize): return TextSize.current != TextSize.actual
@@ -199,6 +203,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         case #selector(toggleOutline): item.state = showsOutline ? .on : .off
         case #selector(toggleSyncScrolling): item.state = sync?.isEnabled == true ? .on : .off
         case #selector(toggleRemoteImages): item.state = pipeline?.allowsRemoteImages == true ? .on : .off
+        case #selector(performFindPanelAction): return layout == .preview && previewPane.validateMenuItem(item)
         default: break
         }
         return true
