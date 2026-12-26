@@ -134,7 +134,10 @@ import Testing
         for _ in 0..<400 where window.toolbar?.items.isEmpty != false { try await Task.sleep(for: .milliseconds(5)) }
         window.layoutIfNeeded()
         #expect(window.contentLayoutRect == area)
-        let control = try #require(window.toolbar?.items.last?.view as? NSSegmentedControl)
+        let control = try #require(window.toolbar?.items.last?.view?.subviews.first as? LayoutControl)
+        let hovered = control.trackingAreas.filter { $0.owner.map { "\(type(of: $0))" } == "NSToolTipManager" }
+        #expect(hovered.count == 3) // drawing the control ourselves loses the system's
+        #expect(control.toolTipTags.map { control.view(control, stringForToolTip: $0, point: .zero, userData: nil) } == ["Editor (⌘1)", "Split (⌘2)", "Preview (⌘3)"])
         #expect(control.selectedSegment == DocumentWindowController.Layout.preview.rawValue)
         control.selectedSegment = DocumentWindowController.Layout.split.rawValue
         control.sendAction(control.action, to: control.target)
