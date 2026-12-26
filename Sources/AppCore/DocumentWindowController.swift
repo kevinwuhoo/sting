@@ -178,8 +178,23 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     @objc func toggleSyncScrolling(_ sender: Any?) { sync?.isEnabled.toggle() }
     @objc func toggleRemoteImages(_ sender: Any?) { pipeline?.allowsRemoteImages.toggle() }
 
+    @objc func makeTextActualSize(_ sender: Any?) { TextSize.change(to: TextSize.actual) }
+    @objc func makeTextBigger(_ sender: Any?) { TextSize.change(to: TextSize.bigger) }
+    @objc func makeTextSmaller(_ sender: Any?) { TextSize.change(to: TextSize.smaller) }
+
+    func applyTextSize() {
+        guard let sync, let preview else { return editor.applyTextSize() } // the preview takes on the size when it is made
+        sync.keepPlace {
+            editor.applyTextSize()
+            preview.applyTextSize()
+        }
+    }
+
     public func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
+        case #selector(makeTextActualSize): return TextSize.current != TextSize.actual
+        case #selector(makeTextBigger): return TextSize.bigger != nil
+        case #selector(makeTextSmaller): return TextSize.smaller != nil
         case #selector(changeLayout): item.state = item.tag == layout.rawValue ? .on : .off
         case #selector(toggleOutline): item.state = showsOutline ? .on : .off
         case #selector(toggleSyncScrolling): item.state = sync?.isEnabled == true ? .on : .off

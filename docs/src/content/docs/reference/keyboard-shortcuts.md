@@ -92,7 +92,7 @@ These work in the source pane, but not in code blocks or frontmatter.
 
 ## View
 
-With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout.
+With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout, and ⌘0 turns a heading back into body text.
 
 | Action | Shortcut |
 |---|---|
@@ -100,6 +100,9 @@ With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout.
 | Split | ⌘2 |
 | Preview | ⌘3 |
 | Table of Contents | ⌃⌘S |
+| Actual Size | ⌘0 |
+| Make Text Bigger | ⌘+ |
+| Make Text Smaller | ⌘- |
 | Enter Full Screen | ⌃⌘F |
 
 ## App and window

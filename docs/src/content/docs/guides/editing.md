@@ -1,6 +1,6 @@
 ---
 title: Editing and preview
-description: Switch layouts, move around with the table of contents, sync scrolling, and find text.
+description: Switch layouts, change the text size, move around with the table of contents, sync scrolling, and find text.
 ---
 
 ## Choose a layout
@@ -16,6 +16,12 @@ Use the buttons in the toolbar, the **View** menu, or the keyboard:
 In Split, drag the divider to resize the panes.
 
 Sting follows the Light or Dark appearance set for your Mac.
+
+## Change the text size
+
+Press **⌘+** to make the text bigger, **⌘-** to make it smaller, and **⌘0** to go back to the normal size. The commands are also in the **View** menu.
+
+The size applies to the source and the preview, in every window, and Sting remembers it. In the preview, images and spacing grow and shrink with the text. You stay at the same place in the document.
 
 ## Move around with the table of contents
 

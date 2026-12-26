@@ -78,8 +78,9 @@ enum PreviewPage {
       // Whatever leaves a group that WebKit may skip is cut off. The style sheet gives such groups room up to the
       // edges of the window and 20 px above and below. One that is wider still, or that a float from an earlier
       // group makes narrower, becomes a plain one for good. WebKit reports a new size before it draws the group.
+      // One pixel more or less is only rounding, because the text size makes widths fractional.
       function loosen(groups) {
-        const bad = groups.filter(g => !g.className && (g.scrollWidth > g.clientWidth || g.offsetWidth < root.clientWidth));
+        const bad = groups.filter(g => !g.className && (g.scrollWidth > g.clientWidth + 1 || g.offsetWidth < root.clientWidth - 1));
         for (const g of bad) g.className = 'loose';
         return bad.length > 0;
       }
