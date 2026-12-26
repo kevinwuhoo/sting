@@ -116,18 +116,22 @@ import Testing
         // If the time grew with the square of the length, it would be seconds rather than milliseconds.
         let time = context.evaluateScript("""
             (part, name, n) => {
-              const text = part.repeat(Math.ceil(n / part.length)).slice(0, n), start = Date.now();
-              tokenize(text, name);
-              return Date.now() - start;
+              tokenize(part.repeat(Math.ceil(n / part.length)).slice(0, n), name);
             }
             """)!
+        // Processor time, because every suite runs at once.
+        func milliseconds(_ part: String, _ name: String) -> UInt64 {
+            let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+            time.call(withArguments: [part, name, 20_000])
+            return (clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1_000_000
+        }
         let marks = ["\"", "'", "`", "/", "\\", "#", "$", "<", "<<A ", "<<-A\n", "<<<A\n", "{", "(", "[", "*", "/*", "*/", "\"\"\"", "'''", "r#", "r#\"", "R\"a(", "$(", "${", "\\(", "#{",
                      "<a ", "<a b='", "</", "<!--", "&a", "@", "- ", "a:", "a: ", "a=", " ", "\t", "\n", "a", "A", "1", "1e", "1.", "é", "😀", "-", "=begin\n", "**", "[a](", ".", "!", "//", "--"]
         var parts = marks + ["\"\\\"", "'\"", "\"'`", "(/[", "(/a", "(/\\", "a\n\"", "\"${", "\"$(\"", "`${`", "/*\"", "<script>", "<script></script>", "<style>a", "/**/", "a {b:c"]
         for a in marks.prefix(12) { for b in marks.prefix(12) where a != b { parts.append(a + b + " ") } }
         for name in Set(CodeTokenizer.languages.values).sorted() {
             for part in parts {
-                let isFast = (1...4).contains { _ in time.call(withArguments: [part, name, 20_000]).toInt32() < 100 } // the Mac may be busy
+                let isFast = (1...3).contains { _ in milliseconds(part, name) < 100 }
                 #expect(isFast, "\(name): \(part)")
             }
             #expect(context.exception == nil)
