@@ -24,9 +24,15 @@ description: Where Sting slows down or behaves unexpectedly.
 - Diagrams and math formulas are shown as text.
 - Checkboxes can't be clicked, and nothing else can be edited there.
 
+## Printing
+
+- When a table continues on the next page, its header row isn't repeated there. In tables of more than 10,000 rows, a row can be split between two pages.
+- Very wide tables are printed small, and some words in them may be split over two lines.
+- An image from the web that takes longer than ten seconds to load is left out.
+
 ## Not available yet
 
-Sting can't print, export to PDF or HTML, or change the text size.
+Sting can't export to HTML or change the text size.
 
 ## Text mistaken for frontmatter
 

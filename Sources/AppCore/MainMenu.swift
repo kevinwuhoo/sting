@@ -31,6 +31,10 @@ import AppKit
             item("Revert to Saved", #selector(NSDocument.revertToSaved(_:))),
             .separator(),
             item("Convert to UTF-8", #selector(MarkdownDocument.convertToUTF8(_:))),
+            item("Export as PDF…", #selector(NSDocument.saveToPDF(_:))),
+            .separator(),
+            item("Page Setup…", #selector(NSDocument.runPageLayout(_:)), "P"),
+            item("Print…", #selector(NSDocument.printDocument(_:)), "p"),
         ])
 
         func find(_ title: String, _ action: NSTextFinder.Action, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {

@@ -1,9 +1,9 @@
 /// The page the preview loads once. After that only changed blocks are sent to it.
 enum PreviewPage {
-    static func html(nonce: String) -> String {
+    static func html(nonce: String, extraStyle: String) -> String {
         """
         <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">
-        <style nonce="\(nonce)">\(css)</style></head><body><main></main></body></html>
+        <style nonce="\(nonce)">\(css)\(extraStyle)</style></head><body><main></main></body></html>
         """
     }
 
