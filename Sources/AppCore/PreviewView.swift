@@ -15,6 +15,10 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     var onUserInput: () -> Void = {}
     /// WebKit's process died, and the page with it.
     var onCrash: () -> Void = {}
+    /// Whether any text in the page is selected.
+    private(set) var hasSelection = false
+    /// `NSTextFinder` asks for this, and offers to replace text without it.
+    public override var isEditable: Bool { false }
     var onOpenDocument: (URL) -> Void = { _ in }
 
     public init() {
@@ -39,6 +43,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     func loadPage(folder: URL?, allowsRemoteImages: Bool) async throws {
         files.folder = folder
         files.allowsRemoteImages = allowsRemoteImages
+        hasSelection = false
         pageLoad?.resume(throwing: CancellationError())
         try await withCheckedThrowingContinuation { continuation in
             pageLoad = continuation
@@ -98,6 +103,17 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         try await callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: Self.world)
     }
 
+    /// Selects the first match from the start of the selection on, so that a match stays while its text is typed.
+    func selectMatch(of text: String) async {
+        _ = try? await call("if (getSelection().rangeCount) getSelection().collapseToStart()")
+        if !text.isEmpty { _ = try? await find(text) }
+    }
+
+    func selectedText() async -> String? {
+        // The first is empty where the page is not laid out.
+        try? await call("const s = getSelection(); return s.toString() || (s.rangeCount ? s.getRangeAt(0).toString() : '')") as? String
+    }
+
     // MARK: User input
 
     public override func scrollWheel(with event: NSEvent) { onUserInput(); super.scrollWheel(with: event) }
@@ -109,8 +125,10 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         weak var view: PreviewView?
         init(_ view: PreviewView) { self.view = view }
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard let position = PreviewView.position(message.body) else { return }
-            view?.onScroll(position)
+            if let isSelected = message.body as? Bool {
+                view?.hasSelection = isSelected
+                if isSelected { view?.onUserInput() }
+            } else if let position = PreviewView.position(message.body) { view?.onScroll(position) }
         }
     }
 

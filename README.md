@@ -70,6 +70,7 @@ The parser notes each heading as it renders, so the list needs no parsing of its
 - **Changes made by other programs appear live**, unless you have unsaved edits. Then a bar offers to reload, and undo brings your edits back.
 - **The pane that follows glides.** The same lines have different heights in the two panes, so an exact follower lurches at every heading and code block. It trails by about an eighth of a second instead; jumps from the table of contents are immediate. `Glide.swift` explains the motion, and `scripts/bench.sh scroll` measures how even it is.
 - **The preview lays out only what is near the visible part.** Blocks sit in groups with stated heights, which the page measures before it scrolls to a group and otherwise when idle, so scroll sync and the scrollbar stay exact. A group whose content reaches outside it is always laid out, because WebKit would cut that content off.
+- **Find in the preview is the system's.** `NSTextFinder` provides the bar and WebKit the search, so there is no search code to maintain. The page only corrects the scroll position when a match lies where nothing has been measured yet.
 
 ## Comparing editors
 
