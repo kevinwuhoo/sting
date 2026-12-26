@@ -1,11 +1,11 @@
-# Markdown Editor
+# Sting
 
 A small, fast, native macOS editor for GitHub Flavored Markdown: highlighted source on the left, live preview on the right, scrolling together.
 
 Built for macOS 26 or later, but tested only on macOS 27 so far. Building needs Xcode 27. The only dependency is [swift-cmark](https://github.com/swiftlang/swift-cmark), GitHub's own parser.
 
 ```bash
-scripts/build-app.sh   # builds "build/Markdown Editor.app"
+scripts/build-app.sh   # builds "build/Sting.app"
 scripts/test.sh        # runs every test suite in parallel
 scripts/bench.sh       # release benchmarks; fails if anything is over budget
 ```

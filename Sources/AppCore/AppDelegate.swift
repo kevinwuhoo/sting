@@ -67,14 +67,14 @@ final class DocumentController: NSDocumentController {
     }
 }
 
-/// With MARKDOWN_EDITOR_TRACE_LAUNCH set, prints how long launch took and quits. Used by the benchmarks.
+/// With STING_TRACE_LAUNCH set, prints how long launch took and quits. Used by the benchmarks.
 @MainActor enum LaunchTrace {
     private static var windowDrawn: Double?
 
     static func windowWasDrawn() { if windowDrawn == nil { windowDrawn = sinceProcessStart() } }
 
     static func reportWhenReady() {
-        guard ProcessInfo.processInfo.environment["MARKDOWN_EDITOR_TRACE_LAUNCH"] != nil else { return }
+        guard ProcessInfo.processInfo.environment["STING_TRACE_LAUNCH"] != nil else { return }
         Task {
             @MainActor func isReady(_ window: NSWindow) -> Bool { (window.windowController as? DocumentWindowController)?.pipeline?.shownGeneration ?? -1 >= 0 }
             while !NSApp.windows.contains(where: isReady) { try? await Task.sleep(for: .milliseconds(1)) }

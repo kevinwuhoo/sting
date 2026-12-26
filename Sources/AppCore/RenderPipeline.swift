@@ -12,7 +12,7 @@ import os
     private let renderer = Renderer()
     private let source: () -> TextSnapshot?
     private let caretLine: () -> Int?
-    private let log = Logger(subsystem: "MarkdownEditor", category: "preview")
+    private let log = Logger(subsystem: "Sting", category: "preview")
 
     /// What the page currently holds.
     private(set) var shown = RenderedDocument.empty

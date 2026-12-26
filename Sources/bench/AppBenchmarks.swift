@@ -38,7 +38,7 @@ import TestCorpus
 
 /// Starts the real program repeatedly.
 @MainActor func runLaunchBenchmarks(_ report: Report) throws {
-    let program = URL(filePath: CommandLine.arguments[0]).deletingLastPathComponent().appending(path: "MarkdownEditor")
+    let program = URL(filePath: CommandLine.arguments[0]).deletingLastPathComponent().appending(path: "Sting")
     let file = FileManager.default.temporaryDirectory.appending(path: "bench-\(getpid()).md")
     try Data(Corpus.mixed(bytes: 20_000).utf8).write(to: file)
     defer { try? FileManager.default.removeItem(at: file) }
@@ -47,7 +47,7 @@ import TestCorpus
         let process = Process(), pipe = Pipe()
         process.executableURL = program
         process.arguments = [file.path(percentEncoded: false)]
-        process.environment = ProcessInfo.processInfo.environment.merging(["MARKDOWN_EDITOR_TRACE_LAUNCH": "1"]) { $1 }
+        process.environment = ProcessInfo.processInfo.environment.merging(["STING_TRACE_LAUNCH": "1"]) { $1 }
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
         try process.run()

@@ -2,7 +2,7 @@ import AppKit
 
 @MainActor enum MainMenu {
     static func make(recents: any NSMenuDelegate) -> NSMenu {
-        let name = "Markdown Editor"
+        let name = "Sting"
         let main = NSMenu()
 
         add(to: main, name, [

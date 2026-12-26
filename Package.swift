@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "MarkdownEditor",
+    name: "Sting",
     platforms: [.macOS(.v26)],
     dependencies: [
         // GitHub's own CommonMark + GFM parser (C). The only dependency; pinned on purpose.
@@ -20,7 +20,7 @@ let package = Package(
         .target(name: "DocumentIO"),
         // AppKit + WebKit. A library so that tests and benchmarks drive the real app.
         .target(name: "AppCore", dependencies: ["MarkdownCore", "SourceHighlighting", "DocumentIO"]),
-        .executableTarget(name: "MarkdownEditor", dependencies: ["AppCore"]),
+        .executableTarget(name: "Sting", dependencies: ["AppCore"]),
 
         .target(name: "TestCorpus"),
         .executableTarget(name: "bench", dependencies: ["AppCore", "MarkdownCore", "SourceHighlighting", "TestCorpus"]),
