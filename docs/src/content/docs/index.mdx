@@ -1,0 +1,23 @@
+---
+title: Markdown Editor
+description: User guide for Markdown Editor, a native macOS editor with live preview.
+template: splash
+hero:
+  tagline: A small, fast, native macOS editor for GitHub Flavored Markdown.
+  actions:
+    - text: Get started
+      link: /getting-started/
+      icon: right-arrow
+    - text: Keyboard shortcuts
+      link: /reference/keyboard-shortcuts/
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+<CardGrid>
+	<LinkCard title="Editing and preview" href="/guides/editing/" description="Layouts, synced scrolling, find and replace." />
+	<LinkCard title="Writing Markdown" href="/guides/writing-markdown/" description="Tables, task lists, alerts, footnotes and more." />
+	<LinkCard title="Images and links" href="/guides/images-and-links/" description="What loads, what opens, and what stays blocked." />
+	<LinkCard title="Files and saving" href="/guides/files/" description="Autosave, outside changes and text encodings." />
+</CardGrid>

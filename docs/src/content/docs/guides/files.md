@@ -1,0 +1,21 @@
+---
+title: Files and saving
+description: Autosave, changes from other programs, and text encodings.
+---
+
+## Saving
+
+Documents save automatically as you work. Press **⌘S** to save right away, or choose **File > Revert to Saved** to go back.
+
+## Changes made by other programs
+
+If another program changes a file you have open, the new text appears by itself. You can undo it like any other edit.
+
+If you have unsaved edits, yours stay. When you save, macOS tells you that another application changed the file and asks what to do.
+
+## Encodings and line endings
+
+A file keeps its text encoding and line endings when you save it. Anything unusual appears under the window's title, such as `Windows-1252` or `CRLF`.
+
+- **Mixed line endings** are saved as whichever kind the file used most.
+- **"Some characters can't be saved"** means that the file's encoding has no way to store something you typed, such as an emoji. Choose **File > Convert to UTF-8**, then save again.
