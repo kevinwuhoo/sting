@@ -20,7 +20,7 @@ description: Where Sting slows down or behaves unexpectedly.
 
 ## Preview
 
-- Code isn't colored by language.
+- **Code colors:** Sting recognizes the common parts of each language but doesn't fully understand it, so a color can be wrong here and there. Code without a language that Sting [knows](/guides/writing-markdown/#code-blocks) stays plain, as does a code block longer than 200,000 characters. In a very long line, only about the first 2,000 characters are colored.
 - Diagrams and math formulas are shown as text.
 - Checkboxes can't be clicked, and nothing else can be edited there.
 

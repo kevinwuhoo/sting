@@ -26,7 +26,9 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         configuration.userContentController.addUserScript(
             WKUserScript(source: PreviewPage.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.world))
         super.init(frame: .zero, configuration: configuration)
-        configuration.userContentController.add(ScrollMessages(self), contentWorld: Self.world, name: "scrolled")
+        for name in ["scrolled", "languages"] {
+            configuration.userContentController.add(Messages(self), contentWorld: Self.world, name: name)
+        }
         navigationDelegate = self
         underPageBackgroundColor = .textBackgroundColor
         setAccessibilityLabel("Preview")
@@ -105,10 +107,15 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     public override func keyDown(with event: NSEvent) { onUserInput(); super.keyDown(with: event) }
 
     /// The content controller retains its handlers, so it must not hold the view itself.
-    private final class ScrollMessages: NSObject, WKScriptMessageHandler {
+    private final class Messages: NSObject, WKScriptMessageHandler {
         weak var view: PreviewView?
         init(_ view: PreviewView) { self.view = view }
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "languages" {
+                guard (message.body as? [String])?.contains(where: { CodeTokenizer.language(named: $0) != nil }) == true else { return }
+                view?.evaluateJavaScript(CodeColors.script, in: nil, in: PreviewView.world)
+                return
+            }
             guard let position = PreviewView.position(message.body) else { return }
             view?.onScroll(position)
         }

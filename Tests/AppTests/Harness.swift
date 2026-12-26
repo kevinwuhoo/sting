@@ -76,12 +76,13 @@ final class MemoryDefaults: UserDefaults {
 
     func fullRender() -> RenderedDocument { TextSnapshot(copying: editor.text as NSString).withUTF8(GFMDialect().render) }
 
-    /// The page must hold exactly what a from-scratch render of the current text would give.
+    /// The page must hold exactly what a from-scratch render of the current text would give, apart from the colours
+    /// of code.
     func pageMatchesText() async throws -> Bool {
         let want = fullRender().blocks.map(\.html)
         return try await preview.call("""
             const want = html.map(preview.clean);
-            const have = preview.html();
+            const have = preview.html().map(h => h.replace(/<span class="code-\\w+">([^<]*)<\\/span>/g, '$1'));
             return want.length === have.length && want.every((h, i) => h === have[i]);
             """, ["html": want]) as? Bool ?? false
     }
