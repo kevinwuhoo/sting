@@ -1,11 +1,11 @@
-# Markdown Editor
+# Sting
 
 A small, fast, native macOS editor for GitHub Flavored Markdown: highlighted source on the left, live preview on the right, scrolling together.
 
 Built for macOS 26 or later, but tested only on macOS 27 so far. Building needs Xcode 27. The only dependency is [swift-cmark](https://github.com/swiftlang/swift-cmark), GitHub's own parser.
 
 ```bash
-scripts/build-app.sh   # builds "build/Markdown Editor.app"
+scripts/build-app.sh   # builds "build/Sting.app"
 scripts/test.sh        # runs every test suite in parallel
 scripts/bench.sh       # release benchmarks; fails if anything is over budget
 ```
@@ -40,10 +40,11 @@ One full render runs at a time, always from the newest text, so slow documents r
 - **The Format menu** toggles bold, links, headings, lists, quotes, GitHub's callouts and code blocks. GFM rejects marks between a word and punctuation, so there the formatting grows to the whole word. Task items cannot hold headings, so a heading and a task box replace each other.
 - **A formatting bar** appears over text selected with the mouse. Text and the six headings are in its menu, everything else is a button, and pressing a lit button takes the format off. It takes two rows where the pane is narrow. Format > Show Formatting Bar on Selection turns it off. Escape, typing or scrolling away hides it. It is a subview of the text view, so it cannot take the keyboard.
 - **`/`** at the start of an empty line, list item or quote opens a menu of what can go there: headings, lists, tables, code blocks, quotes, callouts, dividers, images and collapsible sections. Typing filters it, the arrow keys, Return, Tab and the mouse choose, and Escape leaves the slash as text. Empty lines are added where GFM would otherwise mix the new block with the text around it. After other text a slash is just a slash. Format > Show Insert Menu After Typing / turns it off.
+- **Tables:** Tab and Shift-Tab move between cells, and Return moves down. Both add a row at the end; Return in an empty last row removes it and leaves the table. Every move lines the columns up, unless the table is wider than 120 characters or longer than 2,000 rows. Right-click a cell, or use Format > Table, to insert, move, delete and align rows and columns. The + buttons that appear over a table add a row or column at its end; Format > Show + Buttons at Tables turns them off.
 
 None of this applies in code blocks or frontmatter. Format > Complete Lists and Pairs While Typing turns off all but the menus and the bar. Numbers below a new item are not updated: GFM only looks at a list's first number, and leaving them alone keeps edits small.
 
-The text changes are pure functions in `MarkdownEdits.swift`, `TypingAssistance.swift` and `InsertMenu.swift`.
+The text changes are pure functions in `MarkdownEdits.swift`, `TypingAssistance.swift`, `InsertMenu.swift` and `TableEdits.swift`.
 
 ## Frontmatter
 
@@ -76,7 +77,7 @@ scripts/compare/compare.py --sizes 10MB --editors ours,zed --measure cold,type
 scripts/compare/test_compare.py                 # tests that need no window
 ```
 
-This measures Markdown Editor, Zed, VS Code, Obsidian, TextEdit, Clearly, MarkEdit and MiaoYan in real windows, leaving out any that are not installed. The last three may also be in `build/compare/apps` instead. Clearly shows either text or preview, so each is measured by itself; MarkEdit has no preview without an extension. **It takes keyboard focus**, so leave the Mac alone. It waits until you have not typed for 8 seconds, quits the editor it is testing if you press a key, and stops after three interruptions. Your terminal needs Screen Recording and Accessibility permission.
+This measures Sting, Zed, VS Code, Obsidian, TextEdit, Clearly, MarkEdit and MiaoYan in real windows, leaving out any that are not installed. The last three may also be in `build/compare/apps` instead. Clearly shows either text or preview, so each is measured by itself; MarkEdit has no preview without an extension. **It takes keyboard focus**, so leave the Mac alone. It waits until you have not typed for 8 seconds, quits the editor it is testing if you press a key, and stops after three interruptions. Your terminal needs Screen Recording and Accessibility permission.
 
 - **Method.** Each round runs every combination once, in a random order from a printed seed (`--seed` repeats it). Results are medians with a 95% interval; overlapping intervals are a tie, and fewer than 6 runs get no verdict. Typing counts each session once, because keys within a session are not independent.
 - **Over the limit.** A pane that does not show the document 12 seconds after launch (30 above 2 MB), or a key that does not show within 15 seconds, counts as slower than any time. After such a key that pane is not timed again in the session, so its remaining keys count the same; the other pane goes on. A typing session in which the editor shows no window in time, or hangs, counts as slow throughout. Runs that failed for another reason, such as a crash, are left out. Every editor is brought to the front at launch, as Finder would do. Every run compares the preview with its picture from the checked window, so an empty or missing pane never counts as ready. The summary lists all these cases.
@@ -91,5 +92,6 @@ This measures Markdown Editor, Zed, VS Code, Obsidian, TextEdit, Clearly, MarkEd
 - A single huge block, such as a 1 MB table, takes half a second or more to refresh in the preview. Typing stays fast.
 - A text that opens with `---`, then a line such as `Note: this`, and has another `---` within 500 lines is taken for frontmatter. It is shown, but not as Markdown.
 - The Format menu works line by line, so it does not recognise bold text that continues on the next line.
-- Typing help does not see a quote on the same line as its list marker, or in a list nested two levels deep, so `/` opens no menu there.
+- Typing help does not see a quote on the same line as its list marker, or in a list nested two levels deep, so `/` opens no menu there. Nor does it work on a table that starts right after two list markers.
+- Lining up table columns counts Chinese, Japanese and Korean characters and emoji as two columns, which their fonts only roughly keep to.
 - Typing help recognises code inside quotes and lists by looking at most 1,000 lines up, so it can apply far down a longer block.

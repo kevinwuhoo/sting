@@ -19,10 +19,13 @@ import Testing
     private func drag(_ location: Int, _ length: Int, _ h: Harness) { h.select(location, length); h.editor.textView.selectionMade() }
     private func pause() async throws { try await Task.sleep(for: .seconds(SourceTextView.barDelay * 2)) }
 
-    init() { SourceTextView.showsBar = true } // in the test program's own settings
+    init() {
+        useOwnSettings()
+        SourceTextView.showsBar = true
+    }
 
     @Test func canBeTurnedOff() {
-        UserDefaults.standard.removeObject(forKey: "hidesFormatBar")
+        SourceTextView.defaults.removeObject(forKey: "hidesFormatBar")
         defer { SourceTextView.showsBar = true }
         let view = EditorView().textView, item = NSMenuItem(title: "", action: #selector(SourceTextView.toggleBar(_:)), keyEquivalent: "")
         #expect(SourceTextView.showsBar && view.validateMenuItem(item) && item.state == .on)

@@ -199,7 +199,7 @@ class Profiles(Folder):
         library, work, user = self.work / "Library", self.work / "run", self.work / "folders"
         mine = [library / "Preferences/local.compare.ours.plist", library / "Caches/local.compare.textedit/x", work / "ours/state/doc.md",
                 user / "T/local.compare.textedit.savedState/window_1.data", user / "C/com.apple.WebKit.GPU+local.compare.ours/x"]
-        others = [library / "Preferences/local.markdown-editor.plist", library / "Caches/abnerworks.Typora/x", user / "C/local.markdown-editor/x"]
+        others = [library / "Preferences/local.sting.plist", library / "Caches/abnerworks.Typora/x", user / "C/local.sting/x"]
         for f in mine + others:
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text("x")
@@ -272,14 +272,14 @@ class Running(Folder):
 
     def test_summary(self):
         text = c.summarize(self.go(FakeDriver(), "launch,cold,type", rounds=6, sessions=6))
-        self.assertIn("| Markdown Editor | 200 ms (200–200) | 210 ms (210–210) | over the limit (over the limit–over the limit) | 75 MB (75–75) | 6 |", text)
+        self.assertIn("| Sting | 200 ms (200–200) | 210 ms (210–210) | over the limit (over the limit–over the limit) | 75 MB (75–75) | 6 |", text)
         self.assertIn("| TextEdit | 200 ms (200–200) tie | 210 ms (210–210) tie | none | 75 MB (75–75) tie | 6 |", text)
         self.assertIn("- TextEdit: app 50, helper 25", text)
         self.assertIn("own files not cached", text)
         self.assertIn("| TextEdit | 10 ms (10–10) tie | none | over the limit (over the limit–over the limit) tie | none | 6 |", text)
         self.assertIn("- Zed: not measured, not installed", text)
 
-        self.assertIn("- Markdown Editor, 20KB launch: over the limit, because its preview did not show the document in time; look at the picture (6x)", text)
+        self.assertIn("- Sting, 20KB launch: over the limit, because its preview did not show the document in time; look at the picture (6x)", text)
         self.assertNotIn("TextEdit, 20KB launch: over", text)
 
     def test_slow_sessions_count_as_slow(self):
@@ -300,9 +300,9 @@ class Running(Folder):
             if r["editor"] == "textedit" and r["measure"] == "type":
                 r.update(missing=["source"], source=[None, None], reason="no window appeared")
         problems = c.summarize(records).split("## Problems")[1]
-        for line in ("Markdown Editor, 20KB type: over the limit, because a key did not show in its source in time, or that kept changing (1x)",
-                     "Markdown Editor, 20KB type: over the limit, because a key did not show in its preview in time, or that kept changing (1x)",
-                     "Markdown Editor, 20KB launch: over the limit, because its preview was still changing at the end (1x)",
+        for line in ("Sting, 20KB type: over the limit, because a key did not show in its source in time, or that kept changing (1x)",
+                     "Sting, 20KB type: over the limit, because a key did not show in its preview in time, or that kept changing (1x)",
+                     "Sting, 20KB launch: over the limit, because its preview was still changing at the end (1x)",
                      "TextEdit, 20KB type: over the limit, because no window appeared (1x)",
                      "TextEdit, 20KB launch: over the limit, because its source was still changing at the end (1x)"):
             self.assertIn(line, problems)

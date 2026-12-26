@@ -67,6 +67,8 @@ private func outline(_ text: String) -> String {
 }
 
 @MainActor @Suite(.serialized) struct AssistanceTests {
+    init() { useOwnSettings() }
+
     @Test(arguments: [
         ("- a|", "⏎", "- a\n- |"),
         ("* a| b", "⏎", "* a\n* |b"),

@@ -162,8 +162,8 @@ final class FormatBar: NSView {
 extension SourceTextView {
     private static let barKey = "hidesFormatBar"
     static var showsBar: Bool {
-        get { !UserDefaults.standard.bool(forKey: barKey) }
-        set { UserDefaults.standard.set(!newValue, forKey: barKey) }
+        get { !defaults.bool(forKey: barKey) }
+        set { defaults.set(!newValue, forKey: barKey) }
     }
     /// Long enough that a third click does not make it flicker.
     static let barDelay = 0.2
@@ -200,6 +200,7 @@ extension SourceTextView {
         isBarDue = false
         guard window?.firstResponder === self, isEditable, !hasMarkedText(), !isWritingToolsActive, let now = selectedDraft?.activeFormats() else { return }
         bar.update(now.formats, available: now.available)
+        hideTableButtons()
         bar.isHidden = false
         placeBar()
     }

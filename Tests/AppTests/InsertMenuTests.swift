@@ -5,7 +5,10 @@ import Testing
 @testable import AppCore
 
 @MainActor @Suite(.serialized) struct InsertMenuTests {
-    init() { SourceTextView.showsInsertMenu = true } // in the test program's own settings
+    init() {
+        useOwnSettings()
+        SourceTextView.showsInsertMenu = true
+    }
 
     /// `|` is the caret, right after the slash. `‹›` in the result is the selection.
     private func editor(_ marked: String) -> EditorView {
@@ -47,8 +50,8 @@ import Testing
         ("/|", .format(.quote), "> |"), ("- /|", .format(.quote), "- > |"), ("/|\nb", .format(.quote), "> |\n\nb"), ("/|\n> b", .format(.quote), "> |\n\n> b"),
         ("/|", .format(.tip), "> [!TIP]\n> |"), ("a\n/|\nb", .format(.note), "a\n\n> [!NOTE]\n> |\n\nb"),
         ("/|\nb", .format(.codeBlock), "```\n|\n```\nb"), ("- /|", .format(.codeBlock), "- ```\n  |\n  ```"), ("> 1. /|", .format(.codeBlock), "> 1. ```\n>    |\n>    ```"),
-        ("/|", .table, "| ‹Column 1› | Column 2 |\n| --- | --- |\n|  |  |\n|  |  |"), ("-   /|", .table, "-   | ‹Column 1› | Column 2 |\n    | --- | --- |\n    |  |  |\n    |  |  |"),
-        ("> [!NOTE]\n> /|\n> b", .table, "> [!NOTE]\n>\n> | ‹Column 1› | Column 2 |\n> | --- | --- |\n> |  |  |\n> |  |  |\n>\n> b"),
+        ("/|", .table, "| ‹Column 1› | Column 2 |\n| -------- | -------- |\n|          |          |\n|          |          |"), ("-   /|", .table, "-   | ‹Column 1› | Column 2 |\n    | -------- | -------- |\n    |          |          |\n    |          |          |"),
+        ("> [!NOTE]\n> /|\n> b", .table, "> [!NOTE]\n>\n> | ‹Column 1› | Column 2 |\n> | -------- | -------- |\n> |          |          |\n> |          |          |\n>\n> b"),
         ("a\n/|", .divider, "a\n\n---\n|"), ("/|", .divider, "***\n|"), ("a\n\n- /|", .divider, "a\n\n- ***\n  |"),
         ("a\n/|\nb", .image, "a\n\n![](|)\n\nb"), ("/|\n---\nb", .image, "![](|)\n\n---\nb"), ("- [x] /|", .image, "- [x] ![](|)"), ("- > a\n  > /|", .divider, "- > a\n  >\n  > ---\n  > |"), ("* /|", .divider, "* ---\n  |"),
         ("- a\n  - b\n    > c\n    /|", .image, "- a\n  - b\n    > c\n\n    ![](|)"), ("> # a\n/|", .format(.note), "> # a\n\n> [!NOTE]\n> |"), ("> ---\n/|", .format(.quote), "> ---\n\n> |"),
