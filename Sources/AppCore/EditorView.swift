@@ -160,6 +160,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     /// Covers typing, clicking and Find. `scrollRangeToVisible` would be no use as a signal, because TextKit also
     /// calls it while refining layout.
     public func textViewDidChangeSelection(_ notification: Notification) {
+        textView.hideBar()
         if !isLoading, !isUpdating { userWillScroll() }
     }
 
@@ -228,6 +229,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
     @objc private func didScroll() {
         colorVisibleLines()
+        textView.barDidScroll()
         onScroll()
     }
 
@@ -242,6 +244,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
     /// TextKit refines its height estimates in the background, which would let a synced position drift.
     @objc private func heightChanged() {
+        if textView.isBarVisible { DispatchQueue.main.async { [weak self] in self?.textView.placeBar() } }
         guard heldLine != nil, glideLink == nil else { return }
         DispatchQueue.main.async { [weak self] in // not during layout, which is when this arrives
             guard let self, let heldLine, glideLink == nil else { return }
@@ -367,6 +370,8 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 public final class SourceTextView: NSTextView {
     fileprivate var onUserInput: () -> Void = {}
     fileprivate var beforeDrawing: () -> Void = {}
+    var formatBar: FormatBar?
+    var isBarDue = false
 
     public override func viewWillDraw() {
         beforeDrawing()
@@ -374,7 +379,32 @@ public final class SourceTextView: NSTextView {
     }
 
     public override func keyDown(with event: NSEvent) { onUserInput(); super.keyDown(with: event) }
-    public override func mouseDown(with event: NSEvent) { onUserInput(); super.mouseDown(with: event) }
+    public override func mouseDown(with event: NSEvent) {
+        onUserInput()
+        hideBar()
+        super.mouseDown(with: event) // returns when the button is released
+        selectionMade()
+    }
+
+    public override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) { hideBar(); super.willOpenMenu(menu, with: event) }
+    public override func resignFirstResponder() -> Bool { hideBar(); return super.resignFirstResponder() }
+
+    public override func doCommand(by selector: Selector) {
+        if selector == #selector(cancelOperation(_:)), isBarVisible || isBarDue { return hideBar() }
+        super.doCommand(by: selector)
+    }
+
+    /// `NSTextView` leaves its subviews out, so VoiceOver would not find the bar.
+    public override func accessibilityChildren() -> [Any]? {
+        guard isBarVisible, let formatBar else { return super.accessibilityChildren() }
+        return (super.accessibilityChildren() ?? []) + [formatBar]
+    }
+
+    /// `NSTextView` sets its own pointer even over a subview.
+    public override func mouseMoved(with event: NSEvent) {
+        if isBarVisible, let bar = formatBar, bar.frame.contains(convert(event.locationInWindow, from: nil)) { return NSCursor.arrow.set() }
+        super.mouseMoved(with: event)
+    }
     public override func performFindPanelAction(_ sender: Any?) { onUserInput(); super.performFindPanelAction(sender) }
 
     /// Cleans up line endings before AppKit starts the paste, so that rectangular selections and undo work as usual.

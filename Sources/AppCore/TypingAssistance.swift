@@ -93,7 +93,7 @@ extension Draft {
 
     private func wrapping(_ c: UInt16) -> TextChange? {
         guard let closer = Self.closers[c] else { return nil }
-        var draft = self, segments = segments()
+        var draft = self, segments = segments(asTyped: true)
         guard !segments.isEmpty else { return nil }
         if c != closer || c == 34 { // brackets and quotes go around the whole selection, the others around each line
             for i in selections.indices.reversed() {
@@ -153,7 +153,14 @@ extension SourceTextView {
     @objc func toggleCompletion(_ sender: Any?) { Self.completes.toggle() }
     @objc func applyFormat(_ sender: NSMenuItem) { if let format = Format(rawValue: sender.tag) { apply(format) } }
 
-    func apply(_ format: Format) { edit { $0.toggling(format) } }
+    func apply(_ format: Format) { applyKeepingBar { $0.toggling(format) } }
+    func turn(into format: Format) { applyKeepingBar { $0.turning(into: format) } }
+
+    private func applyKeepingBar(_ command: (Draft) -> TextChange?) {
+        let wasVisible = isBarVisible
+        edit(command)
+        if wasVisible { hideBar(); showBar() }
+    }
 
     public override func insertText(_ string: Any, replacementRange: NSRange) {
         if replacementRange.location == NSNotFound, let s = string as? String, s.utf16.count == 1, let c = s.utf16.first,
@@ -177,6 +184,7 @@ extension SourceTextView {
     public override func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(toggleCompletion(_:)): item.state = Self.completes ? .on : .off; return true
+        case #selector(toggleBar(_:)): item.state = Self.showsBar ? .on : .off; return true
         case #selector(applyFormat(_:)): return isEditable && !hasMarkedText()
         default: return super.validateMenuItem(item)
         }
@@ -192,7 +200,8 @@ extension SourceTextView {
 
     /// Makes the change as one undo step. False when there is none to make.
     @discardableResult private func edit(_ command: (Draft) -> TextChange?) -> Bool {
-        guard isEditable, !hasMarkedText(), let storage = textStorage, let change = change(command)?.joined(in: storage.mutableString) else { return false }
+        guard isEditable, !hasMarkedText(), let storage = textStorage, let steps = change(command) else { return false }
+        let change = steps.joined(in: storage.mutableString), anchor = steps.edits.isEmpty ? nil : anchor(movedBy: steps.edits)
         if !change.edits.isEmpty {
             breakUndoCoalescing()
             guard shouldChangeText(inRanges: change.edits.map { NSValue(range: $0.range) }, replacementStrings: change.edits.map(\.text)) else { return true }
@@ -205,7 +214,30 @@ extension SourceTextView {
             breakUndoCoalescing()
         }
         selectedRanges = change.selections.map { NSValue(range: $0) }
-        scrollRangeToVisible(selectedRange())
+        if let anchor, selectedRange().length > 0 { hold(anchor) } else { scrollRangeToVisible(selectedRange()) }
         return true
+    }
+
+    /// The text at the top of the view: where it will be after the edits, and how far it is above the edge.
+    /// Nil when nothing selected is in view, which is when the view should move.
+    private func anchor(movedBy edits: [TextChange.Edit]) -> (location: Int, above: CGFloat)? {
+        guard selectedRange().length > 0, let layoutManager, let textContainer else { return nil }
+        let view = visibleRect.offsetBy(dx: -textContainerOrigin.x, dy: -textContainerOrigin.y)
+        let glyphs = layoutManager.glyphRange(forBoundingRect: view, in: textContainer)
+        let shown = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        guard glyphs.length > 0, selectedRanges.contains(where: { NSIntersectionRange($0.rangeValue, shown).length > 0 }) else { return nil }
+        let moved = edits.prefix { $0.range.upperBound <= shown.location }.reduce(0) { $0 + $1.text.utf16.count - $1.range.length }
+        return (shown.location + moved, view.minY - layoutManager.lineFragmentRect(forGlyphAt: glyphs.location, effectiveRange: nil).minY)
+    }
+
+    /// Keeps the text still. Heights above are estimates until TextKit looks there, so look until they stop changing.
+    private func hold(_ anchor: (location: Int, above: CGFloat)) {
+        guard let layoutManager, anchor.location < string.utf16.count else { return }
+        for _ in 0..<5 {
+            let row = layoutManager.lineFragmentRect(forGlyphAt: layoutManager.glyphIndexForCharacter(at: anchor.location), effectiveRange: nil)
+            let y = min(max(0, row.minY + textContainerOrigin.y + anchor.above), max(0, frame.height - visibleRect.height))
+            if abs(visibleRect.minY - y) < 0.5 { return }
+            scroll(NSPoint(x: visibleRect.minX, y: y))
+        }
     }
 }

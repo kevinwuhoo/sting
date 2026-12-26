@@ -38,6 +38,7 @@ One full render runs at a time, always from the newest text, so slow documents r
 - **`*` `_` `` ` `` `~` `[` `(` `"`** wrap a selection. Without one, brackets, backticks and quotes also insert their closing half. `*`, `_` and `~` do not, because before a word they are often meant literally: `~5`, `*.md`, `_id`, `**kwargs`.
 - **Links:** `[` over selected text gives `[text](|)` with the caret where the address goes, and pasting a web or mail address over selected text links it. In code or inside another link, both do the ordinary thing, and pasting an address over an address replaces it.
 - **The Format menu** toggles bold, links, headings, lists and quotes. GFM rejects marks between a word and punctuation, so there the formatting grows to the whole word. Task items cannot hold headings, so a heading and a task box replace each other.
+- **A formatting bar** appears over text selected with the mouse. Format > Show Formatting Bar on Selection turns it off. Escape, typing or scrolling away hides it. It is a subview of the text view, so it cannot take the keyboard.
 
 None of this applies in code blocks or frontmatter. Format > Complete Lists and Pairs While Typing turns off all but the menu commands. Numbers below a new item are not updated: GFM only looks at a list's first number, and leaving them alone keeps edits small.
 

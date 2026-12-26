@@ -143,6 +143,7 @@ struct LineHead {
     private(set) var isBlank = false
     /// Not a paragraph line, so it cannot continue the paragraph above.
     private(set) var startsBlock = false
+    private(set) var isRule = false
 
     /// Reads at most `depth` quote marks. Any more count as text.
     init(_ u: Units, depth limit: Int = .max) {
@@ -162,7 +163,7 @@ struct LineHead {
         guard i < u.count else { isBlank = true; return }
 
         let c = u[i]
-        let isRule = [42, 45, 95].contains(c) && u[i...].allSatisfy { $0 == c || $0.isBlank } && u[i...].count { $0 == c } > 2
+        isRule = [42, 45, 95].contains(c) && u[i...].allSatisfy { $0 == c || $0.isBlank } && u[i...].count { $0 == c } > 2
         startsBlock = isRule || c == 35 || c == 62 || u[i...].starts(with: [96, 96, 96]) || u[i...].starts(with: [126, 126, 126])
         guard !isRule else { return }
 
@@ -365,9 +366,12 @@ extension Draft {
     /// Whether the line is in a code block inside a quote or list item, or in an indented one.
     ///
     /// Reads down to the line from the last one that certainly starts a new block, or from 1,000 lines above.
-    func isInnerCode(_ line: Int) -> Bool {
-        var first = line
-        while first > max(index.frontmatterLineCount, line - 1_000) {
+    func isInnerCode(_ line: Int) -> Bool { innerCode(line...line).contains(line) }
+
+    /// All such lines, read in one go.
+    private func innerCode(_ lines: ClosedRange<Int>) -> Set<Int> {
+        var first = lines.lowerBound
+        while first > max(index.frontmatterLineCount, lines.lowerBound - 1_000) {
             let h = head(first)
             if index.isProse(first), h.depth == 0, h.marker == nil, h.column == 0, !h.isBlank, head(first - 1).isBlank { break }
             first -= 1
@@ -375,35 +379,173 @@ extension Draft {
         var depth = 0, inText = false
         var items: [Int] = [] // the content columns of the open list items
         var fence: (char: UInt16, count: Int, column: Int)?
-        for l in first...line {
+        var code: Set<Int> = []
+        for l in first...lines.upperBound {
             let u = units(l)
             if let open = fence {
                 let h = LineHead(u, depth: depth)
                 if h.depth == depth, h.isBlank || h.column >= open.column {
                     let run = u[h.indent...].prefix { $0 == open.char }.count
                     if run >= open.count, h.column < open.column + 4, u[(h.indent + run)...].allSatisfy(\.isBlank) { fence = nil }
-                    if l == line { return true }
+                    code.insert(l)
                     continue
                 }
                 fence = nil
             }
             let h = LineHead(u)
             if h.depth != depth { (depth, inText, items) = (h.depth, inText && h.depth < depth, []) } // text may go on without its quote mark
-            if h.isBlank, l < line { inText = false; continue }
+            if h.isBlank {
+                if !inText, h.column >= (items.last { $0 <= h.column } ?? 0) + 4 { code.insert(l) }
+                inText = false
+                continue
+            }
             while let last = items.last, h.column < last { items.removeLast() }
             if h.column >= (items.last ?? 0) + 4 { // code, unless it continues a paragraph
-                if l == line { return !inText }
+                if !inText { code.insert(l) }
                 continue
             }
             if h.marker != nil { items.append(h.contentColumn) }
             let text = u[h.body...], run = text.prefix { $0 == text.first }.count
             if let c = text.first, c == 96 || c == 126, run >= 3, c == 126 || !text.dropFirst(run).contains(96) {
                 fence = (c, run, items.last ?? 0)
-                if l == line { return true }
+                code.insert(l)
             }
             inText = !text.isEmpty && fence == nil && (h.marker != nil || !h.startsBlock)
         }
+        return code
+    }
+}
+
+// MARK: - Lines that are not plain text
+
+extension Draft {
+    struct Blocks {
+        /// Code that the line index does not see.
+        var code: Set<Int> = []
+        /// Rules, the lines under headings and table heads, and link definitions. Any mark would break them.
+        var signs: Set<Int> = []
+        var tableRows: Set<Int> = []
+        var html: Set<Int> = []
+        /// Headings with a line below them, with that line, and the line under a table's head.
+        var underlined: Set<Int> = []
+
+        func isText(_ line: Int) -> Bool { !code.contains(line) && !signs.contains(line) && !html.contains(line) }
+    }
+
+    /// What the selected lines are, read the way GFM does. Lines around them can be in it too.
+    func blocks() -> Blocks {
+        var blocks = Blocks()
+        // Selections far apart are read on their own.
+        var runs: [ClosedRange<Int>] = []
+        for lines in selections.map(lines).sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            if let last = runs.last, lines.lowerBound - last.upperBound < 1_000 {
+                runs[runs.count - 1] = last.lowerBound...max(last.upperBound, lines.upperBound)
+            } else {
+                runs.append(lines)
+            }
+        }
+        for run in runs { read(run, into: &blocks) }
+        return blocks
+    }
+
+    private func read(_ lines: ClosedRange<Int>, into blocks: inout Blocks) {
+        var line = lines.lowerBound
+        while line > max(0, lines.lowerBound - 1_000), index.isProse(line - 1), !head(line - 1).isBlank { line -= 1 }
+        blocks.code.formUnion(innerCode(line...lines.upperBound))
+        var start = line, depth = 0, inTable = false, inHTML = false // `start` is the paragraph's
+        while line < min(index.count, lines.upperBound + 1_000) {
+            defer { line += 1 }
+            let u = units(line), h = head(line)
+            if h.isBlank || !index.isProse(line) || blocks.code.contains(line) {
+                if line > lines.upperBound { return }
+                (start, inTable, inHTML) = (line + 1, false, false)
+                continue
+            }
+            if h.depth != depth {
+                if h.depth > depth { start = line }
+                (depth, inTable, inHTML) = (h.depth, false, false)
+            }
+            if inHTML { blocks.html.insert(line); continue }
+            let text = u[h.body...], sign = u[u.trimmed(h.indent..<u.count)]
+            if line > start, sign.allSatisfy({ $0 == 45 }) || sign.allSatisfy({ $0 == 61 }), !inTable {
+                blocks.signs.insert(line)
+                blocks.underlined.formUnion(start...line)
+                start = line + 1
+            } else if h.isRule {
+                if line > lines.upperBound { return }
+                blocks.signs.insert(line)
+                (start, inTable) = (line + 1, false)
+            } else if let ends = Self.startsHTML(text, inParagraph: line > start || inTable) {
+                blocks.html.insert(line)
+                (start, inTable, inHTML) = (line + 1, false, !ends)
+            } else if inTable, h.marker == nil, !h.startsBlock {
+                blocks.tableRows.insert(line)
+            } else if isTableHead(line) {
+                blocks.tableRows.insert(line)
+                blocks.signs.insert(line + 1)
+                blocks.underlined.insert(line + 1)
+                line += 1
+                (start, inTable) = (line + 1, true)
+            } else if line == start || h.marker != nil, Self.isDefinition(text) {
+                blocks.signs.insert(line)
+                start = line + 1
+            } else if h.marker != nil || h.startsBlock {
+                if line > lines.upperBound { return }
+                (start, inTable) = (line + 1, false) // nothing below underlines an item or heading
+            }
+        }
+    }
+
+    /// `[label]: address "title"`, but not a footnote, which holds text.
+    private static func isDefinition(_ text: ArraySlice<UInt16>) -> Bool {
+        guard text.first == 91, text.dropFirst().first != 94, let end = text.firstIndex(of: 93), end + 1 < text.endIndex, text[end + 1] == 58,
+              !text[(text.startIndex + 1)..<end].allSatisfy(\.isBlank) else { return false }
+        let address = text[(end + 2)...].drop(while: \.isBlank), title = address.drop { !$0.isBlank }.drop(while: \.isBlank)
+        return !address.isEmpty && (title.first.map { [34, 39, 40].contains($0) } ?? true)
+    }
+
+    private static let blockTags: Set<String> = ["address", "article", "aside", "blockquote", "body", "center", "dd", "details", "dialog", "dir", "div", "dl", "dt",
+        "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr", "html", "iframe", "legend", "li", "link",
+        "main", "menu", "nav", "ol", "optgroup", "option", "p", "param", "pre", "script", "section", "style", "summary", "table", "tbody", "td", "textarea", "tfoot",
+        "th", "thead", "title", "tr", "track", "ul"]
+
+    /// Nil when the line starts no HTML block, and otherwise whether the block ends with the line.
+    private static func startsHTML(_ text: ArraySlice<UInt16>, inParagraph: Bool) -> Bool? {
+        guard text.first == 60, let next = text.dropFirst().first else { return nil }
+        if next == 33 || next == 63 { return text.dropFirst(2).contains(62) }
+        let name = text.dropFirst(next == 47 ? 2 : 1).prefix { $0 < 128 && $0.isWord }
+        guard let first = name.first, first > 64 else { return nil }
+        let after = text[name.endIndex...].first ?? 32
+        if blockTags.contains(String(decoding: name, as: UTF16.self).lowercased()), after.isBlank || after == 62 || after == 47 { return false }
+        // Any other tag only when it has the line to itself.
+        guard !inParagraph, after.isBlank || after == 62 || after == 47 || after == 45, let end = text.firstIndex(of: 62), text[(end + 1)...].allSatisfy(\.isBlank) else { return nil }
         return false
+    }
+
+    /// The text between a table row's bars.
+    private func cells(_ line: Int) -> [Range<Int>] {
+        let u = units(line), all = u.trimmed(head(line).body..<u.count)
+        var cells: [Range<Int>] = [], start = all.lowerBound, isEscaped = false
+        for i in all {
+            if u[i] == 124, !isEscaped {
+                if i > all.lowerBound { cells.append(u.trimmed(start..<i)) }
+                start = i + 1
+            }
+            isEscaped = u[i] == 92 && !isEscaped
+        }
+        if start < all.upperBound { cells.append(u.trimmed(start..<all.upperBound)) }
+        return cells
+    }
+
+    private func isTableHead(_ line: Int) -> Bool {
+        guard line + 1 < index.count, index.isProse(line), index.isProse(line + 1) else { return false }
+        let below = units(line + 1), body = head(line + 1).body
+        guard below[body...].contains(124), below[body...].allSatisfy({ $0.isBlank || [45, 58, 124].contains($0) }), head(line).depth == head(line + 1).depth else { return false }
+        let marks = cells(line + 1)
+        return marks.count == cells(line).count && marks.allSatisfy { cell in
+            let dashes = below[cell].trimmingPrefix([58]).drop { $0 == 45 }
+            return below[cell].contains(45) && (dashes.isEmpty || dashes.elementsEqual([58]))
+        }
     }
 }
 
@@ -430,13 +572,14 @@ extension Draft {
         case .bulleted, .numbered, .task: draft.toggleList(format)
         case .quote: draft.toggleQuote()
         }
+        if [.bulleted, .numbered, .task].contains(format) { draft.keepTablesApart(below: selectedLines) }
         return draft.change(movesCaret: true)
     }
 
     /// Selected lines with text, or the caret's line even when it is empty.
     private var formattedLines: [Int] {
-        let lines = selectedLines.filter(index.isProse)
-        return lines.count == 1 ? lines : lines.filter { !head($0).isBlank }
+        let blocks = blocks(), selected = selectedLines, lines = selected.filter { index.isProse($0) && !blocks.code.contains($0) && !blocks.html.contains($0) && !blocks.tableRows.contains($0) }
+        return selected.count == 1 ? lines : lines.filter { !head($0).isBlank && !blocks.signs.contains($0) }
     }
 
     private mutating func toggleHeading(_ level: Int) {
@@ -461,7 +604,17 @@ extension Draft {
         return (start..<end, level)
     }
 
-    private mutating func toggleList(_ format: Format) {
+    /// The formatted lines without further lines of a list item's text.
+    private var itemStarts: [Int] {
+        var item: LineHead?
+        return formattedLines.filter { line in
+            let h = head(line)
+            if h.marker != nil { item = h }
+            return h.marker != nil || h.column < item?.contentColumn ?? .max
+        }
+    }
+
+    private mutating func toggleList(_ format: Format, canRemove: Bool = true) {
         func has(_ h: LineHead) -> Bool {
             switch h.marker {
             case nil: false
@@ -470,14 +623,9 @@ extension Draft {
             case .number: format == .numbered
             }
         }
-        // Further lines of an item's text are not items.
-        var item: LineHead?
-        let lines = formattedLines.filter { line in
-            let h = head(line)
-            if h.marker != nil { item = h }
-            return h.marker != nil || h.column < item?.contentColumn ?? .max
-        }
-        let isOn = lines.allSatisfy { has(head($0)) }
+        let lines = itemStarts
+        let items = Set(lines)
+        let isOn = canRemove && lines.allSatisfy { has(head($0)) }
         for line in lines {
             let old = head(line)
             if isOn { // what was inside the item stays where it is, so that the command can be reversed
@@ -490,17 +638,46 @@ extension Draft {
             case .bullet(let c) where format != .numbered: .bullet(c)
             default: format == .numbered ? .number(1, 46) : .bullet(45)
             }
-            let inside = old.marker == nil ? line..<line + 1 : itemLines(line)
+            let inside = old.marker == nil ? codeBelow(line, unless: items) : itemLines(line).dropFirst()
             // A task box takes the place of a heading, as in `setHeading`.
             replace(line, old.indent..<(format == .task ? heading(line).mark.upperBound : old.body), with: marker.units + Units(format == .task ? " [ ] " : " "))
-            shift(inside.dropFirst(), of: old, by: head(line).contentColumn - old.contentColumn)
+            shift(inside, of: old, by: head(line).contentColumn - old.contentColumn)
         }
     }
 
-    private mutating func toggleQuote() {
-        let lines = selectedLines
+    /// The indented code block after a paragraph and an empty line. It has to move along to stay code when the paragraph
+    /// becomes a list item. Of several lines that become items, only the last one takes it.
+    private func codeBelow(_ line: Int, unless items: Set<Int>) -> Range<Int> {
+        let own = head(line)
+        func isText(_ l: Int) -> Bool { l < index.count && index.isProse(l) && head(l).depth == own.depth && !head(l).isBlank }
+        var first = line + 1
+        while isText(first) {
+            if head(first).marker != nil || head(first).startsBlock || items.contains(first) { return first..<first }
+            first += 1
+        }
+        var end = first, next = first
+        while next < index.count, index.isProse(next) {
+            let h = head(next, depth: own.depth)
+            guard h.depth == own.depth, h.isBlank || h.column >= own.column + 4 else { break }
+            next += 1
+            if !h.isBlank { end = next }
+        }
+        return first..<end
+    }
+
+    /// `apart` keeps the rest of a paragraph out with an empty line, which repeating the command does not take back.
+    private mutating func toggleQuote(apart: Bool = false) {
+        var lines: [Int] = []
+        for line in selectedLines where line > lines.last ?? -1 { // with all of a list item, and the rest of a code block that the selection ends in
+            lines += index.isProse(line) && head(line).marker != nil && !isInnerCode(line) ? Array(itemLines(line)) : [line]
+            while let next = lines.last.map({ $0 + 1 }), next < index.count, index.isFenced(next) { lines.append(next) }
+        }
+        if let last = lines.last, last + 1 < index.count {
+            let code = innerCode(last...min(index.count - 1, last + 1_000))
+            if code.contains(last) { lines += (last + 1..<index.count).prefix(while: code.contains) }
+        }
         // Quoting a whole code block is fine. Starting inside one is not.
-        guard let first = lines.first, !index.isFenced(first), index.isProse(first) || (first + 1 < index.count && index.isFenced(first + 1)) else { return }
+        guard let first = lines.first, !index.isFenced(first), first == 0 || !isInnerCode(first) || !isInnerCode(first - 1), index.isProse(first) || (first + 1 < index.count && index.isFenced(first + 1)) else { return }
         let isOn = lines.allSatisfy { head($0).depth > 0 || (lines.count > 1 && head($0).isBlank) } && lines.contains { head($0).depth > 0 }
         for line in lines {
             let u = units(line)
@@ -509,6 +686,104 @@ extension Draft {
             } else if let mark = u.firstIndex(of: 62), head(line).depth > 0 {
                 replace(line, mark..<LineHead(u, depth: 1).quote, with: [])
             }
+        }
+        // Without an empty line, a paragraph would go on across the edge, and a table would become part of it.
+        let own = Set(lines), edges = isOn ? lines.filter { !own.contains($0 - 1) } : lines.map { $0 + 1 }.filter { !own.contains($0) }
+        for line in edges.filter({ (apart || isTableHead($0)) && continuesParagraphAbove($0) }) { insertEmptyLine(above: line) }
+    }
+}
+
+// MARK: - Turning one kind of block into another
+
+extension Draft {
+    /// Unlike `toggling`, replaces a heading by a list and the other way round, and keeps what is around it as it was.
+    /// Quotes can hold both, so they stay.
+    func turning(into format: Format) -> TextChange? {
+        guard let now = activeFormats(), !now.formats.contains(format) || format == .quote, now.canTurn else { return nil }
+        guard format != .quote else {
+            var draft = self
+            draft.toggleQuote(apart: true)
+            return draft.change(movesCaret: true)
+        }
+        let lines = itemStarts
+        let edges = Set(lines.flatMap { line in
+            head(line).marker != nil ? [line, itemLines(line).upperBound] : heading(line).level > 0 ? [line, line + 1] : []
+        })
+        var draft = self
+        if [.bulleted, .numbered, .task].contains(format) {
+            for line in lines { draft.setHeading(line, 0) }
+            draft.toggleList(format, canRemove: false)
+        } else {
+            for line in lines {
+                draft.removeMarker(line)
+                draft.setHeading(line, format == .body ? 0 : format.rawValue - Format.heading1.rawValue + 1)
+            }
+        }
+        for line in edges.filter(draft.continuesParagraphAbove) { draft.insertEmptyLine(above: line) }
+        draft.keepTablesApart(below: lines.filter { !edges.contains($0 + 1) })
+        return draft.change(movesCaret: true)
+    }
+
+    /// The formats that all of the selected text has, and whether it can become another kind of block. That is not so in
+    /// tables, HTML and underlined headings, which a mark at the start of a line would break. Nil when there is nothing to format.
+    func activeFormats() -> (formats: Set<Format>, canTurn: Bool)? {
+        let segments = segments()
+        guard !segments.isEmpty else { return nil }
+        var active: Set<Format> = []
+        for (format, kind) in [(Format.bold, InlineSpan.Kind.strong), (.italic, .emphasis), (.strikethrough, .strikethrough), (.code, .code)]
+        where segments.allSatisfy({ isFormatted($0, kind) }) { active.insert(format) }
+        if !segments.allSatisfy({ links($0).isEmpty }) { active.insert(.link) }
+        let lines = itemStarts
+        if !lines.isEmpty, lines.allSatisfy({ head($0).depth > 0 }) { active.insert(.quote) }
+        let blocks = blocks(), fixed = blocks.tableRows.union(blocks.html).union(blocks.underlined)
+        let canTurn = !lines.isEmpty && !selectedLines.contains(where: fixed.contains)
+        let kinds = Set(lines.map { line -> Format? in
+            let h = head(line)
+            switch h.marker {
+            case _? where h.isTask: return .task
+            case .bullet: return .bulleted
+            case .number: return .numbered
+            case nil: return [.body, .heading1, .heading2, .heading3, nil, nil, nil][heading(line).level]
+            }
+        })
+        if canTurn, kinds.count == 1, let kind = kinds.first ?? nil { active.insert(kind) }
+        return (active, canTurn)
+    }
+
+    /// Takes a line out of its list, and moves what was inside the item to the left with it.
+    private mutating func removeMarker(_ line: Int) {
+        let item = head(line)
+        guard item.marker != nil else { return } // or `itemLines` would read on to the end
+        let inside = itemLines(line).dropFirst()
+        let first = inside.map { head($0, depth: item.depth) }.filter { !$0.isBlank && $0.column >= item.contentColumn }.map(\.column).min() ?? 0
+        replace(line, item.indent..<item.body, with: [])
+        shift(inside, of: item, by: item.column - (first < item.contentColumn + 4 ? first : item.contentColumn)) // 4 more is code, and stays code
+    }
+
+    /// In the same quote.
+    private mutating func insertEmptyLine(above line: Int) {
+        let quote = units(line)[..<head(line).quote]
+        replace(line, 0..<0, with: quote[quote.lastIndex(of: 62).map { 0..<$0 + 1 } ?? 0..<0] + [10])
+    }
+
+    /// A table can follow a paragraph without an empty line, but not a paragraph in a list or quote that it is not in itself.
+    private mutating func keepTablesApart(below lines: [Int]) {
+        let own = Set(lines)
+        for line in lines where !own.contains(line + 1) && isTableHead(line + 1) && continuesParagraphAbove(line + 1) {
+            let above = head(line), table = head(line + 1)
+            if table.depth < above.depth || table.column < above.contentColumn { insertEmptyLine(above: line + 1) }
+        }
+    }
+
+    /// Whether GFM reads the line as part of the paragraph above, or as its underline.
+    private func continuesParagraphAbove(_ line: Int) -> Bool {
+        guard line > 0, line < index.count, index.isProse(line), index.isProse(line - 1) else { return false }
+        let above = head(line - 1), own = head(line)
+        guard !above.isBlank, !own.isBlank, own.depth <= above.depth, !above.startsBlock, heading(line - 1).level == 0 else { return false }
+        return switch own.marker {
+        case nil: !own.startsBlock || units(line)[own.indent] == 45
+        case .bullet: false
+        case .number(let n, _): n != 1 && above.marker == nil && above.column <= own.column
         }
     }
 }
@@ -616,20 +891,26 @@ struct InlineSpan: Equatable {
 }
 
 extension Draft {
-    struct Segment { var selection: Int, line: Int, range: Range<Int> }
+    struct Segment { var selection: Int, line: Int, range: Range<Int>, cell: Range<Int>? }
 
-    /// The selected text of each line, without markers, headings' number signs and blanks at the ends.
-    func segments() -> [Segment] {
-        selections.indices.flatMap { i -> [Segment] in
+    /// The selected text of each line and table cell, without markers, headings' number signs and blanks at the ends.
+    /// `asTyped` leaves nothing but code out, because a bracket or quote can go around anything.
+    func segments(asTyped: Bool = false) -> [Segment] {
+        guard selections.contains(where: { !$0.isCaret }) else { return [] }
+        let blocks = blocks()
+        return selections.indices.flatMap { i -> [Segment] in
             let s = selections[i]
             guard !s.isCaret else { return [] }
-            return lines(s).compactMap { line in
-                guard index.isProse(line) else { return nil }
+            return lines(s).flatMap { line -> [Segment] in
+                guard index.isProse(line), asTyped ? !blocks.code.contains(line) : blocks.isText(line) else { return [] }
                 let u = units(line)
                 let from = max(textStart(line), line == s.start.line ? s.start.offset : 0), to = line == s.end.line ? s.end.offset : u.count
-                guard from < to else { return nil }
-                let range = u.trimmed(from..<to)
-                return range.isEmpty ? nil : Segment(selection: i, line: line, range: range)
+                guard from < to else { return [] }
+                let cells = !asTyped && blocks.tableRows.contains(line) ? cells(line) : nil
+                return (cells ?? [from..<to]).compactMap { part in
+                    let range = u.trimmed(part.clamped(to: from..<to))
+                    return range.isEmpty ? nil : Segment(selection: i, line: line, range: range, cell: cells == nil ? nil : part)
+                }
             }
         }
     }
@@ -669,13 +950,21 @@ extension Draft {
         switch kind { case .strong: Units("**"); case .emphasis: Units("*"); case .strikethrough: Units("~~"); default: Units("`") }
     }
 
+    private func canFormat(at caret: Point) -> Bool {
+        guard index.isProse(caret.line), caret.offset >= textStart(caret.line), !(head(caret.line).isRule && units(caret.line).contains(45)) else { return false }
+        // An empty pair alone on its line, as in `~~|~~`, looks like the start of a code block but has to come off again.
+        guard isInnerCode(caret.line) else { return true }
+        let u = units(caret.line), before = u[head(caret.line).body..<caret.offset]
+        return !before.isEmpty && before.elementsEqual(u[caret.offset...]) && before.allSatisfy { $0 == 126 || $0 == 96 } && (caret.line == 0 || !isInnerCode(caret.line - 1))
+    }
+
     private mutating func toggle(_ kind: InlineSpan.Kind) {
         var segments = segments()
         if selections.count == 1, selections[0].isCaret {
             let caret = selections[0].start
-            guard index.isProse(caret.line), caret.offset >= textStart(caret.line) else { return }
+            guard canFormat(at: caret) else { return }
             guard let range = rangeAtCaret(kind, caret) else { return }
-            segments = [Segment(selection: 0, line: caret.line, range: range)]
+            segments = [Segment(selection: 0, line: caret.line, range: range, cell: nil)]
         }
         let isOn = segments.allSatisfy { isFormatted($0, kind) }
         // From the end, so that earlier segments of the same line stay where they are.
@@ -705,8 +994,8 @@ extension Draft {
         let old = appearance()
         func grown(_ range: Range<Int>, over isPart: (UInt16) -> Bool) -> Range<Int> {
             var (a, b) = (range.lowerBound, range.upperBound)
-            while a > start, isPart(u[a - 1]) { a -= 1 }
-            while b < u.count, isPart(u[b]) { b += 1 }
+            while a > max(start, s.cell?.lowerBound ?? 0), isPart(u[a - 1]) { a -= 1 }
+            while b < s.cell?.upperBound ?? u.count, isPart(u[b]) { b += 1 }
             return a..<b
         }
         let toWords = grown(s.range) { !$0.isBlank && !$0.isPunctuation }, toBlanks = grown(s.range) { !$0.isBlank }
@@ -837,15 +1126,17 @@ extension Draft {
         }
     }
 
+    /// The links that a segment touches.
+    private func links(_ s: Segment) -> [InlineSpan] {
+        spans(s.line).filter { $0.kind == .link && ($0.all.overlaps(s.range) || ($0.open.lowerBound < s.range.lowerBound && s.range.upperBound < $0.close.upperBound)) }
+    }
+
     private mutating func toggleLink() {
         var segments = segments()
         if selections.count == 1, selections[0].isCaret {
             let caret = selections[0].start
-            guard index.isProse(caret.line), caret.offset >= textStart(caret.line) else { return }
-            segments = [Segment(selection: 0, line: caret.line, range: word(caret.line, at: caret.offset))]
-        }
-        func links(_ s: Segment) -> [InlineSpan] {
-            spans(s.line).filter { $0.kind == .link && ($0.all.overlaps(s.range) || ($0.open.lowerBound < s.range.lowerBound && s.range.upperBound < $0.close.upperBound)) }
+            guard canFormat(at: caret) else { return }
+            segments = [Segment(selection: 0, line: caret.line, range: word(caret.line, at: caret.offset), cell: nil)]
         }
         let removing = segments.contains { !links($0).isEmpty }
         for s in segments.reversed() {
@@ -900,7 +1191,7 @@ extension Draft {
     /// address belongs. Nil where a link makes no sense: in code, in or around another link, in a tag or a link definition.
     func linking(to address: LinkAddress? = nil) -> TextChange? {
         guard selections.count == 1, lines(selections[0]).count == 1, // a triple click also selects the newline
-              let s = segments().first, !isInnerCode(s.line) else { return nil }
+              case let segments = segments(), segments.count == 1, let s = segments.first else { return nil }
         let u = units(s.line), spans = spans(s.line), before = Units(u[..<s.range.lowerBound])
         let isTaken = spans.contains {
             switch $0.kind {
