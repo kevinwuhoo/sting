@@ -3,7 +3,7 @@ title: Formatting text
 description: Format with the bar, the / menu, the Format menu or the keyboard.
 ---
 
-You can type Markdown yourself or let Sting add it. These tools work in the source pane, but not inside code blocks or frontmatter. The one exception is **Code Block**, which also removes the code block you're in.
+You can type Markdown yourself or let Sting add it. These tools work in the source pane, but not inside code blocks or frontmatter. The one exception is **Code Block**, which also turns the code block you're in back into ordinary text.
 
 ## Formatting bar
 
@@ -62,7 +62,7 @@ The bar and the shortcuts differ when you make a list item a heading, or a headi
 
 - **Quote** on a callout turns it into a plain quote. Use it again to remove the quote.
 - **A different callout** changes the kind of the whole callout.
-- **Code Block** always covers whole lines. Use it again anywhere in the block to remove it.
+- **Code Block** always covers whole lines. Use it again anywhere in the block to turn it back into ordinary text.
 
 See [all keyboard shortcuts](/reference/keyboard-shortcuts/).
 

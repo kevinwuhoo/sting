@@ -48,7 +48,7 @@ description: Every menu shortcut in Sting, and the keys that help while you type
 | Quote | `⌘'` |
 | Code Block | ⌥⇧⌘C |
 
-Use the same shortcut again to take a format off. In a code block, only the Code Block shortcut works, and it removes the block. Headings 4 to 6, callouts and table commands have no shortcut, but they're in the **Format** menu.
+Use the same shortcut again to take a format off. In a code block, only the Code Block shortcut works, and it turns the block back into ordinary text. Headings 4 to 6, callouts and table commands have no shortcut, but they're in the **Format** menu.
 
 ## While typing
 
