@@ -1,0 +1,112 @@
+---
+title: Keyboard shortcuts
+description: Sting's menu shortcuts, and the keys that help while you type.
+---
+
+## File
+
+| Action | Shortcut |
+|---|---|
+| New | ⌘N |
+| Open | ⌘O |
+| Close | ⌘W |
+| Save | ⌘S |
+| Duplicate | ⇧⌘S |
+
+## Edit
+
+| Action | Shortcut |
+|---|---|
+| Undo | ⌘Z |
+| Redo | ⇧⌘Z |
+| Cut | ⌘X |
+| Copy | ⌘C |
+| Paste | ⌘V |
+| Select All | ⌘A |
+| Find | ⌘F |
+| Find and Replace | ⌥⌘F |
+| Find Next | ⌘G |
+| Find Previous | ⇧⌘G |
+| Use Selection for Find | ⌘E |
+
+## Format
+
+| Action | Shortcut |
+|---|---|
+| Bold | ⌘B |
+| Italic | ⌘I |
+| Inline Code | ⌥⌘C |
+| Strikethrough | ⌥⌘X |
+| Link | ⌘K |
+| Heading 1 | ⌥⌘1 |
+| Heading 2 | ⌥⌘2 |
+| Heading 3 | ⌥⌘3 |
+| Body | ⌥⌘0 |
+| Bulleted List | ⌥⌘4 |
+| Numbered List | ⌥⌘5 |
+| Task List | ⌥⌘6 |
+| Quote | `⌘'` |
+| Code Block | ⌥⇧⌘C |
+
+Use the same shortcut again to take a format off. In a code block, only the Code Block shortcut works, and it turns the block back into ordinary text. Headings 4 to 6, callouts and table commands have no shortcut, but they're in the **Format** menu.
+
+## While typing
+
+These work in the source pane, but not in code blocks or frontmatter.
+
+### Lists and quotes
+
+| Key | What it does |
+|---|---|
+| Return | Continues the list or quote. On an empty item, moves out one level or ends the list. |
+| Tab | Nests a list item and everything inside it |
+| Shift-Tab | Moves a list item back out |
+
+### Tables
+
+| Key | What it does |
+|---|---|
+| Tab | Goes to the next cell. In the last cell, adds a row. |
+| Shift-Tab | Goes to the previous cell |
+| Return | Goes to the cell below. In the last row, adds a row. |
+| Return in an empty last row | Removes that row and leaves the table |
+
+### Brackets, quotes and marks
+
+| Key | What it does |
+|---|---|
+| `*` `_` `` ` `` `~` `(` `"` with text selected | Wraps the selection |
+| `[` with text selected | Makes a link and puts the cursor where the address goes |
+| `[` `(` `` ` `` `"` with nothing selected | Also adds the closing half |
+| Delete between an empty pair | Removes both halves |
+| ⌘V of an address over selected text | Turns the text into a link, if the address starts with `https://`, `http://` or `mailto:` |
+
+### The / menu
+
+| Key | What it does |
+|---|---|
+| `/` at the start of an empty line, list item or quote | Opens the menu |
+| ↑ and ↓ | Choose an item |
+| Return or Tab | Inserts it |
+| Escape | Closes the menu and keeps the slash |
+
+## View
+
+With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout.
+
+| Action | Shortcut |
+|---|---|
+| Editor | ⌘1 |
+| Split | ⌘2 |
+| Preview | ⌘3 |
+| Table of Contents | ⌃⌘S |
+| Enter Full Screen | ⌃⌘F |
+
+## App and window
+
+| Action | Shortcut |
+|---|---|
+| Minimize | ⌘M |
+| Hide Sting | ⌘H |
+| Hide Others | ⌥⌘H |
+| Quit | ⌘Q |

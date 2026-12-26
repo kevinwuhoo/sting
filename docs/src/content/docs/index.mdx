@@ -1,0 +1,28 @@
+---
+title: Sting - A Markdown Editor
+description: User guide for Sting, a native macOS Markdown editor with live preview.
+template: splash
+hero:
+  tagline: AI writes the code now. You read and write Markdown. Sting is a native macOS editor built to be the fastest at it.
+  image:
+    file: ../../assets/sting.png
+    alt: The Sting app icon
+  actions:
+    - text: Get started
+      link: /getting-started/
+      icon: right-arrow
+    - text: Why Sting
+      link: /why-sting/
+      variant: minimal
+---
+
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+<CardGrid>
+	<LinkCard title="Editing and preview" href="/guides/editing/" description="Layouts, table of contents, scrolling and find." />
+	<LinkCard title="Formatting text" href="/guides/formatting/" description="The formatting bar, the / menu and help while typing." />
+	<LinkCard title="Tables" href="/guides/tables/" description="Move between cells, and add, move or align rows and columns." />
+	<LinkCard title="Writing Markdown" href="/guides/writing-markdown/" description="Task lists, callouts, footnotes, frontmatter and more." />
+	<LinkCard title="Images and links" href="/guides/images-and-links/" description="What loads, what opens, and what stays blocked." />
+	<LinkCard title="Files and saving" href="/guides/files/" description="Autosave, outside changes and text encodings." />
+</CardGrid>

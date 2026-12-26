@@ -1,0 +1,33 @@
+---
+title: Known limits
+description: Where Sting slows down or behaves unexpectedly.
+---
+
+## Large documents
+
+- **Very long lines:** typing gets slow inside a single line longer than about 100 KB, such as minified JSON or an image stored in the document as text.
+- **Very large blocks:** a single huge block, such as a 1 MB table, can take half a second or more to refresh in the preview. Typing stays fast.
+- **Very large previews:** if a document expands to about 40 MB of HTML, the preview is cut short and says so. Your text is not affected.
+
+## Formatting and typing help
+
+- **Formatting across lines:** the Format menu works line by line, so it doesn't recognize bold text that continues on the next line.
+- **Quotes in lists:** typing help, including the `/` menu, doesn't recognize a quote on the same line as its list marker, or a quote inside a list nested two levels deep.
+- **Long selections:** the formatting bar doesn't appear when the selected lines hold more than about 10,000 characters. Shortcuts still work.
+- **Tables in nested lists:** the table tools don't work on a table that starts right after two list markers, such as `- - a | b`.
+- **Table columns:** Chinese, Japanese and Korean text and emoji line up only roughly in the source. Tables wider than 120 characters or longer than 2,000 rows aren't lined up at all.
+- **Long code blocks in quotes or lists:** more than 1,000 lines in, typing help may treat code as ordinary text.
+
+## Preview
+
+- Code isn't colored by language.
+- Diagrams and math formulas are shown as text.
+- Checkboxes can't be clicked, and nothing else can be edited there.
+
+## Not available yet
+
+Sting can't print, export to PDF or HTML, or change the text size.
+
+## Text mistaken for frontmatter
+
+If a file opens with `---`, then a line such as `Note: this`, and has another `---` within 500 lines, everything between them is treated as frontmatter. The preview shows it, but not as Markdown. To avoid this, put a blank line after the first `---`.
