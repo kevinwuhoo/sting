@@ -95,7 +95,7 @@ extension Draft {
                     (lines, selected) = ([String(repeating: "#", count: level) + " "], level + 1..<level + 1)
                 }
             case .table:
-                (lines, selected, below) = (["| Column 1 | Column 2 |", "| --- | --- |", "|  |  |", "|  |  |"], 2..<10, hasNext)
+                (lines, selected, below) = (["| Column 1 | Column 2 |", "| -------- | -------- |", "|          |          |", "|          |          |"], 2..<10, hasNext)
                 above = above || isUnderCallout
             case .divider:
                 // Dashes would open frontmatter in the first line, close it below a first line of dashes, and be part of the rule after a dash.
@@ -284,8 +284,8 @@ extension SourceTextView {
 
     private static let insertMenuKey = "hidesInsertMenu"
     static var showsInsertMenu: Bool {
-        get { !UserDefaults.standard.bool(forKey: insertMenuKey) }
-        set { UserDefaults.standard.set(!newValue, forKey: insertMenuKey) }
+        get { !defaults.bool(forKey: insertMenuKey) }
+        set { defaults.set(!newValue, forKey: insertMenuKey) }
     }
 
     var isInsertMenuVisible: Bool { insertMenu?.isHidden == false }

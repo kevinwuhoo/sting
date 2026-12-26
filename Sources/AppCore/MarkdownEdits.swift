@@ -517,6 +517,7 @@ extension Draft {
             if inHTML { blocks.html.insert(line); continue }
             if callout(line) != nil { blocks.signs.insert(line); continue }
             let text = u[h.body...], sign = u[u.trimmed(h.indent..<u.count)]
+            if inTable, Self.isFootnote(text) { (start, inTable) = (line, false) }
             if line > start, sign.allSatisfy({ $0 == 45 }) || sign.allSatisfy({ $0 == 61 }), !inTable {
                 blocks.signs.insert(line)
                 blocks.underlined.formUnion(start...line)
@@ -525,7 +526,7 @@ extension Draft {
                 if line > lines.upperBound { return }
                 blocks.signs.insert(line)
                 (start, inTable) = (line + 1, false)
-            } else if let ends = Self.startsHTML(text, inParagraph: line > start || inTable) {
+            } else if let ends = Self.startsHTML(text, inParagraph: line > start && !inTable) {
                 blocks.html.insert(line)
                 (start, inTable, inHTML) = (line + 1, false, !ends)
             } else if inTable, h.marker == nil, !h.startsBlock {
@@ -554,13 +555,20 @@ extension Draft {
         return !address.isEmpty && (title.first.map { [34, 39, 40].contains($0) } ?? true)
     }
 
+    /// `[^label]:`
+    static func isFootnote(_ text: ArraySlice<UInt16>) -> Bool {
+        guard text.starts(with: [91, 94]) else { return false }
+        let label = text.dropFirst(2).prefix { $0 != 93 && !$0.isBlank }
+        return !label.isEmpty && text[label.endIndex...].starts(with: [93, 58])
+    }
+
     private static let blockTags: Set<String> = ["address", "article", "aside", "blockquote", "body", "center", "dd", "details", "dialog", "dir", "div", "dl", "dt",
         "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr", "html", "iframe", "legend", "li", "link",
         "main", "menu", "nav", "ol", "optgroup", "option", "p", "param", "pre", "script", "section", "style", "summary", "table", "tbody", "td", "textarea", "tfoot",
         "th", "thead", "title", "tr", "track", "ul"]
 
     /// Nil when the line starts no HTML block, and otherwise whether the block ends with the line.
-    private static func startsHTML(_ text: ArraySlice<UInt16>, inParagraph: Bool) -> Bool? {
+    static func startsHTML(_ text: ArraySlice<UInt16>, inParagraph: Bool) -> Bool? {
         guard text.first == 60, let next = text.dropFirst().first else { return nil }
         if next == 33 || next == 63 { return text.dropFirst(2).contains(62) }
         let name = text.dropFirst(next == 47 ? 2 : 1).prefix { $0 < 128 && $0.isWord }
@@ -572,24 +580,25 @@ extension Draft {
         return false
     }
 
-    /// The text between a table row's bars.
-    private func cells(_ line: Int) -> [Range<Int>] {
+    /// The text between a table row's bars, with or without the blanks around it.
+    func cells(_ line: Int, trimmed: Bool = true) -> [Range<Int>] {
         let u = units(line), all = u.trimmed(head(line).body..<u.count)
         var cells: [Range<Int>] = [], start = all.lowerBound, isEscaped = false
         for i in all {
             if u[i] == 124, !isEscaped {
-                if i > all.lowerBound { cells.append(u.trimmed(start..<i)) }
+                if i > all.lowerBound { cells.append(trimmed ? u.trimmed(start..<i) : start..<i) }
                 start = i + 1
             }
-            isEscaped = u[i] == 92 && !isEscaped
+            isEscaped = u[i] == 92 // GFM looks only at the one before the bar
         }
-        if start < all.upperBound { cells.append(u.trimmed(start..<all.upperBound)) }
+        if start < all.upperBound { cells.append(trimmed ? u.trimmed(start..<all.upperBound) : start..<all.upperBound) }
         return cells
     }
 
     /// `inFence` reads what is between fences as if they were gone.
-    private func isTableHead(_ line: Int, inFence: Bool = false) -> Bool {
+    func isTableHead(_ line: Int, inFence: Bool = false) -> Bool {
         guard line + 1 < index.count, inFence || (index.isProse(line) && index.isProse(line + 1)) else { return false }
+        guard head(line).isTask || heading(line).level == 0 else { return false }
         let below = units(line + 1), body = head(line + 1).body
         guard below[body...].contains(124), below[body...].allSatisfy({ $0.isBlank || [45, 58, 124].contains($0) }), head(line).depth == head(line + 1).depth else { return false }
         let marks = cells(line + 1)
