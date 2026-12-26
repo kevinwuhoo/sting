@@ -1,6 +1,6 @@
 ---
 title: Keyboard shortcuts
-description: Every menu shortcut in Sting, and the keys that help while you type.
+description: Sting's menu shortcuts, and the keys that help while you type.
 ---
 
 ## File
@@ -75,7 +75,8 @@ These work in the source pane, but not in code blocks or frontmatter.
 
 | Key | What it does |
 |---|---|
-| `*` `_` `` ` `` `~` `[` `(` `"` with text selected | Wraps the selection |
+| `*` `_` `` ` `` `~` `(` `"` with text selected | Wraps the selection |
+| `[` with text selected | Makes a link and puts the cursor where the address goes |
 | `[` `(` `` ` `` `"` with nothing selected | Also adds the closing half |
 | Delete between an empty pair | Removes both halves |
 | ⌘V of an address over selected text | Turns the text into a link, if the address starts with `https://`, `http://` or `mailto:` |

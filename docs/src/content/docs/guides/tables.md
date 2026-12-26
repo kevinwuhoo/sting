@@ -10,7 +10,7 @@ You edit tables in the source pane. The preview shows the result but can't be ed
 1. On an empty line, type `/table` and press **Return**.
 2. Type the first column heading, then press **Tab** to go to the next cell.
 3. Keep going. **Tab** in the last cell adds a new row.
-4. To finish, press **Return** in an empty last row.
+4. To finish, press **Return** in the last row. If that row has text, press **Return** once more.
 
 You can also write a table by hand:
 
@@ -36,7 +36,7 @@ Leave an empty line after a table. Otherwise, text directly below it becomes ano
 
 Moving to a cell selects its text, so **typing replaces what's there**. To add to it instead, press an arrow key first.
 
-If your selection covers more than one line, these keys don't move between cells.
+If your selection covers more than one line, **Tab** and **Return** replace the selected text instead of moving. Press **⌘Z** to get it back.
 
 ## Line breaks and bars inside a cell
 
@@ -64,7 +64,7 @@ To change several rows or columns at once, select across them first, then right-
 
 - **Moving:** the same cells stay selected, so you can choose the command again to move them further.
 - **Aligning:** this changes the whole column. A tick shows the current alignment, and choosing it again removes it.
-- **Header row:** it always stays first. You can't move it, delete it on its own or add a row above it.
+- **Header row:** it always stays first. You can't move or delete it, or add a row above it, even as part of a larger selection. To remove it, use **Delete Table**.
 - **Last remaining column:** you can't delete it. Use **Delete Table** instead.
 
 ## How columns line up

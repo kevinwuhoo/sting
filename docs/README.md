@@ -9,4 +9,4 @@ npm run build     # static site in dist/
 npm run preview   # serves dist/, including search, which needs a build
 ```
 
-Pages live in `src/content/docs/`. Use `.md` by default, so pages preview properly in Sting itself, and `.mdx` only when a page needs components. New pages also need an entry in the sidebar in `astro.config.mjs`.
+Pages live in `src/content/docs/`. Use `.md` by default, so pages preview in Sting itself (links between pages work only on the site), and `.mdx` only when a page needs components. New pages also need an entry in the sidebar in `astro.config.mjs`.

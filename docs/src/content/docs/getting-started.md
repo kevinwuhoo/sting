@@ -12,7 +12,7 @@ Sting shows your Markdown source on the left and a live preview on the right.
 
 ## Build the app
 
-From the root of the repository, run:
+Download or clone the repository, open Terminal in its folder, and run:
 
 ```bash
 scripts/build-app.sh
@@ -25,7 +25,7 @@ This creates `build/Sting.app`, signed for use on your own Mac. Drag it to your 
 - Press **⌘N** for a new document, or **⌘O** to open one.
 - Recent documents are under **File > Open Recent**.
 
-More documents open as tabs in the same window. Sting opens any text file, not just Markdown, and saves new documents as `.md`.
+More documents open as tabs in the same window. Sting opens most text files, not just Markdown, and saves new documents as `.md`.
 
 Start typing on the left, and the preview follows as you write.
 

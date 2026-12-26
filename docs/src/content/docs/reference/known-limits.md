@@ -5,7 +5,7 @@ description: Where Sting slows down or behaves unexpectedly.
 
 ## Large documents
 
-- **Very long lines:** typing gets slow inside a single line longer than about 100 KB, such as minified JSON or an inline image.
+- **Very long lines:** typing gets slow inside a single line longer than about 100 KB, such as minified JSON or an image stored in the document as text.
 - **Very large blocks:** a single huge block, such as a 1 MB table, can take half a second or more to refresh in the preview. Typing stays fast.
 - **Very large previews:** if a document expands to about 40 MB of HTML, the preview is cut short and says so. Your text is not affected.
 
@@ -23,6 +23,10 @@ description: Where Sting slows down or behaves unexpectedly.
 - Code isn't colored by language.
 - Diagrams and math formulas are shown as text.
 - Checkboxes can't be clicked, and nothing else can be edited there.
+
+## Not available yet
+
+Sting can't print, export to PDF or HTML, or change the text size.
 
 ## Text mistaken for frontmatter
 

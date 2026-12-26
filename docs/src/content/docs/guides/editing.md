@@ -31,10 +31,12 @@ The panes scroll together, whichever one you scroll. To scroll them separately, 
 
 ## Find and replace
 
-Press **⌘F** to find text in the source, or **⌥⌘F** to find and replace. **⌘G** and **⇧⌘G** move between matches, and **⌘E** searches for the selected text.
+Press **⌘F** to find text in the source, or **⌥⌘F** to find and replace. **⌘G** and **⇧⌘G** move between matches. To search for the selected text, press **⌘E**, then **⌘G**.
+
+Find doesn't work in the preview. Click in the source first, or switch to Editor or Split if you only see the preview.
 
 ## Check spelling
 
-Spell checking is off at first. Turn it on with **Edit > Check Spelling While Typing**.
+Spell checking is off when you open a document. Turn it on for that document with **Edit > Check Spelling While Typing**.
 
 Sting never corrects your spelling or turns straight quotes into curly ones.

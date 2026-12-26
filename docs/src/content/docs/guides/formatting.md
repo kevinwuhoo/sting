@@ -37,7 +37,7 @@ Everything in the bar is also in the **Format** menu. The ones worth learning fi
 | Italic | ⌘I |
 | Link | ⌘K |
 | Heading 1, 2 or 3 | ⌥⌘1, ⌥⌘2, ⌥⌘3 |
-| Back to plain text | ⌥⌘0 |
+| Body, which turns a heading back into ordinary text | ⌥⌘0 |
 
 Most of these work as a switch: use the same shortcut again to take the format off.
 
@@ -56,7 +56,7 @@ Headings, lists and quotes apply to the whole line, or to every line your select
 
 A task can't also be a heading. Making a task a heading removes its checkbox, and making a heading a task removes the heading.
 
-The bar and the shortcuts differ when you make a list item a heading, or a heading a list item. **The bar** replaces one with the other. **Shortcuts and the Format menu** keep both, giving you a heading inside a list item.
+The bar and the shortcuts differ when you make a list item a heading, or a heading a list item. **The bar** replaces one with the other. **Shortcuts and the Format menu** keep both, giving you a heading inside a list item. In the same way, **Text** in the bar turns a heading or a list item into ordinary text, while **Body** (⌥⌘0) only removes a heading.
 
 ### Quotes, callouts and code blocks
 
@@ -75,7 +75,7 @@ If you add an item in the middle of a numbered list, the numbers below it stay t
 
 ## Brackets, quotes and marks
 
-- With text selected, typing `*`, `_`, `` ` ``, `~`, `[`, `(` or `"` wraps the selection.
+- With text selected, typing `*`, `_`, `` ` ``, `~`, `(` or `"` wraps the selection. `[` makes [a link](#links).
 - With nothing selected, `[`, `(`, `` ` `` and `"` also add their closing half. `*`, `_` and `~` don't, because they're often meant literally, as in `~5` or `*.md`.
 - Typing the closing half yourself moves past the one that's already there.
 - **Delete** between an empty pair removes both halves.
@@ -88,6 +88,7 @@ Press **⌘K** to add a link:
 |---|---|
 | On a word or selected text | Makes it a link and puts the cursor where the address goes |
 | On a selected web address | Uses it as the address and puts the cursor where the text goes |
+| On an empty spot | Adds an empty link and puts the cursor where the text goes |
 | In a link | Removes the link and keeps its text |
 
 There are two other ways, both starting with selected text:

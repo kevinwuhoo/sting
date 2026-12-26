@@ -5,7 +5,7 @@ description: Why Sting exists, and how its speed compares with other editors.
 
 Now that AI writes much of the code, a developer's day is spent less on code and more on Markdown: plans, notes, reviews and documentation. Sting exists to make reading and editing Markdown feel instant.
 
-**The goal is to be the fastest Markdown editor on the Mac.** That's why Sting is a native app, why it starts with the text and adds the preview a moment later, and why new features aren't allowed to slow down typing.
+**The goal is to be the fastest Markdown editor on the Mac.** That's why Sting is a native app, why it starts with the text and adds the preview a moment later, and why every change has to stay within fixed speed limits.
 
 ## How fast it is
 
@@ -30,10 +30,14 @@ Opening a 20 KB file:
 | MiaoYan | 0.92 s | 0.97 s |
 | VS Code | 1.1 s | 3.4 s |
 
-Sting isn't ahead everywhere. Zed and Obsidian show the preview about as soon when a file opens, some editors put typed text in the source just as quickly, and TextEdit uses less memory.
+Sting isn't ahead everywhere. With a 20 KB file, Zed and Obsidian show the preview about as soon as Sting does, and TextEdit and MiaoYan put typed text in the source just as quickly. TextEdit also uses less memory.
 
 ## How this was measured
 
-These are medians of six runs per editor, measured in real windows on 24 December 2026, on an Apple M5 Pro with macOS 27.2.1. The app has gained features since then. Opening a file for the first time after a restart, scrolling, and files larger than 1 MB weren't compared.
+These are medians of six runs per editor, measured in real windows on 24 December 2026, on an Apple M5 Pro with macOS 27.2.1. The app has gained features since then.
 
-You can repeat the comparison with `scripts/compare/compare.py`. The project's README explains how it works.
+- **Zed** was measured in a separate session, so compare it with Sting rather than with the other editors.
+- **Clearly and MarkEdit** were measured too, but neither showed the source and a live preview side by side, so they aren't in the tables. Both were slower than Sting to open the 20 KB file.
+- **Not compared:** opening a file for the first time after a restart, scrolling, and files larger than 1 MB.
+
+You can repeat the comparison with `scripts/compare/compare.py`. It takes over the keyboard while it runs, so leave the Mac alone until it finishes. The project's README explains how it works.

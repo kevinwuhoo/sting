@@ -9,7 +9,9 @@ Documents save automatically as you work. Press **⌘S** to save right away, or 
 
 ## Which files open
 
-Sting opens any text file. If it says **"This doesn't look like a text file"**, the file holds something else, such as an image, or uses an encoding that Sting can't recognize.
+Sting opens Markdown and most other text files. In the **Open** window, files that macOS doesn't recognize as text are dimmed, which can include `.env` and `.rst` files.
+
+If it says **"This doesn't look like a text file"**, the file holds something else, such as an image, or uses an encoding that Sting can't recognize.
 
 ## Changes made by other programs
 
