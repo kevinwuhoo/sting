@@ -110,3 +110,6 @@ With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout.
 | Hide Sting | ⌘H |
 | Hide Others | ⌥⌘H |
 | Quit | ⌘Q |
+| Sting Help | ⌘? |
+
+macOS may use ⌘? to open the **Help** menu instead. Choose **Sting Help** there to open this guide.

@@ -117,6 +117,8 @@ import AppKit
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
             item("Zoom", #selector(NSWindow.performZoom(_:))),
         ])
+        // Not `showHelp`: NSApp handles that itself, and looks for a help book.
+        NSApp.helpMenu = add(to: main, "Help", [item("\(name) Help", #selector(AppDelegate.openUserGuide(_:)), "?")])
         return main
     }
 
