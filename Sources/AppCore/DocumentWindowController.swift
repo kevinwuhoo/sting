@@ -17,7 +17,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     private let split = NSSplitViewController()
     private let editorItem: NSSplitViewItem
     private let previewItem: NSSplitViewItem
-    private let layoutControl = NSSegmentedControl()
+    private let layoutControl = LayoutControl()
     /// How much of the two panes' width the editor had when both were last on screen.
     private var editorShare = 0.5
     private var laidOutWidths: (CGFloat, CGFloat) = (0, 0)
@@ -330,7 +330,8 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     private func fillToolbar() {
         for l in Layout.allCases {
             layoutControl.setImage(NSImage(systemSymbolName: l.symbol, accessibilityDescription: l.title), forSegment: l.rawValue)
-            layoutControl.setToolTip(l.title, forSegment: l.rawValue)
+            layoutControl.setWidth(36, forSegment: l.rawValue)
+            layoutControl.setToolTip("\(l.title) (⌘\(l.rawValue + 1))", forSegment: l.rawValue)
         }
         layoutControl.selectedSegment = layout.rawValue
         layoutControl.target = self
@@ -354,7 +355,8 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         }
         guard id == Self.layoutItem else { return nil }
         item.label = "Layout"
-        item.view = layoutControl
+        item.view = layoutControl.boxed()
+        item.isBordered = false
         return item
     }
 }
