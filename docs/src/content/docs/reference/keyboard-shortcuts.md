@@ -79,7 +79,7 @@ These work in the source pane, but not in code blocks or frontmatter.
 | `[` with text selected | Makes a link and puts the cursor where the address goes |
 | `[` `(` `` ` `` `"` with nothing selected | Also adds the closing half |
 | Delete between an empty pair | Removes both halves |
-| ⌘V of an address over selected text | Turns the text into a link, if the address starts with `https://`, `http://` or `mailto:` |
+| ⌘V of an address over selected text | Turns the text into a link, if it is an email address or a web address that starts with `https://` or `http://` |
 
 ### The / menu
 

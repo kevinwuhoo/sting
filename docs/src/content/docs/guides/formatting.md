@@ -93,7 +93,7 @@ Press **⌘K** to add a link:
 
 There are two other ways, both starting with selected text:
 
-- Paste an address over it. The address must start with `https://`, `http://` or `mailto:`, and be the only thing you copied. The text must be on one line, and not in code or another link.
+- Paste an address over it. It can be a web address that starts with `https://` or `http://`, or an email address, with or without `mailto:`. It must be the only thing you copied. The text must be on one line, and not in code or another link.
 - Type `[`, then type the address where the cursor lands.
 
 ## Turn off what you don't want
