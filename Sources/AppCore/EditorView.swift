@@ -58,9 +58,8 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         textView.minSize = .zero
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
         textView.frame = NSRect(origin: .zero, size: contentSize)
-        textView.typingAttributes = SyntaxTheme.base
-        textView.defaultParagraphStyle = SyntaxTheme.base[.paragraphStyle] as? NSParagraphStyle
-        textView.font = SyntaxTheme.font
+        useBaseForTyping()
+        textView.font = SyntaxTheme.base[.font] as? NSFont
         textView.setAccessibilityLabel("Markdown source")
         textView.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: textView))
 
@@ -138,6 +137,34 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         textView.breakUndoCoalescing()
     }
 
+    private func useBaseForTyping() {
+        textView.typingAttributes = SyntaxTheme.base
+        textView.defaultParagraphStyle = SyntaxTheme.base[.paragraphStyle] as? NSParagraphStyle
+    }
+
+    /// Takes on the size in `SyntaxTheme.base`, with the same line at the sync point. Not an edit: nothing to undo or save.
+    func applyTextSize() {
+        let line = heldLine ?? syncLine, scrolls = maxScroll > 0
+        textView.hideTableButtons()
+        storage.setAttributes(SyntaxTheme.base, range: NSRange(location: 0, length: storage.length))
+        useBaseForTyping()
+        undoHoldsOldSizes = true
+        if scrolls { scroll(toSyncLine: line) }
+        placeOverlays()
+        DispatchQueue.main.async { [weak self] in self?.finishCheckingFonts() }
+    }
+
+    /// Undo puts text back with the font it had, which may be of another size by now.
+    private var undoHoldsOldSizes = false
+    private var restored: NSRange?
+
+    private func noteRestored(_ range: NSRange, delta: Int) {
+        guard let old = restored else { return restored = range }
+        // One undo can change several places. Too much does no harm.
+        let start = min(old.location, range.location), end = min(max(old.upperBound + max(delta, 0), range.upperBound), storage.length)
+        restored = NSRange(location: start, length: end - start)
+    }
+
     private var read: LineIndex.Reader {
         let string = storage.mutableString
         return { string.getCharacters($2, range: NSRange(location: $0, length: $1)) }
@@ -154,6 +181,10 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
     public func textDidChange(_ notification: Notification) {
         editCount += 1
+        if let range = restored {
+            restored = nil
+            storage.setAttributes(SyntaxTheme.base, range: range)
+        }
         colorVisibleLines()
         textView.hideTableButtons()
         if isUpdating { textView.closeInsertMenu() } else { textView.updateInsertMenu() }
@@ -172,6 +203,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     /// make `NSTextView` move the caret.
     public func textStorage(_ storage: NSTextStorage, willProcessEditing mask: NSTextStorageEditActions, range: NSRange, changeInLength delta: Int) {
         guard !isLoading, mask.contains(.editedCharacters) else { return }
+        if undoHoldsOldSizes, let undo = documentUndoManager, undo.isUndoing || undo.isRedoing { noteRestored(range, delta: delta) }
         let change = index.edit(location: range.location, newLength: range.length, delta: delta, read: read)
         if change.replaced.count != change.insertedCount {
             isColored.replaceSubrange(change.replaced, with: repeatElement(false, count: change.insertedCount))

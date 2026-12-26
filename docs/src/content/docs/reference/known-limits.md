@@ -26,7 +26,7 @@ description: Where Sting slows down or behaves unexpectedly.
 
 ## Not available yet
 
-Sting can't print, export to PDF or HTML, or change the text size.
+Sting can't print or export to PDF or HTML.
 
 ## Text mistaken for frontmatter
 

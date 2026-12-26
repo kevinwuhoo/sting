@@ -62,6 +62,10 @@ View > Table of Contents (⌃⌘S) lists the headings beside the text. Picking o
 
 The parser notes each heading as it renders, so the list needs no parsing of its own and updates with the edited block. In the Editor layout nothing is rendered, so there an open list renders the text in the background when typing pauses. Headings inside quotes, lists and raw HTML tags are not listed.
 
+## Text size
+
+View > Make Text Bigger (⌘+), Make Text Smaller (⌘-) and Actual Size (⌘0) change the source font and the zoom of the preview together, in all windows. `TextSize.swift` has the steps. It is not an edit, but undo keeps old text with its old font, so `EditorView` gives restored text the current one.
+
 ## Choices worth knowing
 
 - **The full parse is the authority.** Parsing only the edited blocks is what makes the preview quick, and `LocalEdit.swift` holds the rules for when that is safe. A test makes random edits and compares both results.

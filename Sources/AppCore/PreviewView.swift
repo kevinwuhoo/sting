@@ -30,9 +30,13 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         navigationDelegate = self
         underPageBackgroundColor = .textBackgroundColor
         setAccessibilityLabel("Preview")
+        applyTextSize()
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
+
+    /// Zoom outlasts the page and its process. To the page it looks like a resized window.
+    func applyTextSize() { if pageZoom != TextSize.zoom { pageZoom = TextSize.zoom } }
 
     // MARK: Content
 

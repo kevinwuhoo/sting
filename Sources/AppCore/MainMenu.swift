@@ -100,6 +100,10 @@ import AppKit
             item("Show + Buttons at Tables", #selector(SourceTextView.toggleTableButtons(_:))),
         ])
 
+        // So that Command-+ works without Shift.
+        let plus = item("Make Text Bigger", #selector(DocumentWindowController.makeTextBigger(_:)), "=")
+        plus.isHidden = true
+        plus.allowsKeyEquivalentWhenHidden = true
         add(to: main, "View", DocumentWindowController.Layout.allCases.map { layout in
             let i = item(layout.title, #selector(DocumentWindowController.changeLayout(_:)), "\(layout.rawValue + 1)")
             i.tag = layout.rawValue
@@ -109,6 +113,11 @@ import AppKit
             item("Table of Contents", #selector(DocumentWindowController.toggleOutline(_:)), "s", [.command, .control]),
             item("Sync Scrolling", #selector(DocumentWindowController.toggleSyncScrolling(_:))),
             item("Load Remote Images", #selector(DocumentWindowController.toggleRemoteImages(_:))),
+            .separator(),
+            item("Actual Size", #selector(DocumentWindowController.makeTextActualSize(_:)), "0"),
+            item("Make Text Bigger", #selector(DocumentWindowController.makeTextBigger(_:)), "+"),
+            plus,
+            item("Make Text Smaller", #selector(DocumentWindowController.makeTextSmaller(_:)), "-"),
             .separator(),
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
