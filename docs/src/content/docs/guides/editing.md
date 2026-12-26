@@ -17,13 +17,15 @@ In Split, drag the divider to resize the panes.
 
 ## Move around with the table of contents
 
-Press **⌃⌘S**, or choose **View > Table of Contents**, to list the document's headings beside the text. Click a heading to go there in both panes.
+Press **⌃⌘S**, use the button in the toolbar, or choose **View > Table of Contents** to list the document's headings beside the text. Click a heading to go there in both panes. The cursor goes there too, so you can start typing straight away.
 
 The list highlights the section you're reading, and you can fold sections to shorten it. Headings inside quotes, lists and HTML tags aren't listed.
 
+If you leave the table of contents open, it's also open in windows you open later.
+
 ## Scroll both panes together
 
-The panes scroll together, whichever one you scroll. To scroll them separately, turn off **View > Sync Scrolling**.
+The panes scroll together, whichever one you scroll. To scroll them separately, turn off **View > Sync Scrolling**. This applies to that window only, and it's on again in new windows.
 
 ## Find and replace
 

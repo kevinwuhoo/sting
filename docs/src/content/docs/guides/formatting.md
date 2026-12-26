@@ -3,7 +3,7 @@ title: Formatting text
 description: Format with the bar, the / menu, the Format menu or the keyboard.
 ---
 
-You can type Markdown yourself or let Sting add it. These tools work in the source pane, but not inside code blocks or frontmatter.
+You can type Markdown yourself or let Sting add it. These tools work in the source pane, but not inside code blocks or frontmatter. The one exception is **Code Block**, which also removes the code block you're in.
 
 ## Formatting bar
 
@@ -39,6 +39,21 @@ Everything in the bar is also in the **Format** menu. The ones worth learning fi
 
 Most of these work as a switch: use the same shortcut again to take the format off.
 
+### Words and phrases
+
+You don't need to select anything to use bold, italic, inline code or strikethrough:
+
+- **In a word, or right after it,** the shortcut formats the whole word.
+- **On an empty spot,** it adds the marks and puts the cursor between them. Type your text, then use the shortcut again to move past the closing marks.
+
+If you select part of a word next to punctuation, the format may grow to cover the whole word. Otherwise the marks would show up as plain text in the preview.
+
+### Whole lines
+
+Headings, lists and quotes apply to the whole line, or to every line your selection touches. To change a heading or list to another kind, use the new shortcut. You don't need to remove the old one first.
+
+A task can't also be a heading. Making a task a heading removes its checkbox, and making a heading a task removes the heading.
+
 See [all keyboard shortcuts](/reference/keyboard-shortcuts/).
 
 ## Lists
@@ -51,18 +66,28 @@ If you add an item in the middle of a numbered list, the numbers below it stay t
 ## Brackets, quotes and marks
 
 - With text selected, typing `*`, `_`, `` ` ``, `~`, `[`, `(` or `"` wraps the selection.
-- With nothing selected, `[`, `(`, `` ` `` and `"` also add their closing half.
+- With nothing selected, `[`, `(`, `` ` `` and `"` also add their closing half. `*`, `_` and `~` don't, because they're often meant literally, as in `~5` or `*.md`.
 - Typing the closing half yourself moves past the one that's already there.
 - **Delete** between an empty pair removes both halves.
 
 ## Links
 
-- Select text and paste a web or email address over it to turn the text into a link.
-- Or select text and type `[`, then type the address where the cursor lands.
+Press **⌘K** to add a link:
+
+| Where you are | What ⌘K does |
+|---|---|
+| On a word or selected text | Makes it a link and puts the cursor where the address goes |
+| On a selected web address | Uses it as the address and puts the cursor where the text goes |
+| In a link | Removes the link and keeps its text |
+
+There are two other ways, both starting with selected text:
+
+- Paste an address over it. The address must start with `https://`, `http://` or `mailto:`, and be the only thing you copied. The text must be on one line, and not in code or another link.
+- Type `[`, then type the address where the cursor lands.
 
 ## Turn off what you don't want
 
-These settings are at the bottom of the **Format** menu, and all are on at first:
+These settings are at the bottom of the **Format** menu, and all are on at first. Sting remembers your choices and uses them in every window:
 
 | Setting | What it controls |
 |---|---|

@@ -48,7 +48,7 @@ description: Every menu shortcut in Sting, and the keys that help while you type
 | Quote | `⌘'` |
 | Code Block | ⌥⇧⌘C |
 
-Use the same shortcut again to take a format off. Headings 4 to 6, callouts and table commands have no shortcut, but they're in the **Format** menu.
+Use the same shortcut again to take a format off. In a code block, only the Code Block shortcut works, and it removes the block. Headings 4 to 6, callouts and table commands have no shortcut, but they're in the **Format** menu.
 
 ## While typing
 
@@ -78,7 +78,7 @@ These work in the source pane, but not in code blocks or frontmatter.
 | `*` `_` `` ` `` `~` `[` `(` `"` with text selected | Wraps the selection |
 | `[` `(` `` ` `` `"` with nothing selected | Also adds the closing half |
 | Delete between an empty pair | Removes both halves |
-| ⌘V of a web or email address over selected text | Turns the text into a link |
+| ⌘V of an address over selected text | Turns the text into a link, if the address starts with `https://`, `http://` or `mailto:` |
 
 ### The / menu
 
