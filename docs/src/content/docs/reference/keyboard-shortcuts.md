@@ -107,6 +107,13 @@ With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout, and �
 | Make Text Smaller | ⌘- |
 | Enter Full Screen | ⌃⌘F |
 
+### Checkboxes in the preview
+
+| Key | What it does |
+|---|---|
+| Option-Tab, or Tab if Keyboard navigation is on in System Settings | Goes to the next checkbox or link |
+| Space | Ticks or clears the checkbox |
+
 ## App and window
 
 | Action | Shortcut |

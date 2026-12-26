@@ -41,6 +41,8 @@ import os
     private var needsPage = true
     private var followsCaret = false
     private var isRunning = false
+    /// The page is being brought in line with a full render, so `shown` may be out of date.
+    private var isShowingRender = false
     private var failures = 0
 
     var folder: URL? { didSet { if folder != oldValue { reload() } } }
@@ -55,6 +57,7 @@ import os
         self.preview = preview
         self.editor = editor
         preview.onCrash = { [weak self] in self?.reload() }
+        preview.onToggleTask = { [weak self] in self?.toggleTask($0, inBlock: $1, of: $2) ?? false }
     }
 
     /// The text changed. After an edit by the user the preview keeps the caret's block in view.
@@ -185,6 +188,8 @@ import os
     /// Shows a full render even if more typing has happened since; dropping it would freeze the preview while the
     /// user types. Newer edits are added to it if possible.
     private func show(_ render: FullRender) async throws {
+        isShowingRender = true
+        defer { isShowingRender = false }
         var document = render.document, target = render.generation
         if editor?.isComposing == false {
             collectEdits()
@@ -210,6 +215,20 @@ import os
         confirmedGeneration = render.generation
         didShow(target)
         editor?.finishCheckingFonts()
+    }
+
+    // MARK: Task boxes
+
+    /// Changes the box in the source, if the page shows exactly the current text. The page has ticked it already, so
+    /// nothing is left to render, and the box keeps the keyboard focus. The full render that follows checks the result.
+    private func toggleTask(_ note: String, inBlock block: Int, of count: Int) -> Bool {
+        guard isActive, !needsPage, !isShowingRender, shownGeneration == generation, count == shown.blocks.count,
+              let task = shown.task(note, inBlock: block), editor?.toggleTask(task) == true else { return false }
+        collectEdits()
+        editsSinceShown = nil
+        shown.toggle(task)
+        didShow(generation)
+        return true
     }
 
     // MARK: The page

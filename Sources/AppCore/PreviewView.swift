@@ -13,6 +13,8 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
 
     var onScroll: (BlockPosition) -> Void = { _ in }
     var onUserInput: () -> Void = {}
+    /// The user clicked a task box. Returns false if that changed nothing.
+    var onToggleTask: (_ note: String, _ block: Int, _ blockCount: Int) -> Bool = { _, _, _ in false }
     /// WebKit's process died, and the page with it.
     var onCrash: () -> Void = {}
     /// Whether any text in the page is selected.
@@ -31,6 +33,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
             WKUserScript(source: PreviewPage.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.world))
         super.init(frame: .zero, configuration: configuration)
         configuration.userContentController.add(ScrollMessages(self), contentWorld: Self.world, name: "scrolled")
+        configuration.userContentController.addScriptMessageHandler(TaskMessages(self), contentWorld: Self.world, name: "toggled")
         navigationDelegate = self
         underPageBackgroundColor = .textBackgroundColor
         setAccessibilityLabel("Preview")
@@ -133,6 +136,16 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
                 view?.hasSelection = isSelected
                 if isSelected { view?.onUserInput() }
             } else if let position = PreviewView.position(message.body) { view?.onScroll(position) }
+        }
+    }
+
+    private final class TaskMessages: NSObject, WKScriptMessageHandlerWithReply {
+        weak var view: PreviewView?
+        init(_ view: PreviewView) { self.view = view }
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
+            guard let task = message.body as? [Any], task.count == 3, let note = task[0] as? String, let block = task[1] as? Int, let count = task[2] as? Int
+            else { return replyHandler(false, nil) }
+            replyHandler(view?.onToggleTask(note, block, count) ?? false, nil)
         }
     }
 

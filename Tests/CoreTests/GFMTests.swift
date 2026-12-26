@@ -11,7 +11,7 @@ private func html(_ s: String) -> String { render(s).blocks.map(\.html).joined()
 @Suite struct GFMTests {
     @Test(arguments: [
         ("~~old~~", "<del>old</del>"),
-        ("- [x] done", "<input type=\"checkbox\" checked=\"\" disabled=\"\" /> done"),
+        ("- [x] done", "<input type=\"checkbox\" \(TaskBox.attribute)=\"0.2\" checked=\"\" /> done"),
         ("see www.example.com", "<a href=\"http://www.example.com\">"),
         ("|a|b|\n|:-:|--:|\n|1|2|", "<td align=\"right\">2</td>"),
         ("```swift\nlet a = 1 < 2\n```", "<pre lang=\"swift\"><code>let a = 1 &lt; 2"),
@@ -120,9 +120,9 @@ private func html(_ s: String) -> String { render(s).blocks.map(\.html).joined()
 
     @Test func looseTaskListsKeepTheBoxBesideItsText() {
         let out = html("- [ ] a\n\n- [x] b\n")
-        #expect(out.contains("<li><p><input type=\"checkbox\" disabled=\"\" /> a</p>"))
-        #expect(out.contains("<li><p><input type=\"checkbox\" checked=\"\" disabled=\"\" /> b</p>"))
-        #expect(html("x[^1]\n\n[^1]: n\n\n    - [ ] a\n\n    - b\n").contains("<li><p><input type=\"checkbox\" disabled=\"\" /> a</p>"))
+        #expect(out.contains("<li>\n<p><input type=\"checkbox\" \(TaskBox.attribute)=\"0.2\" /> a</p>"))
+        #expect(out.contains("<li>\n<p><input type=\"checkbox\" \(TaskBox.attribute)=\"2.2\" checked=\"\" /> b</p>"))
+        #expect(html("x[^1]\n\n[^1]: n\n\n    - [ ] a\n\n    - b\n").contains("<li>\n<p><input type=\"checkbox\" \(TaskBox.attribute)=\"2.6\" /> a</p>"))
     }
 
     @Test func unusualHeadings() {

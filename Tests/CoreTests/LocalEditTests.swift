@@ -100,6 +100,7 @@ private func edit(_ text: String, _ old: String, _ new: String, sourceLocation: 
         ("---\nt: x\n---\n\nb", "t: x", "t: y"),
         ("---\nt: x\n\nb", "b", "---"), ("-- \nt: x\n---\n\nb", "-- ", "---"),
         ("---\nt x\n---\n\nb", "t x", "t: x"), ("---\nt: x\n---\n\nb", "t: x", "t x"), ("---\nt: x\n---\n\nb", "t: x", "t: x\n..."),
+        ("> - [x] a\n\nc\n\nd\n\n[x]: /u", " a", " ab"),
         ("---\nt: x\n\nb", "b", "..."), ("---\n# t\n\n---", "# t\n", "# t\nk:"),
     ])
     func needsTheWholeDocument(text: String, old: String, new: String) { #expect(!edit(text, old, new), "\([text, old, new])") }
@@ -164,7 +165,7 @@ private func edit(_ text: String, _ old: String, _ new: String, sourceLocation: 
         let pieces = [
             "x", " ", "word **b**", "# h", "# h\n", "## quick", "- item", "  nested", "    code", "1. one", "> quote", "```", "~~~", "| a |\n|---|", "|", "---",
             "===", "<details>", "</details>", "<div>", "</div>", "a <b>x</b>", "</b>", "<!--", "-->", "<script>", "</script>", "[^1]", "[^1]: note", "[r]", "[r]: /url",
-            "[a](b)", "![i](j)", "[", "]", "]:", "\\", "`", "\t", "\u{FEFF}", "é😀", "\0", "- [ ] task", "> [!NOTE]", "<p align=center>", "www.a.com",
+            "[a](b)", "![i](j)", "[", "]", "]:", "\\", "`", "\t", "\u{FEFF}", "é😀", "\0", "- [ ] task", "> - [x] task", "    - [ ] task", "> [!NOTE]", "<p align=center>", "www.a.com",
         ]
         var tried = 0, local = 0
         let yaml = ["---", "...", "key: value", "tags: [a, b]", "list:", "- item", "# note", "<b>: &amp;", "[^1]: note", "", "x"]

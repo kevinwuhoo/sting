@@ -72,7 +72,7 @@ public struct GFMDialect: Dialect {
         body.withMemoryRebound(to: CChar.self) { cmark_parser_feed(parser, $0.baseAddress, $0.count) }
         guard let root = cmark_parser_finish(parser) else { return nil }
         defer { cmark_node_free(root) }
-        var builder = Builder(active: cmark_parser_get_syntax_extensions(parser), firstLine: firstLine, budget: budget, part: part)
+        var builder = Builder(source: body, active: cmark_parser_get_syntax_extensions(parser), firstLine: firstLine, budget: budget, part: part)
         builder.build(root)
         return builder
     }
@@ -129,6 +129,7 @@ public struct GFMDialect: Dialect {
             }
         }
 
+        let source: UnsafeBufferPointer<UInt8>
         let active: UnsafeMutablePointer<cmark_llist>?
         let firstLine: Int
         var budget: Int
@@ -139,6 +140,13 @@ public struct GFMDialect: Dialect {
         var html = HTMLPairing()
         var firstFootnoteLine = Int.max
         var truncated = false
+        var hasTasks = false
+        /// Where a line of the source starts, to find the next one from there.
+        private var place = (line: 0, start: 0)
+
+        init(source: UnsafeBufferPointer<UInt8>, active: UnsafeMutablePointer<cmark_llist>?, firstLine: Int, budget: Int, part: Part?) {
+            (self.source, self.active, self.firstLine, self.budget, self.part) = (source, active, firstLine, budget, part)
+        }
 
         mutating func build(_ root: Node) {
             var next = cmark_node_first_child(root)
@@ -170,7 +178,7 @@ public struct GFMDialect: Dialect {
                     return
                 }
 
-                guard var text = render(node) else { break }
+                guard var text = render(node, from: start) else { break }
                 var heading: HeadingSlugs.Heading?
                 if type == CMARK_NODE_HEADING {
                     let (title, shown) = Self.plainText(node)
@@ -189,7 +197,7 @@ public struct GFMDialect: Dialect {
                 // Leaves only the footnotes in the tree, so that they can be rendered together below.
                 cmark_node_free(node)
             }
-            if firstFootnoteLine != .max, !truncated, let notes = render(root) {
+            if firstFootnoteLine != .max, !truncated, let notes = render(root, from: firstFootnoteLine) {
                 blocks.append(Block(html: notes, startLine: .max))
             }
         }
@@ -198,9 +206,15 @@ public struct GFMDialect: Dialect {
             // Footnotes render last. Map them to their source only if they are last there too.
             if let last = blocks.last, last.startLine == .max {
                 let previous = blocks.dropLast().last?.startLine ?? -1
-                blocks[blocks.count - 1].startLine = firstFootnoteLine > previous ? firstFootnoteLine : lineCount
+                let start = firstFootnoteLine > previous ? firstFootnoteLine : lineCount
+                blocks[blocks.count - 1].startLine = start
+                if hasTasks, start != firstFootnoteLine {
+                    let moved = TaskBox.move(last.html, by: firstFootnoteLine - start)
+                    blocks[blocks.count - 1].hasTasksAbove = moved != last.html
+                    blocks[blocks.count - 1].html = moved
+                }
             }
-            blocks = html.merge(blocks)
+            blocks = html.merge(blocks, hasTasks: hasTasks)
             if truncated {
                 blocks.append(Block(html: cutShortNotice, startLine: blocks.last?.startLine ?? firstLine))
             }
@@ -209,24 +223,80 @@ public struct GFMDialect: Dialect {
 
         private func line(_ oneBased: Int32) -> Int { firstLine + max(0, Int(oneBased) - 1) }
 
-        private mutating func render(_ node: Node) -> String? {
+        private mutating func render(_ node: Node, from start: Int) -> String? {
+            addTaskBoxes(in: node, from: start)
             guard let raw = cmark_render_html(node, options, active) else { return nil }
             defer { free(raw) }
             let length = strlen(raw)
             budget -= length
             guard budget >= 0 else { truncated = true; return nil }
-            let text = String(decoding: UnsafeRawBufferPointer(start: raw, count: length), as: UTF8.self)
-            // In a list with blank lines cmark puts the checkbox before the paragraph, on a line of its own.
-            let box = " disabled=\"\" /> \n<p>"
-            guard Self.mayHoldCheckbox(node), strstr(raw, box) != nil else { return text }
-            return ["<input type=\"checkbox\"", "<input type=\"checkbox\" checked=\"\""].reduce(text) {
-                $0.replacingOccurrences(of: "<li>" + $1 + box, with: "<li><p>" + $1 + " disabled=\"\" /> ")
+            return String(decoding: UnsafeRawBufferPointer(start: raw, count: length), as: UTF8.self)
+        }
+
+        /// Replaces cmark's task boxes, which cannot be told from raw HTML, with ones that say where they are. Theirs
+        /// also stand on a line of their own in a list with blank lines, and are ticked if "[x]" comes later in the line.
+        /// Looks only at lists and what can hold them, which takes far less time than rendering them.
+        private mutating func addTaskBoxes(in top: Node, from start: Int) {
+            func canHoldTasks(_ node: Node) -> Bool {
+                switch cmark_node_get_type(node) {
+                case CMARK_NODE_LIST, CMARK_NODE_ITEM, CMARK_NODE_BLOCK_QUOTE, CMARK_NODE_DOCUMENT, CMARK_NODE_FOOTNOTE_DEFINITION: true
+                default: false
+                }
+            }
+            var node = top, quotes = 0
+            while true {
+                let type = cmark_node_get_type(node)
+                if type == CMARK_NODE_ITEM, cmark_node_get_syntax_extension(node) != nil || (quotes > 0 && Self.startsWithBracket(node)) { addTaskBox(to: node, from: start) }
+                if canHoldTasks(node), let child = cmark_node_first_child(node) {
+                    if type == CMARK_NODE_BLOCK_QUOTE { quotes += 1 }
+                    node = child
+                    continue
+                }
+                while node != top, cmark_node_next(node) == nil {
+                    node = cmark_node_parent(node)
+                    if cmark_node_get_type(node) == CMARK_NODE_BLOCK_QUOTE { quotes -= 1 }
+                }
+                if node == top { return }
+                node = cmark_node_next(node)
             }
         }
 
-        /// Searching every block for one costs more than making its string.
-        private static func mayHoldCheckbox(_ node: Node) -> Bool {
-            [CMARK_NODE_LIST, CMARK_NODE_BLOCK_QUOTE, CMARK_NODE_HTML_BLOCK, CMARK_NODE_DOCUMENT].contains(cmark_node_get_type(node))
+        /// cmark sees no tasks in quotes, where GitHub does, and leaves "[ ]" at the start of their text.
+        private static func startsWithBracket(_ item: Node) -> Bool {
+            guard let paragraph = cmark_node_first_child(item), cmark_node_get_type(paragraph) == CMARK_NODE_PARAGRAPH,
+                  let text = cmark_node_first_child(paragraph), cmark_node_get_type(text) == CMARK_NODE_TEXT, let s = cmark_node_get_literal(text) else { return false }
+            return s[0] == 91 && s[1] != 0 && s[2] == 93 && (s[3] == 0 || s[3] == 32 || s[3] == 9)
+        }
+
+        /// Leaves cmark's box, which cannot be clicked, if the source does not have one where the item starts.
+        private mutating func addTaskBox(to item: Node, from start: Int) {
+            let line = line(cmark_node_get_start_line(item)), text = sourceLine(line - firstLine)
+            var column = Int(cmark_node_get_start_column(item)) - 1
+            while column < text.count, text[text.startIndex + column] != 91 { column += 1 }
+            guard let isTicked = TaskBox.state(in: text, at: column), let box = cmark_node_new(CMARK_NODE_CUSTOM_INLINE) else { return }
+            cmark_node_set_on_enter(box, TaskBox.html(line: line - start, column: column, isTicked: isTicked))
+            var paragraph = cmark_node_first_child(item)
+            if cmark_node_get_syntax_extension(item) == nil, let text = cmark_node_first_child(paragraph) { // in a quote
+                cmark_node_set_literal(text, String(cString: cmark_node_get_literal(text)).dropFirst(3).trimmingPrefix { $0 == " " || $0 == "\t" }.description)
+                if part?.mayUseDefinitions == true { part?.dependsOnRest = true } // "[x]" could name one
+            }
+            cmark_node_set_syntax_extension(item, nil)
+            if paragraph.map(cmark_node_get_type) != CMARK_NODE_PARAGRAPH { // no text yet
+                paragraph = cmark_node_new(CMARK_NODE_PARAGRAPH)
+                cmark_node_prepend_child(item, paragraph)
+            }
+            cmark_node_prepend_child(paragraph, box)
+            hasTasks = true
+        }
+
+        /// Items come in the order of their lines, except for those in footnotes.
+        private mutating func sourceLine(_ line: Int) -> Slice<UnsafeBufferPointer<UInt8>> {
+            if line < place.line { place = (0, 0) }
+            func end(from start: Int) -> Int {
+                memchr(source.baseAddress! + start, 10, source.count - start).map { UnsafeRawPointer($0) - UnsafeRawPointer(source.baseAddress!) } ?? source.count
+            }
+            while place.line < line, place.start < source.count { place = (place.line + 1, min(end(from: place.start) + 1, source.count)) }
+            return source[place.start..<end(from: place.start)]
         }
 
         /// An element opened by an HTML block may be closed in the middle of a later paragraph.

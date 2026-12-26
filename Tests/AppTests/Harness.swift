@@ -84,7 +84,8 @@ final class MemoryDefaults: UserDefaults {
         return try await preview.call("""
             const want = html.map(preview.clean);
             const have = preview.html();
-            return want.length === have.length && want.every((h, i) => h === have[i]);
+            const sort = h => h.replace(/ checked=""( aria-label="[^"]*")/g, '$1 checked=""'); // a click adds it at the end
+            return want.length === have.length && want.every((h, i) => sort(h) === sort(have[i]));
             """, ["html": want]) as? Bool ?? false
     }
 

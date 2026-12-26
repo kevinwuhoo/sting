@@ -22,8 +22,9 @@ description: Where Sting slows down or behaves unexpectedly.
 
 - Code isn't colored by language.
 - Diagrams and math formulas are shown as text.
-- Checkboxes can't be clicked, and nothing else can be edited there.
 - Find ignores accents, so `resume` also finds `résumé`. In the source it doesn't. The find bar doesn't show the number of matches, and its options, such as Ignore Case, apply when you press Return, not while you type.
+- Only the checkboxes of task lists can be changed there. To edit anything else, use the source.
+- A task right after another list marker, such as `- - [ ] a`, is shown as text instead of a checkbox.
 
 ## Not available yet
 
