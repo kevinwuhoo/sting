@@ -62,7 +62,7 @@ The parser notes each heading as it renders, so the list needs no parsing of its
 - **The full parse is the authority.** Parsing only the edited blocks is what makes the preview quick, and `LocalEdit.swift` holds the rules for when that is safe. A test makes random edits and compares both results.
 - **TextKit 1, not 2.** TextKit 2 estimates off-screen heights, which made scroll sync land on the wrong line.
 - **Documents are untrusted.** Scripts never run in the preview, and remote images stay off until you choose View > Load Remote Images. Local images work.
-- **Changes made by other programs appear live**, unless you have unsaved edits.
+- **Changes made by other programs appear live**, unless you have unsaved edits. Then a bar offers to reload, and undo brings your edits back.
 - **The pane that follows glides.** The same lines have different heights in the two panes, so an exact follower lurches at every heading and code block. It trails by about an eighth of a second instead; jumps from the table of contents are immediate. `Glide.swift` explains the motion, and `scripts/bench.sh scroll` measures how even it is.
 - **The preview lays out only what is near the visible part.** Blocks sit in groups with stated heights, which the page measures before it scrolls to a group and otherwise when idle, so scroll sync and the scrollbar stay exact. A group whose content reaches outside it is always laid out, because WebKit would cut that content off.
 
