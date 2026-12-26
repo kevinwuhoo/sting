@@ -243,14 +243,29 @@ public struct GFMDialect: Dialect {
                 default: false
                 }
             }
-            var node = top
+            var node = top, quotes = 0
             while true {
-                if cmark_node_get_type(node) == CMARK_NODE_ITEM, cmark_node_get_syntax_extension(node) != nil { addTaskBox(to: node, from: start) }
-                if canHoldTasks(node), let child = cmark_node_first_child(node) { node = child; continue }
-                while node != top, cmark_node_next(node) == nil { node = cmark_node_parent(node) }
+                let type = cmark_node_get_type(node)
+                if type == CMARK_NODE_ITEM, cmark_node_get_syntax_extension(node) != nil || (quotes > 0 && Self.startsWithBracket(node)) { addTaskBox(to: node, from: start) }
+                if canHoldTasks(node), let child = cmark_node_first_child(node) {
+                    if type == CMARK_NODE_BLOCK_QUOTE { quotes += 1 }
+                    node = child
+                    continue
+                }
+                while node != top, cmark_node_next(node) == nil {
+                    node = cmark_node_parent(node)
+                    if cmark_node_get_type(node) == CMARK_NODE_BLOCK_QUOTE { quotes -= 1 }
+                }
                 if node == top { return }
                 node = cmark_node_next(node)
             }
+        }
+
+        /// cmark sees no tasks in quotes, where GitHub does, and leaves "[ ]" at the start of their text.
+        private static func startsWithBracket(_ item: Node) -> Bool {
+            guard let paragraph = cmark_node_first_child(item), cmark_node_get_type(paragraph) == CMARK_NODE_PARAGRAPH,
+                  let text = cmark_node_first_child(paragraph), cmark_node_get_type(text) == CMARK_NODE_TEXT, let s = cmark_node_get_literal(text) else { return false }
+            return s[0] == 91 && s[1] != 0 && s[2] == 93 && (s[3] == 0 || s[3] == 32 || s[3] == 9)
         }
 
         /// Leaves cmark's box, which cannot be clicked, if the source does not have one where the item starts.
@@ -260,8 +275,12 @@ public struct GFMDialect: Dialect {
             while column < text.count, text[text.startIndex + column] != 91 { column += 1 }
             guard let isTicked = TaskBox.state(in: text, at: column), let box = cmark_node_new(CMARK_NODE_CUSTOM_INLINE) else { return }
             cmark_node_set_on_enter(box, TaskBox.html(line: line - start, column: column, isTicked: isTicked))
-            cmark_node_set_syntax_extension(item, nil)
             var paragraph = cmark_node_first_child(item)
+            if cmark_node_get_syntax_extension(item) == nil, let text = cmark_node_first_child(paragraph) { // in a quote
+                cmark_node_set_literal(text, String(cString: cmark_node_get_literal(text)).dropFirst(3).trimmingPrefix { $0 == " " || $0 == "\t" }.description)
+                if part?.mayUseDefinitions == true { part?.dependsOnRest = true } // "[x]" could name one
+            }
+            cmark_node_set_syntax_extension(item, nil)
             if paragraph.map(cmark_node_get_type) != CMARK_NODE_PARAGRAPH { // no text yet
                 paragraph = cmark_node_new(CMARK_NODE_PARAGRAPH)
                 cmark_node_prepend_child(item, paragraph)

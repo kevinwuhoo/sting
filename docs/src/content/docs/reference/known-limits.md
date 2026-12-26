@@ -23,7 +23,7 @@ description: Where Sting slows down or behaves unexpectedly.
 - Code isn't colored by language.
 - Diagrams and math formulas are shown as text.
 - Only the checkboxes of task lists can be changed there. To edit anything else, use the source.
-- A task in a quote or callout, or right after another list marker, such as `- - [ ] a`, is shown as text instead of a checkbox.
+- A task right after another list marker, such as `- - [ ] a`, is shown as text instead of a checkbox.
 
 ## Not available yet
 

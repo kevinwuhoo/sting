@@ -24,6 +24,7 @@ private func render(_ s: String) -> RenderedDocument {
         "---\nt: 1\nlist:\n- [ ] no\n---\n- [*] a\n- [*] b", "a\n\n<details>\n<summary>S</summary>\n\n- [*] b\n\ntext\n\n- [*] c\n  - [*] d\n\n</details>\n\n- [*] e",
         "x[^1] y[^é]\n\n- [*] a\n\n[^1]: note\n    - [*] b\n    - [*] c\n[^é]: note\n\n    - [*] d",
         "[^1]: note\n    - [*] b\n\nx[^1]\n\n- [*] a\n\nend", "é 😀\n\n- a 😀\n  - [*] é [ ]\n- [*] b", "text\n| a |\n|---|\n- [*] a", "- [*] a\n---\n- [*] b\n***\n- [*] c",
+        "> - [*] a\n> - [*] *b*\n>\n>   text\n>   - [*] c", "> [!NOTE]\n> - [*] a\n> 1. [*] b [ ]\n>    > * [*] c\n\n- [*] d", "- a\n  > - [*] b\n- [*] c\n\n> - [ ]a\n> - \\[ ] b\n> - a [ ] c", "[^1]: > - [*] a\n    > - [*] b\n\nx[^1]\n\n>- [*] c",
         "- <b>\n- [*] a\n\n</b>\n\n- [*] b", "- [*] a\nb\n[ ] c\n\n\n\n1. x\n   - [*] c",
     ])
     func everyBoxChangesItsOwnMark(pattern: String) {
@@ -77,8 +78,8 @@ private func render(_ s: String) -> RenderedDocument {
 
     /// Footnotes render last. One defined further up is a changing number of lines away from there.
     @Test func editsKeepBoxesInFootnotesInPlace() {
-        for text in ["[^1]: note\n    - [ ] b\n\nx[^1]\n\nend", "x[^1]\n\nend\n\n[^1]: note\n    - [ ] b"] {
-            var document = render(text)
+        for text in ["[^1]: note\n    - [ ] b\n\nx[^1]\n\ny\n\nend\n\nz", "x[^1]\n\ny\n\nend\n\nz\n\n[^1]: note\n    - [ ] b"] {
+            var document = render(text), local = 0
             let lines = text.components(separatedBy: "\n"), end = lines.firstIndex(of: "end")!
             for new in [["end", "", "more"], ["End"]] {
                 let edited = Array(lines[..<end] + new + lines[(end + 1)...]), change = LineChange(old: end..<end + 1, newCount: new.count)
@@ -89,7 +90,9 @@ private func render(_ s: String) -> RenderedDocument {
                 document.apply(patch)
                 #expect(document == render(edited.joined(separator: "\n")))
                 document = before
+                local += 1
             }
+            #expect(local == (text.hasPrefix("x") ? 2 : 1)) // the full render has to move the boxes of the first
         }
     }
 }

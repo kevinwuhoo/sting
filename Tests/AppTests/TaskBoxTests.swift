@@ -102,15 +102,18 @@ import Testing
 
                 * [ ] three
 
+            > [!TIP]
+            > - [ ] four
+
             """)
         defer { h.close() }
-        for (i, name) in ["one [ ]", "two", "three"].enumerated() {
+        for (i, name) in ["one [ ]", "two", "four", "three"].enumerated() {
             #expect(try await h.js("return document.querySelectorAll('input')[\(i)].ariaLabel") as? String == name)
             let wasTicked = i == 1, before = h.editor.text
             try await click(h, "input", at: i)
             try await waitForText(h, before.replacing(wasTicked ? "[X] \(name)" : "[ ] \(name)", with: wasTicked ? "[ ] \(name)" : "[x] \(name)"))
         }
-        #expect(try await ticks(h) == [true, false, true])
+        #expect(try await ticks(h) == [true, false, true, true])
         try await h.settle()
         #expect(try await h.pageMatchesText())
         #expect(h.pipeline.shown == h.fullRender())
