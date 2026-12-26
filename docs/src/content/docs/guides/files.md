@@ -7,6 +7,10 @@ description: Autosave, changes from other programs, and text encodings.
 
 Documents save automatically as you work. Press **⌘S** to save right away, or choose **File > Revert to Saved** to go back.
 
+## Which files open
+
+Sting opens any text file. If it says **"This doesn't look like a text file"**, the file holds something else, such as an image, or uses an encoding that Sting can't recognize.
+
 ## Changes made by other programs
 
 If another program changes a file you have open, the new text appears by itself. You can undo it like any other edit.
@@ -14,6 +18,7 @@ If another program changes a file you have open, the new text appears by itself.
 If you have unsaved edits, yours stay, and a bar at the top of the window says that the file has changed. You can then:
 
 - **Click Reload** to replace your edits with the version on disk. Undo brings your edits back.
+- **Undo your edits** until none are left. The new version then appears by itself.
 - **Keep working.** When you save, macOS tells you that another application changed the file and asks what to do.
 
 ## Encodings and line endings

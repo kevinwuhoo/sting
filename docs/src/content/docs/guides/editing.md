@@ -15,17 +15,19 @@ Use the buttons in the toolbar, the **View** menu, or the keyboard:
 
 In Split, drag the divider to resize the panes.
 
+Sting follows the Light or Dark appearance set for your Mac.
+
 ## Move around with the table of contents
 
 Press **⌃⌘S**, use the button in the toolbar, or choose **View > Table of Contents** to list the document's headings beside the text. Click a heading to go there in both panes. The cursor goes there too, so you can start typing straight away.
 
-The list highlights the section you're reading, and you can fold sections to shorten it. Headings inside quotes, lists and HTML tags aren't listed.
+The list highlights the section you're reading, and you can fold sections to shorten it. It works in all three layouts. Headings inside quotes, lists and HTML tags aren't listed.
 
-If you leave the table of contents open, it's also open in windows you open later.
+If you leave the table of contents open, it's also open in documents you open later.
 
 ## Scroll both panes together
 
-The panes scroll together, whichever one you scroll. To scroll them separately, turn off **View > Sync Scrolling**. This applies to that window only, and it's on again in new windows.
+The panes scroll together, whichever one you scroll. To scroll them separately, turn off **View > Sync Scrolling**. This applies only to the document you're in, and it's on again in the next one you open. The table of contents still moves both panes.
 
 ## Find and replace
 

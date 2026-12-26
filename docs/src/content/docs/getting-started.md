@@ -25,6 +25,8 @@ This creates `build/Sting.app`, signed for use on your own Mac. Drag it to your 
 - Press **⌘N** for a new document, or **⌘O** to open one.
 - Recent documents are under **File > Open Recent**.
 
+More documents open as tabs in the same window. Sting opens any text file, not just Markdown, and saves new documents as `.md`.
+
 Start typing on the left, and the preview follows as you write.
 
 ## Try it out

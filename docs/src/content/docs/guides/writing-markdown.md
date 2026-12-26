@@ -3,7 +3,38 @@ title: Writing Markdown
 description: The Markdown that the preview supports.
 ---
 
-Sting supports [GitHub Flavored Markdown](https://github.github.com/gfm/), using GitHub's own parser. For tables, see [Tables](/guides/tables/).
+Sting supports [GitHub Flavored Markdown](https://github.github.com/gfm/), using GitHub's own parser.
+
+## The basics
+
+| To get | Type |
+|---|---|
+| Heading | `# Title`, or `##` to `######` for smaller ones |
+| Bold | `**text**` |
+| Italic | `*text*` |
+| Inline code | `` `text` `` |
+| Link | `[text](https://example.com)` |
+| Image | `![description](picture.png)` |
+| Bulleted list | `- item` |
+| Numbered list | `1. item` |
+| Quote | `> text` |
+| Divider | `---` with an empty line above it |
+
+Leave an empty line between paragraphs. Web addresses become links by themselves.
+
+For tables, see [Tables](/guides/tables/). To add formatting without typing the marks, see [Formatting text](/guides/formatting/).
+
+## Code blocks
+
+Put three backticks on the lines above and below the code:
+
+````md
+```swift
+print("Hello")
+```
+````
+
+You can name the language, but the preview doesn't color the code.
 
 ## Task lists
 
@@ -52,12 +83,27 @@ tags: [draft, notes]
 ---
 ```
 
-The line after the first `---` must be a key such as `title:`, or a comment followed by one. Otherwise Sting treats the lines as ordinary Markdown. To change frontmatter, edit the source.
+The line after the first `---` must be a key such as `title:`, or a comment followed by one. Otherwise Sting treats the lines as ordinary Markdown. TOML between `+++` lines isn't supported. To change frontmatter, edit the source.
 
 ## HTML
 
-You can use HTML in a document, but scripts never run.
+You can use HTML in a document. Scripts never run, and custom styles have no effect.
+
+`<details>` makes a section that readers can fold:
+
+```md
+<details>
+<summary>More information</summary>
+
+This text is hidden at first.
+
+</details>
+```
 
 ## MDX
 
 You can open and edit `.mdx` files, but they are previewed as ordinary Markdown. Imports and components are not run.
+
+## Diagrams and math
+
+Mermaid diagrams and math formulas aren't drawn. The preview shows them as text.

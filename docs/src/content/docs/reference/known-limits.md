@@ -12,10 +12,17 @@ description: Where Sting slows down or behaves unexpectedly.
 ## Formatting and typing help
 
 - **Formatting across lines:** the Format menu works line by line, so it doesn't recognize bold text that continues on the next line.
-- **Quotes in lists:** typing help, including the `/` menu, doesn't work in a quote on the same line as its list marker, or in a list nested two levels deep.
+- **Quotes in lists:** typing help, including the `/` menu, doesn't recognize a quote on the same line as its list marker, or a quote inside a list nested two levels deep.
+- **Long selections:** the formatting bar doesn't appear when the selected lines hold more than about 10,000 characters. Shortcuts still work.
 - **Tables in nested lists:** the table tools don't work on a table that starts right after two list markers, such as `- - a | b`.
 - **Table columns:** Chinese, Japanese and Korean text and emoji line up only roughly in the source. Tables wider than 120 characters or longer than 2,000 rows aren't lined up at all.
 - **Long code blocks in quotes or lists:** more than 1,000 lines in, typing help may treat code as ordinary text.
+
+## Preview
+
+- Code isn't colored by language.
+- Diagrams and math formulas are shown as text.
+- Checkboxes can't be clicked, and nothing else can be edited there.
 
 ## Text mistaken for frontmatter
 

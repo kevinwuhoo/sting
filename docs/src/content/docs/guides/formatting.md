@@ -9,7 +9,9 @@ You can type Markdown yourself or let Sting add it. These tools work in the sour
 
 Select text with the mouse and a bar appears over it. Selecting with the keyboard doesn't show it. Its menu switches between plain text and headings, and its buttons cover everything else, such as bold, links, lists and code.
 
-A lit button means that the format is already on. Press it to take the format off. To hide the bar, press **Escape** or carry on typing.
+A lit button means that the format is already on. Press it to take the format off. A dimmed button doesn't apply to what you've selected. For example, text in a table can be bold but can't be a heading.
+
+To hide the bar, press **Escape** or carry on typing.
 
 ## The / menu
 
@@ -50,16 +52,24 @@ If you select part of a word next to punctuation, the format may grow to cover t
 
 ### Whole lines
 
-Headings, lists and quotes apply to the whole line, or to every line your selection touches. To change a heading or list to another kind, use the new shortcut. You don't need to remove the old one first.
+Headings, lists and quotes apply to the whole line, or to every line your selection touches. To change to a different heading level or kind of list, use the new shortcut. You don't need to remove the old one first.
 
 A task can't also be a heading. Making a task a heading removes its checkbox, and making a heading a task removes the heading.
 
+The bar and the shortcuts differ when you make a list item a heading, or a heading a list item. **The bar** replaces one with the other. **Shortcuts and the Format menu** keep both, giving you a heading inside a list item.
+
+### Quotes, callouts and code blocks
+
+- **Quote** on a callout turns it into a plain quote. Use it again to remove the quote.
+- **A different callout** changes the kind of the whole callout.
+- **Code Block** always covers whole lines. Use it again anywhere in the block to remove it.
+
 See [all keyboard shortcuts](/reference/keyboard-shortcuts/).
 
-## Lists
+## Lists and quotes
 
-- **Return** starts the next item. On an empty item, it moves out one level or ends the list.
-- **Tab** and **Shift-Tab** nest an item and everything inside it, or move it back out.
+- **Return** starts the next item, or the next line of a quote. On an empty item, it moves out one level or ends the list. On an empty line, it ends the quote.
+- **Tab** nests an item under the one above it, along with everything inside it. **Shift-Tab** moves it back out.
 
 If you add an item in the middle of a numbered list, the numbers below it stay the same in the source. The preview still counts correctly.
 
