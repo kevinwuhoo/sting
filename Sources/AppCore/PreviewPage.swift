@@ -1,3 +1,5 @@
+import MarkdownCore
+
 /// The page the preview loads once. After that only changed blocks are sent to it.
 enum PreviewPage {
     static func html(nonce: String) -> String {
@@ -34,11 +36,41 @@ enum PreviewPage {
         e.innerHTML = html;
         for (const bad of e.querySelectorAll('link, use')) Element.prototype.remove.call(bad);
         for (const x of e.querySelectorAll('[autofocus]')) Element.prototype.removeAttribute.call(x, 'autofocus');
+        if (html.includes('\(TaskBox.attribute)')) e.querySelectorAll('[\(TaskBox.attribute)]').forEach(addTask);
         if (e.querySelector('img[align=left], img[align=right], table[align=left], table[align=right]')) e.className = 'block beside';
         // These can draw far outside their block, above or below.
         else if (e.querySelector('svg, math, dialog, textarea, [popover]') || /\\p{M}{4}/u.test(e.textContent)) e.className = 'block loose';
         return e;
       }
+
+      // The boxes that the parser made, and where each is in the source. See TaskBox.swift.
+      const tasks = new WeakMap();
+      function addTask(box) {
+        tasks.set(box, box.getAttribute('\(TaskBox.attribute)'));
+        box.removeAttribute('\(TaskBox.attribute)');
+        const around = [...box.parentNode.childNodes], text = around.slice(around.indexOf(box) + 1);
+        const end = text.findIndex(n => n instanceof Element && Element.prototype.matches.call(n, 'ul, ol, p, pre, blockquote, table, hr'));
+        box.ariaLabel = text.slice(0, end < 0 ? text.length : end).map(n => n.textContent).join('').trim().slice(0, 200) || 'Task';
+      }
+
+      // The box ticks itself at once. If the source could not be changed, it goes back.
+      const waiting = new WeakSet();
+      root.addEventListener('click', async e => {
+        const box = e.target;
+        if (!tasks.has(box)) {
+          // Other boxes are only part of the text, and a label around a task must not pass clicks on to it.
+          if (box instanceof HTMLInputElement && box.type === 'checkbox' || e.composedPath().some(n => n instanceof HTMLLabelElement && tasks.has(n.control))) e.preventDefault();
+          return;
+        }
+        const block = blocks.findIndex(b => b.contains(box));
+        if (!e.isTrusted || waiting.has(box) || block < 0) return e.preventDefault();
+        waiting.add(box);
+        const checked = box.checked;
+        const changed = await webkit.messageHandlers.toggled.postMessage([tasks.get(box), block, blocks.length]).catch(() => false);
+        if (changed) box.toggleAttribute('checked', checked);
+        box.checked = box.hasAttribute('checked');
+        waiting.delete(box);
+      }, true);
 
       // The page holds its blocks in plain groups. A change then lays out the blocks of one group and the list of
       // groups, rather than every block in the document.

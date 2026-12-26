@@ -128,14 +128,37 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         let range = NSRange(location: prefix, length: old.length - prefix - suffix)
         let replacement = new.substring(with: NSRange(location: prefix, length: new.length - prefix - suffix))
         guard range.length > 0 || !replacement.isEmpty else { return }
+        replace(range, with: replacement)
+    }
 
-        isUpdating = true
+    /// Ticks or clears a task's box as one undo step, and moves nothing else. False if the box is not there.
+    func toggleTask(_ task: RenderedDocument.TaskItem) -> Bool {
+        guard textView.isEditable, !isComposing, index.count > task.line else { return false }
+        let start = index.start(of: task.line), length = index.contentEnd(of: task.line) - start
+        let line = [UInt16](unsafeUninitializedCapacity: min(length, task.column + 4)) {
+            $1 = min(length, task.column + 4)
+            if $1 > 0 { storage.mutableString.getCharacters($0.baseAddress!, range: NSRange(location: start, length: $1)) }
+        }
+        guard TaskBox.state(in: line, at: task.column) == task.isTicked else { return false }
+        let selection = textView.selectedRanges
+        isUpdating = true // for the selection too
         defer { isUpdating = false }
+        guard replace(NSRange(location: start + task.column + 1, length: 1), with: task.isTicked ? " " : "x") else { return false }
+        if textView.selectedRanges != selection { textView.selectedRanges = selection }
+        return true
+    }
+
+    /// A change from outside this pane, which neither scrolls it nor makes it lead scroll sync.
+    @discardableResult private func replace(_ range: NSRange, with replacement: String) -> Bool {
+        let wasUpdating = isUpdating
+        isUpdating = true
+        defer { isUpdating = wasUpdating }
         textView.breakUndoCoalescing()
-        guard textView.shouldChangeText(in: range, replacementString: replacement) else { return }
+        guard textView.shouldChangeText(in: range, replacementString: replacement) else { return false }
         storage.replaceCharacters(in: range, with: NSAttributedString(string: replacement, attributes: SyntaxTheme.base))
         textView.didChangeText()
         textView.breakUndoCoalescing()
+        return true
     }
 
     private var read: LineIndex.Reader {

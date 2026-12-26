@@ -43,7 +43,9 @@ You can name the language, but the preview doesn't color the code.
 - [ ] Send it for review
 ```
 
-Checkboxes in the preview can't be clicked. Edit the source to tick one.
+Click a checkbox in the preview to tick or clear it. The source changes with it, and **⌘Z** undoes it. With the keyboard, click in the preview, press **Option-Tab** until you reach a checkbox, then press **Space**. If Keyboard navigation is on in System Settings, use **Tab** instead.
+
+A checkbox made with an HTML `<input>` tag can't be ticked.
 
 ## Strikethrough
 
