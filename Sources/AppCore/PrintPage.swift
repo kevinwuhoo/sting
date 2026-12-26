@@ -25,6 +25,7 @@ import WebKit
     table.rows :is(th, td) { align-content: center; border-left-width: 0; }
     table.rows :is(th, td):first-child { border-left-width: 1px; }
     img { max-height: 95vh; object-fit: contain; }
+    .drawn { break-inside: avoid; }
     """
 
     static func load(_ text: TextSnapshot, folder: URL?, allowsRemoteImages: Bool, paper: NSSize) async throws -> PreviewView {
@@ -38,6 +39,7 @@ import WebKit
         try await view.loadPage(folder: folder, allowsRemoteImages: allowsRemoteImages, extraStyle: css)
         if let all = BlockSplice(from: [], to: document.blocks) { try await view.apply(all, toBlockCount: 0, revealing: nil) }
         if document.blocks.contains(where: { $0.html.contains("<pre lang=\"") }) { try await view.colorAllCode() }
+        try await view.finishDrawings()
         try await view.call(script)
         return view
     }
@@ -69,6 +71,11 @@ import WebKit
       if (scale < 0.5) t.style.overflowWrap = 'anywhere';
     }
     for (const [t, scale] of tooWide(wide.map(([t]) => t))) t.style.zoom = t.style.zoom * scale;
+
+    for (const f of root.querySelectorAll('.drawn:not(.diagram)')) {
+      const scale = room(f) / Math.max(f.scrollWidth, rect(f).width);
+      if (scale < 0.999) f.style.zoom = scale;
+    }
 
     // WebKit keeps a box in one piece, but not a table row, and not a heading with what follows.
     const page = innerHeight;

@@ -6,7 +6,7 @@ A small, fast, native macOS editor for GitHub Flavored Markdown: highlighted sou
 
 The user guide is in [docs/](docs/README.md).
 
-Built for macOS 26 or later, but tested only on macOS 27 so far. Building needs Xcode 27. The only dependency is [swift-cmark](https://github.com/swiftlang/swift-cmark), GitHub's own parser.
+Built for macOS 26 or later, but tested only on macOS 27 so far. Building needs Xcode 27. The only package it depends on is [swift-cmark](https://github.com/swiftlang/swift-cmark), GitHub's own parser. [Mermaid](https://mermaid.js.org) and [Temml](https://temml.org), which draw diagrams and formulas, are included as files in `Sources/AppCore/Resources/Drawing`; `VERSIONS.txt` there says where they come from.
 
 ```bash
 scripts/build-app.sh   # builds "build/Sting.app"
@@ -72,6 +72,7 @@ View > Make Text Bigger (⌘+), Make Text Smaller (⌘-) and Actual Size (⌘0) 
 - **TextKit 1, not 2.** TextKit 2 estimates off-screen heights, which made scroll sync land on the wrong line.
 - **Task boxes in the preview can be clicked.** The parser notes where each box is in the source, under an attribute name that a document cannot guess, so raw HTML cannot pass for a task. A click changes one character, and only if the page shows the current text and the box is still there. The page ticks the box itself, so nothing is rendered or replaced.
 - **Documents are untrusted.** Scripts never run in the preview, and remote images stay off until you choose View > Load Remote Images. Local images work.
+- **Diagrams and formulas are drawn elsewhere.** `Drawings.swift` runs Mermaid and Temml in a hidden web view, made when a document first needs one, without network access and with a time limit. The preview gets diagrams as images and formulas as MathML, a moment after the text. `MathSyntax.swift` finds the formulas while cmark parses, before it can read `_` or `*` in them as Markdown.
 - **Changes made by other programs appear live**, unless you have unsaved edits. Then a bar offers to reload, and undo brings your edits back.
 - **Printing uses a page of its own.** The preview lays out only what is near the visible part, may be hidden and may be dark. So printing and PDF export load the same page, with the same rules, into a temporary web view and add the styles in `PrintPage.swift`. It also keeps headings with their text and table rows in one piece, which WebKit does not do by itself.
 - **The pane that follows glides.** The same lines have different heights in the two panes, so an exact follower lurches at every heading and code block. It trails by about an eighth of a second instead; jumps from the table of contents are immediate. `Glide.swift` explains the motion, and `scripts/bench.sh scroll` measures how even it is.

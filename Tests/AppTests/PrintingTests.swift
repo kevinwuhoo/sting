@@ -45,6 +45,17 @@ import Testing
         }
     }
 
+    @Test func drawingsArePrintedWhole() async throws {
+        let wide = (0..<60).map { "x_{\($0)}" }.joined(separator: "+")
+        let h = try await Harness(String(repeating: "Text\n\n", count: 300) + "```mermaid\nflowchart LR\n  A[Start] --> B[End]\n```\n\n```math\n\(wide)+\\text{last}\n```\n")
+        defer { h.close() }
+        let page = try await PrintPage.load(TextSnapshot(copying: h.editor.text as NSString), folder: nil, allowsRemoteImages: false, paper: NSSize(width: 612, height: 792))
+        #expect(try await page.call("return document.querySelectorAll('.drawn').length") as? Int == 2)
+        #expect(try await page.call("const f = document.querySelector('.display.drawn'), r = f.querySelector('math').getBoundingClientRect(); return r.right <= innerWidth + 1") as? Bool == true)
+        let pdf = try await h.pdf()
+        #expect(pdf.string?.contains("last") == true)
+    }
+
     @Test func linksWork() async throws {
         let h = try await Harness("[web](https://example.com/a) [jump](#far)\n\n" + String(repeating: "text\n\n", count: 100) + "## Far\n\nend")
         defer { h.close() }
