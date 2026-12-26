@@ -32,6 +32,7 @@ import AppKit
             .separator(),
             item("Convert to UTF-8", #selector(MarkdownDocument.convertToUTF8(_:))),
             item("Export as PDF…", #selector(NSDocument.saveToPDF(_:))),
+            item("Export as HTML…", #selector(MarkdownDocument.exportAsHTML(_:))),
             .separator(),
             item("Page Setup…", #selector(NSDocument.runPageLayout(_:)), "P"),
             item("Print…", #selector(NSDocument.printDocument(_:)), "p"),

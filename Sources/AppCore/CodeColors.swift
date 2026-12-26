@@ -12,12 +12,14 @@ enum CodeColors {
         "pre[lang] > code > .code-\($0) { color: var(--\($0 == "inserted" ? "name" : $0)); }"
     }.joined(separator: "\n    ")
 
+    /// Beyond the first, WebKit takes too long to lay out a block again after every change to it.
+    static let maxLength = 200_000, maxLineLength = 2_000
+
     /// Runs in the preview's own world, once a document names a language that `CodeTokenizer` knows.
     static let script = "(() => {\n" + CodeTokenizer.script + #"""
 
     preview.startColors(({ createElement, createFragment, rect, coded, blocksInView }) => {
-      // WebKit lays out a whole block again after every change to it. Beyond the first limit that takes too long.
-      const maxLength = 200000, maxLineLength = 2000, chunkLines = 25, maxChunks = 100;
+      const maxLength = \#(maxLength), maxLineLength = \#(maxLineLength), chunkLines = 25, maxChunks = 100;
       const known = new WeakMap(); // the code in a block, so that it goes away with the block
 
       // Code that the document has marked up itself stays as it is. WebKit makes several texts of a long one.

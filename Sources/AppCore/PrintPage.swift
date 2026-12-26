@@ -74,7 +74,7 @@ import WebKit
 
     for (const f of root.querySelectorAll('.drawn:not(.diagram)')) {
       const scale = room(f) / Math.max(f.scrollWidth, rect(f).width);
-      if (scale < 0.999) f.style.zoom = scale;
+      if (scale < 0.999) f.style.fontSize = `${scale * 98}%`; // zoom does nothing to formulas
     }
 
     // WebKit keeps a box in one piece, but not a table row, and not a heading with what follows.

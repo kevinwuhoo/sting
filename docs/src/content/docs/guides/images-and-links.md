@@ -17,7 +17,7 @@ Save a new document first. Until then it has no folder, so local images can't be
 
 ## Remote images
 
-Images from the web are blocked until you choose **View > Load Remote Images**. The setting applies only to the document you're in, also when you print it, and it's off again the next time you open it. Images must use `https`.
+Images from the web are blocked until you choose **View > Load Remote Images**. The setting applies only to the document you're in, also when you print it, and it's off again the next time you open it. Images must use `https`. It also decides whether an [exported page](/guides/files/#export-as-html) shows them.
 
 ## Links
 

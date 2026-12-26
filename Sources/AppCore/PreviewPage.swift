@@ -5,7 +5,7 @@ enum PreviewPage {
     static func html(nonce: String, extraStyle: String) -> String {
         """
         <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">
-        <style nonce="\(nonce)">\(css)\(extraStyle)</style></head><body><main></main></body></html>
+        <style nonce="\(nonce)">\(css)\(scrollingCSS)\(extraStyle)</style></head><body><main></main></body></html>
         """
     }
 
@@ -522,22 +522,18 @@ enum PreviewPage {
     })();
     """
 
-    private static let css = """
+    /// How a document looks. An exported file has the same, but not `scrollingCSS`.
+    static let css = """
     :root { --text: #1f2328; --muted: #59636e; --line: #d1d9e0; --soft: #f6f8fa; --code: #818b981f; --link: #0969da; --page: #fff; }
     @media (prefers-color-scheme: dark) {
       :root { --text: #f0f6fc; --muted: #9198a1; --line: #3d444d; --soft: #151b23; --code: #656c7633; --link: #4493f8; --page: #1e1e1e; }
     }
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 20px 0; background: var(--page); color: var(--text); font: 15px/1.55 -apple-system, sans-serif; overflow-wrap: break-word; }
-    body > main { isolation: isolate; }
+    body { margin: 0; padding: 20px 0; background: var(--page); color: var(--text); font: 15px/1.55 -apple-system, system-ui, sans-serif; overflow-wrap: break-word; }
     body > main::after { content: ""; display: table; } /* keeps the margin of the last group inside */
     /* A group of blocks. The full path, because a document can hold a <main> of its own. */
     body > main > div { padding: 0 max(28px, 50% - 450px); }
-    /* Its room above and below lies over its neighbours, but takes no space, no clicks, and covers nothing. */
-    body > main > div:not(.loose, :has(> .loose, > .beside), :has(> .beside) + div) {
-      content-visibility: auto; position: relative; z-index: -1; top: -20px; margin-bottom: -40px; padding-top: 20px; padding-bottom: 20px; pointer-events: none;
-    }
-    .block { display: flow-root; pointer-events: auto; }
+    .block { display: flow-root; }
     /* Lets the text after a floated logo sit beside it. */
     .beside { display: block; }
     h1, h2, h3, h4, h5, h6 { margin: 20px 0 14px; font-weight: 600; line-height: 1.25; }
@@ -549,7 +545,7 @@ enum PreviewPage {
     li:has(> input[type=checkbox]), li:has(> p > input[type=checkbox]) { list-style: none; }
     li > input[type=checkbox], li > p > input[type=checkbox] { margin: 0 .35em 0 -1.4em; vertical-align: middle; }
     a { color: var(--link); text-decoration: none; } a:hover { text-decoration: underline; }
-    code, kbd { font: 85% ui-monospace, monospace; background: var(--code); padding: .2em .4em; border-radius: 6px; }
+    code, kbd { font: 85% ui-monospace, Menlo, Consolas, monospace; background: var(--code); padding: .2em .4em; border-radius: 6px; }
     kbd { border: 1px solid var(--line); }
     pre { padding: 14px 16px; overflow: auto; background: var(--soft); border-radius: 6px; line-height: 1.45; }
     pre code { padding: 0; background: none; font-size: 85%; }
@@ -604,5 +600,16 @@ enum PreviewPage {
       .note { --accent: #4493f8; } .tip { --accent: #3fb950; } .important { --accent: #ab7df8; } .warning { --accent: #d29922; } .caution { --accent: #f85149; }
     }
     .notice { padding: 10px 14px; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; color: var(--muted); }
+    """
+
+    /// Lets WebKit lay out only the groups near the visible part.
+    private static let scrollingCSS = """
+
+    body > main { isolation: isolate; }
+    /* A group's room above and below lies over its neighbours, but takes no space, no clicks, and covers nothing. */
+    body > main > div:not(.loose, :has(> .loose, > .beside), :has(> .beside) + div) {
+      content-visibility: auto; position: relative; z-index: -1; top: -20px; margin-bottom: -40px; padding-top: 20px; padding-bottom: 20px; pointer-events: none;
+    }
+    .block { pointer-events: auto; }
     """
 }

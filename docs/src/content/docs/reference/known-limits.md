@@ -35,9 +35,12 @@ description: Where Sting slows down or behaves unexpectedly.
 - Very wide tables are printed small, and some words in them may be split over two lines.
 - An image from the web that takes longer than ten seconds to load is left out.
 
-## Not available yet
+## Exported pages
 
-Sting can't export to HTML.
+- An SVG drawing written into the document becomes an image, so links and text in it can't be clicked or selected.
+- Diagrams and formulas that can't be drawn appear as text, without the reason.
+- In a document with a very large amount of code, some of it may have no colors.
+- A document that takes longer than about 30 seconds to convert can't be exported, and Sting says so.
 
 ## Text mistaken for frontmatter
 

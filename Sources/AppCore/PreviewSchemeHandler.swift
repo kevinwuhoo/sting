@@ -58,11 +58,13 @@ final class PreviewSchemeHandler: NSObject, WKURLSchemeHandler {
     }
 
     /// Only images are served, judged by the real file rather than by the name of a link to it.
-    @concurrent private static func image(at path: String) async -> (data: Data, type: String)? {
+    @concurrent static func image(at path: String, maxBytes: Int = .max) async -> (data: Data, type: String)? {
         guard let resolved = realpath(path, nil) else { return nil }
         defer { free(resolved) }
         let file = URL(filePath: String(cString: resolved))
         guard let type = UTType(filenameExtension: file.pathExtension), type.conforms(to: .image), let mime = type.preferredMIMEType,
+              let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]), info.isRegularFile == true,
+              let size = info.fileSize, size <= maxBytes,
               let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return nil }
         return (data, mime)
     }

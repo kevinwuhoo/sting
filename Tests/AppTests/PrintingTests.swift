@@ -152,7 +152,7 @@ import Testing
             """.utf8).write(to: file)
         let h = try await Harness(contentsOf: file)
         defer { h.close() }
-        #expect(h.document.pdfName == "a")
+        #expect(h.document.exportName == "a")
         let pdf = try await h.pdf()
         #expect(pdf.string?.contains("Before") == true && pdf.string?.contains("After") == true)
         let redPages = (0..<pdf.pageCount).filter { i in pdf.page(at: i)!.pixels().contains { $0.redComponent > 0.9 && $0.greenComponent < 0.3 } }
