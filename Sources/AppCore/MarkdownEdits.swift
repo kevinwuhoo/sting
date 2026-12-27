@@ -219,7 +219,7 @@ struct LineHead {
 
 extension UInt16 {
     var isBlank: Bool { self == 32 || self == 9 }
-    fileprivate func column(after column: Int) -> Int { self == 9 ? (column / 4 + 1) * 4 : column + 1 }
+    func column(after column: Int) -> Int { self == 9 ? (column / 4 + 1) * 4 : column + 1 }
     /// A letter or digit. Halves of emoji count as neither.
     var isWord: Bool { Unicode.Scalar(self).map(CharacterSet.alphanumerics.contains) ?? false }
     var isPunctuation: Bool { Unicode.Scalar(self).map { (33..<127).contains(self) && !isWord || CharacterSet.punctuationCharacters.contains($0) } ?? false }
@@ -387,12 +387,13 @@ extension Draft {
     func isInnerCode(_ line: Int) -> Bool { innerCode(line...line).contains(line) }
 
     /// All such lines, read in one go.
-    private func innerCode(_ lines: ClosedRange<Int>) -> Set<Int> { readCode(lines).code }
+    private func innerCode(_ lines: ClosedRange<Int>) -> Set<Int> { Set(readCode(lines).code.keys) }
 
     /// A fenced block. `last` is its closing fence, or its last line when it has none.
-    private struct Fence { var open: Int, last: Int, isClosed = false }
+    struct Fence { var open: Int, last: Int, isClosed = false }
 
-    private func readCode(_ lines: ClosedRange<Int>) -> (code: Set<Int>, fences: [Fence]) {
+    /// `code` has the column that each line must reach to stay where it is.
+    func readCode(_ lines: ClosedRange<Int>) -> (code: [Int: Int], fences: [Fence]) {
         var first = lines.lowerBound
         while first > max(index.frontmatterLineCount, lines.lowerBound - 1_000) {
             let h = head(first)
@@ -402,7 +403,7 @@ extension Draft {
         var depth = 0, inText = false
         var items: [Int] = [] // the content columns of the open list items
         var fence: (char: UInt16, count: Int, column: Int)?
-        var code: Set<Int> = [], fences: [Fence] = []
+        var code: [Int: Int] = [:], fences: [Fence] = []
         for l in first...lines.upperBound {
             let u = units(l)
             if let open = fence {
@@ -413,7 +414,7 @@ extension Draft {
                         fence = nil
                         fences[fences.count - 1].isClosed = true
                     }
-                    code.insert(l)
+                    code[l] = open.column
                     if !h.isBlank || fence != nil { fences[fences.count - 1].last = l }
                     continue
                 }
@@ -422,20 +423,21 @@ extension Draft {
             let h = LineHead(u)
             if h.depth != depth { (depth, inText, items) = (h.depth, inText && h.depth < depth, []) } // text may go on without its quote mark
             if h.isBlank {
-                if !inText, h.column >= (items.last { $0 <= h.column } ?? 0) + 4 { code.insert(l) }
+                let least = (items.last { $0 <= h.column } ?? 0) + 4
+                if !inText, h.column >= least { code[l] = least }
                 inText = false
                 continue
             }
             while let last = items.last, h.column < last { items.removeLast() }
             if h.column >= (items.last ?? 0) + 4 { // code, unless it continues a paragraph
-                if !inText { code.insert(l) }
+                if !inText { code[l] = (items.last ?? 0) + 4 }
                 continue
             }
             if h.marker != nil { items.append(h.contentColumn) }
             let text = u[h.body...], run = text.prefix { $0 == text.first }.count
             if let c = text.first, c == 96 || c == 126, run >= 3, c == 126 || !text.dropFirst(run).contains(96) {
                 fence = (c, run, items.last ?? 0)
-                code.insert(l)
+                code[l] = items.last ?? 0
                 fences.append(Fence(open: l, last: l))
             }
             inText = !text.isEmpty && fence == nil && (h.marker != nil || !h.startsBlock)
@@ -444,7 +446,7 @@ extension Draft {
     }
 
     /// The fenced block that the line is in, with its fences.
-    private func fence(around line: Int) -> Fence? {
+    func fence(around line: Int) -> Fence? {
         guard line >= index.frontmatterLineCount else { return nil }
         guard !index.isProse(line) else {
             guard isInnerCode(line) else { return nil }
