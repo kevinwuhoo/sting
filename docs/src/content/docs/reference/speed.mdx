@@ -1,0 +1,44 @@
+---
+title: Speed comparison
+description: How fast Sting opens files and updates the preview, compared with other editors.
+---
+
+import BarChart from '../../../components/BarChart.astro';
+import TypingChart from '../../../components/TypingChart.astro';
+
+## Typing
+
+The preview is where the difference shows. This is the time from pressing a key to seeing the change in the live preview:
+
+<TypingChart />
+
+## Opening a file
+
+This is how long a 20 KB file takes to appear after launching each app:
+
+<BarChart
+	title="From launch to visible (shorter is better)"
+	series={['Text', 'Preview']}
+	rows={[
+		{ name: 'Sting', values: [0.25, 0.55], labels: ['0.25 s', '0.5–0.6 s'] },
+		{ name: 'Zed', values: [0.45, 0.45], labels: ['0.45 s', '0.45 s'] },
+		{ name: 'Obsidian', values: [0.56, 0.56], labels: ['0.56 s', '0.56 s'] },
+		{ name: 'VS Code', values: [1.1, 3.4], labels: ['1.1 s', '3.4 s'] },
+	]}
+/>
+
+## Where Sting isn't ahead
+
+With a 20 KB file, Zed and Obsidian show the preview about as soon as Sting does. Two apps that aren't in the charts, TextEdit and MiaoYan, put typed text in the source just as quickly, and TextEdit uses less memory.
+
+## How this was measured
+
+These are medians of six runs per editor, measured in real windows on 24 December 2026, on an Apple M5 Pro with macOS 27.2.1. The app has gained features since then.
+
+- **Zed** was measured in a separate session, so compare it with Sting rather than with the other editors.
+- **The charts show the best-known editors.** Clearly, MarkEdit, MiaoYan and TextEdit were measured too. All of them were slower than Sting to open the 20 KB file.
+- **Typora** isn't included, because its trial shows a message at every launch, which gets in the way of timing it.
+- **Sting's typing times** are rounded.
+- **Not compared:** opening a file for the first time after a restart, scrolling, and files larger than 1 MB.
+
+You can repeat the comparison with `scripts/compare/compare.py`. It takes over the keyboard while it runs, so leave the Mac alone until it finishes. The project's README explains how it works.

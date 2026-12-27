@@ -32,6 +32,8 @@
 	--tint-strong: #2b2247;
 	--ink: #25c3ff;
 	--focus: #5fd3ff;
+	--bar-1: #7c5ae0;
+	--bar-2: #1a9fd6;
 	--code-bg: #1d182c;
 	--code-bar: #251f38;
 	--code-border: #342d4b;
@@ -73,6 +75,8 @@
 	--tint-strong: #ece5fd;
 	--ink: #0f9bf2;
 	--focus: #1b5fe0;
+	--bar-1: #5a36b8;
+	--bar-2: #0f9bf2;
 	--code-bg: #f7f5fc;
 	--code-bar: #eeeaf8;
 	--code-border: #ded7ee;
@@ -313,22 +317,97 @@
 .sl-markdown-content th:not(:last-child, .not-content *) {
 	box-shadow: 1px 0 0 var(--code-bar);
 }
-/* Sting's own row in the speed table on the home page */
-[data-has-hero] .sl-markdown-content tbody tr:has(> td:first-child > strong) {
-	background: var(--tint-strong);
-}
-[data-has-hero] .sl-markdown-content tbody tr:has(> td:first-child > strong) td:first-child {
-	box-shadow: inset 3px 0 0 var(--ink);
-}
+/* ---------- Bar charts (components/BarChart.astro) ---------- */
 
-[data-has-hero] .sl-markdown-content tbody tr:has(> td:first-child > strong) td:nth-child(2) {
-	box-shadow: -1px 0 0 var(--tint-strong), 1px 0 0 var(--tint-strong);
+/* --bar-1 and --bar-2 can be told apart with colour blindness, in both themes. */
+.bar-chart {
+	margin: 1.5rem 0;
+	border: 1px solid var(--code-border);
+	border-radius: 0.625rem;
+	padding: 1.125rem 1.25rem 1.25rem;
+	line-height: 1.4;
 }
-/* Three short columns fit on a phone, so this table can fill the width too. */
-[data-has-hero] .sl-markdown-content table:not(.not-content *) {
-	display: table;
-	width: 100%;
-	overflow: hidden;
+.bar-chart figcaption {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 0.375rem 1.5rem;
+	margin-bottom: 1rem;
+	font-size: 0.875rem;
+	color: var(--sl-color-gray-2);
+}
+.bar-chart .title {
+	font-weight: 650;
+	color: var(--sl-color-white);
+}
+.bar-chart .legend {
+	display: flex;
+	gap: 1rem;
+}
+.bar-chart .key::before {
+	content: '';
+	display: inline-block;
+	width: 0.625rem;
+	height: 0.625rem;
+	margin-inline-end: 0.4rem;
+	border-radius: 2px;
+	background: var(--bar-1);
+}
+.bar-chart .key + .key::before {
+	background: var(--bar-2);
+}
+.bar-chart ul {
+	display: grid;
+	gap: 1rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.bar-chart li {
+	display: grid;
+	grid-template-columns: 5rem 1fr;
+	align-items: center;
+	gap: 0.75rem;
+}
+.bar-chart .name {
+	font-size: 0.9375rem;
+	color: var(--sl-color-gray-1);
+}
+.bar-chart li:first-child .name {
+	font-weight: 700;
+	color: var(--sl-color-white);
+}
+.bar-chart .bars {
+	display: grid;
+	gap: 2px;
+	border-inline-start: 1px solid var(--sl-color-gray-5);
+}
+.bar-chart .line {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	height: 1.125rem;
+}
+/* The longest bar leaves room for its value. */
+.bar-chart .bar {
+	flex: none;
+	width: calc((100% - 5rem) * var(--share));
+	height: 100%;
+	border-radius: 0 4px 4px 0;
+	background: var(--bar-1);
+}
+.bar-chart .line + .line .bar {
+	background: var(--bar-2);
+}
+.bar-chart :is(.bar, .key::before) {
+	forced-color-adjust: none;
+	print-color-adjust: exact;
+	-webkit-print-color-adjust: exact;
+}
+.bar-chart .value {
+	font-size: 0.8125rem;
+	white-space: nowrap;
+	color: var(--sl-color-gray-2);
 }
 
 /* ---------- Callouts and search ---------- */

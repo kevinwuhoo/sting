@@ -1,0 +1,34 @@
+---
+// A grouped bar chart: one row for each editor, one bar for each series. Shorter is better.
+// Every value is also text, so it needs no script and no separate table.
+interface Props {
+	title: string;
+	series: [string, string];
+	rows: { name: string; values: [number, number]; labels: [string, string] }[];
+}
+const { title, series, rows } = Astro.props;
+const max = Math.max(...rows.flatMap((row) => row.values));
+---
+
+<figure class="bar-chart not-content">
+	<figcaption>
+		<span class="title">{title}</span>
+		<span class="legend" aria-hidden="true">{series.map((name) => <span class="key">{name}</span>)}</span>
+	</figcaption>
+	<ul role="list">
+		{rows.map((row) => (
+			<li>
+				<span class="name">{row.name}</span>
+				<div class="bars">
+					{row.values.map((value, i) => (
+						<div class="line">
+							<span class="bar" style={`--share: ${(value / max).toFixed(4)}`} />
+							<span class="sr-only">{series[i]}: </span>
+							<span class="value">{row.labels[i]}</span>
+						</div>
+					))}
+				</div>
+			</li>
+		))}
+	</ul>
+</figure>

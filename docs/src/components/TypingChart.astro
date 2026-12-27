@@ -1,0 +1,15 @@
+---
+// Shown on the home page and in the speed comparison.
+import BarChart from './BarChart.astro';
+---
+
+<BarChart
+	title="From key press to preview (shorter is better)"
+	series={['20 KB file', '1 MB file']}
+	rows={[
+		{ name: 'Sting', values: [20, 18], labels: ['20 ms', '18 ms'] },
+		{ name: 'Obsidian', values: [33, 68], labels: ['33 ms', '68 ms'] },
+		{ name: 'Zed', values: [245, 563], labels: ['245 ms', '563 ms'] },
+		{ name: 'VS Code', values: [324, 428], labels: ['324 ms', '428 ms'] },
+	]}
+/>

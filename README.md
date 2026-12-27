@@ -2,7 +2,7 @@
 
 A small, fast, native macOS editor for GitHub Flavored Markdown: highlighted source on the left, live preview on the right, scrolling together.
 
-**Why it exists:** now that AI writes the code, most of the work left is reading and editing Markdown. Sting aims to be the fastest editor for that, so speed is a feature: every change has to stay within the budgets that `scripts/bench.sh` checks. The [speed comparison](docs/src/content/docs/reference/speed.md) shows how it compares with Zed, VS Code, Obsidian and others.
+**Why it exists:** now that AI writes the code, most of the work left is reading and editing Markdown. Sting aims to be the fastest editor for that, so speed is a feature: every change has to stay within the budgets that `scripts/bench.sh` checks. The [speed comparison](docs/src/content/docs/reference/speed.mdx) shows how it compares with Zed, VS Code, Obsidian and others.
 
 The user guide is in [docs/](docs/README.md).
 
