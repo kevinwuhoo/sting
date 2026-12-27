@@ -96,13 +96,16 @@ There are two other ways, both starting with selected text:
 - Paste an address over it. It can be a web address that starts with `https://` or `http://`, or an email address, with or without `mailto:`. It must be the only thing you copied. The text must be on one line, and not in code or another link.
 - Type `[`, then type the address where the cursor lands.
 
+While you type the address, Sting [suggests headings and files](/guides/images-and-links/#pick-a-heading-or-file).
+
 ## Turn off what you don't want
 
-These settings are in **Sting > Settings** (**⌘,**) and at the bottom of the **Format** menu, and all are on at first. Sting remembers your choices and uses them in every window:
+These settings are in **Sting > Settings** (**⌘,**), and all are on at first. All but the one for link suggestions are also at the bottom of the **Format** menu. Sting remembers your choices and uses them in every window:
 
 | Setting | What it controls |
 |---|---|
 | Complete Lists and Pairs While Typing | Help with lists, brackets, quotes and links, and **Tab** and **Return** in tables |
 | Show Formatting Bar on Selection | The formatting bar |
 | Show Insert Menu After Typing / | The `/` menu |
+| Suggest Headings and Files While Typing a Link | The list of [headings and files](/guides/images-and-links/#pick-a-heading-or-file) |
 | Show + Buttons at Tables | The **+** buttons |
