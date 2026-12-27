@@ -321,7 +321,7 @@ extension Draft {
     }
 
     /// Rewrites an item's indentation and marker, and keeps everything inside the item inside it.
-    private mutating func move(_ line: Int, to column: Int, _ marker: ListMarker) {
+    mutating func move(_ line: Int, to column: Int, _ marker: ListMarker) {
         let old = head(line), inside = itemLines(line)
         replace(line, old.quote..<old.markerEnd, with: Units(repeating: 32, count: column) + marker.units)
         shift(inside.dropFirst(), of: old, by: head(line).contentColumn - old.contentColumn)
@@ -337,7 +337,7 @@ extension Draft {
     }
 
     /// The item's own line and all lines inside it.
-    private func itemLines(_ line: Int) -> Range<Int> {
+    func itemLines(_ line: Int) -> Range<Int> {
         let own = head(line)
         var end = line + 1, next = end, afterBlank = false
         while next < index.count {
@@ -462,6 +462,29 @@ extension Draft {
         let mark = units(open)[head(open, depth: 0).indent...], count = mark.prefix { $0 == mark.first }.count
         let end = units(last)[head(last, depth: 0).indent...], run = end.prefix { $0 == mark.first }
         return Fence(open: open, last: last, isClosed: last > open && run.count >= count && end[run.endIndex...].allSatisfy(\.isBlank))
+    }
+
+    /// The code block that the line is in, and its lines without the fences. An indented block has none and always ends.
+    func codeLines(around line: Int) -> (all: ClosedRange<Int>, content: Range<Int>, isClosed: Bool)? {
+        if let fence = fence(around: line) {
+            return (fence.open...fence.last, fence.open + 1..<max(fence.open + 1, fence.isClosed ? fence.last : fence.last + 1), fence.isClosed)
+        }
+        guard line >= index.frontmatterLineCount, index.isProse(line), isInnerCode(line) else { return nil }
+        let depth = head(line).depth
+        var span = 200
+        while true {
+            let from = max(index.frontmatterLineCount, line - span), to = min(index.count - 1, line + span), code = innerCode(from...to)
+            func goesOn(_ l: Int) -> Bool { (from...to).contains(l) && head(l).depth == depth && (code.contains(l) || (head(l).isBlank && index.isProse(l))) }
+            var first = line, last = line
+            while goesOn(first - 1) { first -= 1 }
+            while goesOn(last + 1) { last += 1 }
+            if (first > from || from == index.frontmatterLineCount) && (last < to || to == index.count - 1) {
+                while first < line, head(first).isBlank { first += 1 }
+                while last > line, head(last).isBlank { last -= 1 }
+                return (first...last, first..<last + 1, true)
+            }
+            span *= 4
+        }
     }
 }
 
@@ -953,20 +976,23 @@ extension Draft {
     }
 
     /// Where the text starts in the list item that holds a line with this column. Zero outside of lists.
-    func itemColumn(above line: Int, depth: Int, column: Int) -> Int {
+    func itemColumn(above line: Int, depth: Int, column: Int) -> Int { item(above: line, depth: depth, column: column)?.column ?? 0 }
+
+    /// That item's first line, and where its text starts.
+    func item(above line: Int, depth: Int, column: Int) -> (line: Int, column: Int)? {
         var limit = column, above = line - 1
         while limit > 1, above >= max(index.frontmatterLineCount, line - 1_000) {
             defer { above -= 1 }
             guard index.isProse(above) else { continue }
             let h = head(above, depth: depth)
-            guard h.depth == depth else { return 0 }
+            guard h.depth == depth else { return nil }
             if h.isBlank { continue }
             // An item without text ends at an empty line.
             let isEmpty = h.marker != nil && units(above)[h.gapEnd...].allSatisfy(\.isBlank) && above + 1 < index.count && head(above + 1).isBlank
-            if h.marker != nil, h.contentColumn <= limit, !isEmpty { return h.contentColumn }
+            if h.marker != nil, h.contentColumn <= limit, !isEmpty { return (above, h.contentColumn) }
             if h.marker != nil || h.startsBlock || above == 0 || head(above - 1, depth: depth).isBlank { limit = min(limit, h.column) }
         }
-        return 0
+        return nil
     }
 
     private mutating func removeFences(_ fence: Fence) {

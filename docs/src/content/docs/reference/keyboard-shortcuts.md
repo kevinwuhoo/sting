@@ -25,6 +25,8 @@ description: Sting's menu shortcuts, and the keys that help while you type.
 | Copy | ⌘C |
 | Paste | ⌘V |
 | Select All | ⌘A |
+| Move Line Up | ⌃⌘↑ |
+| Move Line Down | ⌃⌘↓ |
 | Find | ⌘F |
 | Find and Replace, in the source only | ⌥⌘F |
 | Find Next | ⌘G |
