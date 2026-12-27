@@ -358,6 +358,8 @@ import WebKit
       }
       return math;
     }
+    // Chrome does not center what is in a wide <math>, so that is only as wide as the formula, unless it has a number.
+    const centered = '\n.display.drawn > math { min-width: 0; margin: 0 auto; }\n.display.drawn > math.math-numbered { width: 100%; }';
     function drawn({ kind, place }, light, dark) {
       const inert = place.ownerDocument, box = inert.createElement(localName(place) === 'pre' ? 'div' : 'span');
       box.className = `drawing ${kind} drawn`;
@@ -436,7 +438,7 @@ import WebKit
         colorsEnd = performance.now() + 3000;
         const beside = 'img[align=left], img[align=right], table[align=left], table[align=right]'; // as in the preview
         const body = blocks.map(b => `<div class="block${b.querySelector(beside) ? ' beside' : ''}">${contents(b)}</div>\n`).join('');
-        return [escape([...(title || name)].slice(0, 200).join('')), body, [...rules].map(([style, name]) => `\n.drawn .${name} { ${style}; }`).join('') + (rules.size ? '\n.display.drawn > math.math-numbered { width: 100%; }' : '')];
+        return [escape([...(title || name)].slice(0, 200).join('')), body, [...rules].map(([style, name]) => `\n.drawn .${name} { ${style}; }`).join('') + (drawings.length ? centered : '')];
       },
     };
     })();
