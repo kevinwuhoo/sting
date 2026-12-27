@@ -144,10 +144,9 @@ extension Draft {
 // MARK: - The text view
 
 extension SourceTextView {
-    private static let completionKey = "typesWithoutCompletion"
     static var completes: Bool {
-        get { !defaults.bool(forKey: completionKey) }
-        set { defaults.set(!newValue, forKey: completionKey) }
+        get { Preference.completion.isOn }
+        set { Preference.completion.isOn = newValue }
     }
 
     @objc func toggleCompletion(_ sender: Any?) { Self.completes.toggle() }

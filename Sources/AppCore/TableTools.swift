@@ -151,10 +151,9 @@ extension SourceTextView {
     /// The table last found under the pointer, or the line where there was none.
     struct HoveredTable { var edit: Int, lines: ClosedRange<Int>, isTable: Bool }
 
-    private static let tableButtonsKey = "hidesTableButtons"
     static var showsTableButtons: Bool {
-        get { !defaults.bool(forKey: tableButtonsKey) }
-        set { defaults.set(!newValue, forKey: tableButtonsKey) }
+        get { Preference.tableButtons.isOn }
+        set { Preference.tableButtons.isOn = newValue }
     }
 
     @objc func toggleTableButtons(_ sender: Any?) {

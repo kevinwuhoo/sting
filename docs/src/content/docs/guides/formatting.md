@@ -98,7 +98,7 @@ There are two other ways, both starting with selected text:
 
 ## Turn off what you don't want
 
-These settings are at the bottom of the **Format** menu, and all are on at first. Sting remembers your choices and uses them in every window:
+These settings are in **Sting > Settings** (**⌘,**) and at the bottom of the **Format** menu, and all are on at first. Sting remembers your choices and uses them in every window:
 
 | Setting | What it controls |
 |---|---|

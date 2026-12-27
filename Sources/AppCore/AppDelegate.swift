@@ -44,6 +44,8 @@ final class DocumentController: NSDocumentController {
 
     public func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
+    @objc func showSettings(_ sender: Any?) { SettingsWindow.show() }
+
     // MARK: Help
 
     var openInBrowser: (URL) -> Void = { NSWorkspace.shared.open($0) } // replaced by the tests
