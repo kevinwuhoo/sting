@@ -5,7 +5,7 @@ import Testing
 
 /// The find pasteboard belongs to the user, and `NSTextFinder` offers no way to use another. So in this process its
 /// name leads to a private one.
-@MainActor private let ownFindPasteboard: Void = {
+@MainActor let ownFindPasteboard: Void = {
     let selector = NSSelectorFromString("pasteboardWithName:")
     let method = class_getClassMethod(NSPasteboard.self, selector)!
     typealias Function = @convention(c) (AnyObject, Selector, NSString) -> NSPasteboard
@@ -161,7 +161,7 @@ import Testing
         for width in [1000.0, 800] {
             window.setContentSize(NSSize(width: width, height: 600))
             window.layoutIfNeeded()
-            #expect(bar.frame.height > 0 && bar.frame.maxY == pane.bounds.height && bar.frame.width == pane.bounds.width)
+            #expect(bar.frame.height > 0 && bar.frame.maxY == pane.bounds.height && bar.frame.width == pane.bounds.width - FindCount.width) // where the count is
             #expect(h.preview.frame == NSRect(x: 0, y: 0, width: pane.bounds.width, height: bar.frame.minY))
         }
         try field(h).doCommand(by: #selector(NSResponder.cancelOperation(_:)))
@@ -316,7 +316,8 @@ import Testing
         }
         focusPreview(h)
         try await h.settle()
-        #expect(h.controller.previewPane.findBarView?.frame.width == h.controller.previewPane.bounds.width)
+        let bar = try #require(h.controller.previewPane.findBarView)
+        #expect(abs(bar.frame.width + FindCount.width - h.controller.previewPane.bounds.width) < 0.01)
         #expect(perform(.nextMatch, in: h))
         try await h.until("a match after switching") { let m = try await match(h); return fold(m.text) == "needle" && m.block >= 0 }
     }

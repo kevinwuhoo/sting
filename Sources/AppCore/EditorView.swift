@@ -211,6 +211,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         colorVisibleLines()
         textView.hideTableButtons()
         if isUpdating { textView.closeInsertMenu() } else { textView.updateInsertMenu() }
+        findCount?.refresh()
         onEdit(!isUpdating)
     }
 
@@ -219,6 +220,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     public func textViewDidChangeSelection(_ notification: Notification) {
         textView.hideBar()
         textView.checkSlash()
+        findCount?.refresh(after: countedEdit == editCount ? .zero : .milliseconds(150))
         if !isLoading, !isUpdating { userWillScroll() }
     }
 
@@ -242,6 +244,34 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     func finishCheckingFonts() {
         guard storage.length <= 2_000_000 else { return } // too long a stall
         storage.ensureAttributesAreFixed(in: NSRange(location: 0, length: storage.length))
+    }
+
+    // MARK: Counting matches
+
+    /// Made when Find is first used.
+    private(set) var findCount: FindCount?
+    private var counted: (rules: FindRules, matches: [NSRange])?
+    private var countedEdit = -1
+
+    public override func tile() {
+        super.tile()
+        if isFindBarVisible, findCount == nil {
+            findCount = FindCount(isInScrollView: true) { [weak self] in await self?.countMatches($0) }
+        }
+        findCount?.place(beside: isFindBarVisible ? findBarView : nil, in: self)
+    }
+
+    private func countMatches(_ rules: FindRules) async -> FindCount.Found? {
+        if counted?.rules != rules || countedEdit != editCount {
+            let edit = editCount
+            let matches = await SourceMatches.find(rules, in: text)
+            guard edit == editCount, !Task.isCancelled else { return nil }
+            counted = (rules, matches)
+            countedEdit = edit
+        }
+        guard let matches = counted?.matches else { return nil }
+        let index = matches.firstIndex(of: textView.selectedRange())
+        return FindCount.Found(index: index.map { $0 + 1 }, total: matches.count)
     }
 
     // MARK: Highlighting

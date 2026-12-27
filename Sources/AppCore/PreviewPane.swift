@@ -8,6 +8,7 @@ final class PreviewPane: NSView, NSMenuItemValidation, @preconcurrency NSTextFin
     private(set) var preview: PreviewView?
     /// Made when Find is first used.
     private(set) var finder: NSTextFinder?
+    private(set) var findCount: FindCount?
 
     func attach(_ preview: PreviewView) {
         self.preview = preview
@@ -21,6 +22,7 @@ final class PreviewPane: NSView, NSMenuItemValidation, @preconcurrency NSTextFin
         finder?.client = nil
         finder?.findBarContainer = nil
         finder = nil
+        findCount?.remove()
     }
 
     // MARK: Commands
@@ -54,6 +56,8 @@ final class PreviewPane: NSView, NSMenuItemValidation, @preconcurrency NSTextFin
         let finder = NSTextFinder()
         finder.client = preview
         finder.findBarContainer = self
+        findCount = FindCount(isInScrollView: false) { [weak preview] in await preview?.countMatches($0) }
+        preview.onSelect = { [weak self] in self?.findCount?.refresh(after: .zero) }
         NotificationCenter.default.addObserver(self, selector: #selector(searchTextChanged), name: NSControl.textDidChangeNotification, object: nil)
         return finder
     }
@@ -120,6 +124,13 @@ final class PreviewPane: NSView, NSMenuItemValidation, @preconcurrency NSTextFin
         findBarView?.frame = NSRect(x: 0, y: bounds.height - height, width: bounds.width, height: findBarView?.frame.height ?? 0)
         findBarView?.autoresizingMask = [.width, .minYMargin]
         preview?.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - height)
+        findCount?.place(beside: isFindBarVisible ? findBarView : nil, in: self)
+    }
+
+    /// The bar's own resizing would take back the room beside it.
+    override func resizeSubviews(withOldSize size: NSSize) {
+        super.resizeSubviews(withOldSize: size)
+        if isFindBarVisible { findBarViewDidChangeHeight() }
     }
 
     func contentView() -> NSView? { preview }

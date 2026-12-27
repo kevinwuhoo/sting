@@ -13,6 +13,8 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
 
     var onScroll: (BlockPosition) -> Void = { _ in }
     var onUserInput: () -> Void = {}
+    /// The user or Find selected something, or nothing any more.
+    var onSelect: () -> Void = {}
     /// The user clicked a task box. Returns false if that changed nothing.
     var onToggleTask: (_ note: String, _ block: Int, _ blockCount: Int) -> Bool = { _, _, _ in false }
     /// WebKit's process died, and the page with it.
@@ -124,6 +126,14 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         if !text.isEmpty { _ = try? await find(text) }
     }
 
+    /// Nil if the page changed meanwhile.
+    func countMatches(_ rules: FindRules) async -> FindCount.Found? {
+        let found = try? await call("return preview.countMatches(query, ignoresCase, match, most)",
+                                    ["query": rules.query, "ignoresCase": rules.ignoresCase, "match": rules.match.rawValue, "most": FindCount.most]) as? [Int]
+        guard let found, found.count == 2 else { return nil }
+        return FindCount.Found(index: found[0] > 0 ? found[0] : nil, total: found[1])
+    }
+
     func selectedText() async -> String? {
         // The first is empty where the page is not laid out.
         try? await call("const s = getSelection(); return s.toString() || (s.rangeCount ? s.getRangeAt(0).toString() : '')") as? String
@@ -153,6 +163,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
             }
             if let isSelected = message.body as? Bool {
                 view?.hasSelection = isSelected
+                view?.onSelect()
                 if isSelected { view?.onUserInput() }
             } else if let position = PreviewView.position(message.body) { view?.onScroll(position) }
         }

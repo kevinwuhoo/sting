@@ -39,6 +39,8 @@ The panes scroll together, whichever one you scroll. To scroll them separately, 
 
 Press **⌘F** to find text in the pane you're working in: the source or the preview. If you only see the preview, it searches there. **⌘G** and **⇧⌘G** move between matches and start over at the other end. To search for the selected text, press **⌘E**, then **⌘G**. **Escape** closes the find bar.
 
+Beside the bar you see which match you're at, such as **3 of 17**. The count stops at 1,000, and there is no room for it in a narrow pane.
+
 In Split, the source scrolls along when you go to a match in the preview. Text inside closed collapsible sections is found too, and the section opens.
 
 To find and replace, click in the source and press **⌥⌘F**. The preview can't be edited, so you can't replace text there.

@@ -124,6 +124,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             preview?.alphaValue = 1
             sync?.previewDidUpdate()
             self?.updateOutline()
+            self?.previewPane.findCount?.refresh()
         }
         sync.onMove = { [weak self] in self?.highlightSection() }
         pipeline.onReload = { [weak sync] in sync?.pageWillReload() }

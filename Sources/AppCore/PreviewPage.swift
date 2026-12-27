@@ -209,6 +209,7 @@ enum PreviewPage {
         }
         if (removed === 1 && added.length === 1) blocks[start] = added[0];
         else blocks = blocks.slice(0, start).concat(added, blocks.slice(start + removed));
+        matches.forget();
         root.offsetHeight; // lay out now, so that the reply means the change is ready to show
         if (added.length) loosen([added[0].parentNode]); // its size may be the same as before
         measureLater();
@@ -405,6 +406,7 @@ enum PreviewPage {
             p.isDone = true;
             fill(p);
           }));
+          matches.forget();
           remeasure([...root.children].filter(g => some.some(p => g.contains(p.box))));
         }
       }
@@ -513,9 +515,10 @@ enum PreviewPage {
         if (r.height > 0 && (r.bottom <= 0 || r.top >= innerHeight)) scrollBy(0, r.top - innerHeight / 2);
       }
 
+      const matches = (\(PreviewMatches.script))(() => blocks);
       const asWritten = b => sources.get(b) ?? b.innerHTML; // before anything was drawn
       return {
-        splice, drawn, scrollToBlock, position, allDrawn, html: () => blocks.map(asWritten), clean: h => asWritten(make(h)),
+        splice, drawn, countMatches: matches.count, scrollToBlock, position, allDrawn, html: () => blocks.map(asWritten), clean: h => asWritten(make(h)),
         startColors: start => { if (!colors) { colors = start({ createElement, createFragment, rect, coded, blocksInView }); colors.look(); } },
         colorAll: () => colors?.all(blocks), // for paper
       };
