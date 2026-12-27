@@ -13,6 +13,7 @@ description: Where Sting slows down or behaves unexpectedly.
 
 - **Formatting across lines:** the Format menu works line by line, so it doesn't recognize bold text that continues on the next line.
 - **Quotes in lists:** typing help, including the `/` menu, doesn't recognize a quote on the same line as its list marker, or a quote inside a list nested two levels deep.
+- **Wrapped list items:** the rows of an item that starts right after another list marker, such as `- - a`, line up with the second marker. In a deeply nested item in a narrow pane, rows start at the middle of the pane at most.
 - **Long selections:** the formatting bar doesn't appear when the selected lines hold more than about 10,000 characters. Shortcuts still work.
 - **Tables in nested lists:** the table tools don't work on a table that starts right after two list markers, such as `- - a | b`.
 - **Table columns:** Chinese, Japanese and Korean text and emoji line up only roughly in the source. Tables wider than 120 characters or longer than 2,000 rows aren't lined up at all.

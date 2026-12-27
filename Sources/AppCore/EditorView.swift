@@ -11,7 +11,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     public let textView: SourceTextView
     private let storage = NSTextStorage()
     private let layoutManager = NSLayoutManager()
-    private let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
+    private let container = SourceContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
 
     private(set) var index = LineIndex()
     /// Whether each line's colours are current.
@@ -37,8 +37,10 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         storage.addLayoutManager(layoutManager)
         container.widthTracksTextView = true
         layoutManager.addTextContainer(container)
+        container.lineUpListItems = Preference.listIndent.isOn
         textView = SourceTextView(frame: .zero, textContainer: container)
         super.init(frame: NSRect(x: 0, y: 0, width: 500, height: 700))
+        container.lineStart = { [weak self] location in self.map { $0.index.start(of: $0.index.line(at: location)) } ?? location }
 
         textView.isRichText = false
         textView.allowsUndo = true
@@ -175,6 +177,17 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         if scrolls { scroll(toSyncLine: line) }
         placeOverlays()
         DispatchQueue.main.async { [weak self] in self?.finishCheckingFonts() }
+    }
+
+    /// Takes on the setting, with the same line at the sync point.
+    func applyListIndent() {
+        guard container.lineUpListItems != Preference.listIndent.isOn else { return }
+        let line = heldLine ?? syncLine, scrolls = maxScroll > 0
+        container.lineUpListItems.toggle()
+        textView.hideTableButtons()
+        layoutManager.invalidateLayout(forCharacterRange: NSRange(location: 0, length: storage.length), actualCharacterRange: nil)
+        if scrolls { scroll(toSyncLine: line) }
+        placeOverlays()
     }
 
     /// Undo puts text back with the font it had, which may be of another size by now.
