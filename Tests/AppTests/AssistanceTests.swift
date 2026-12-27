@@ -187,7 +187,9 @@ private func outline(_ text: String) -> String {
         let line = "if a {\n    b()\n}\n", text = "```\n" + String(repeating: line, count: 10_000) + "```\n"
         let e = Editor(text)
         e.text.setSelectedRange(NSRange(location: 4, length: text.utf16.count - 8))
-        let took = ContinuousClock().measure { e.type("⇥") }
+        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) // other suites run at the same time
+        e.type("⇥")
+        let took = Duration.nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start))
         #expect(e.view.text == "```\n" + String(repeating: "    if a {\n        b()\n    }\n", count: 10_000) + "```\n")
         #expect(took < .seconds(5), "\(took)")
         try await e.nextEvent()
