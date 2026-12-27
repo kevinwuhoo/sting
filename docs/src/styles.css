@@ -192,9 +192,6 @@
 	font-weight: 750;
 	letter-spacing: -0.015em;
 }
-.social-icons {
-	display: none;
-}
 /* The menu button matches the search button beside it. */
 .sl-menu-button,
 .sl-menu-button:has(~ :popover-open),

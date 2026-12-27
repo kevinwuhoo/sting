@@ -13,6 +13,7 @@ export default defineConfig({
 		starlight({
 			title: 'Sting',
 			logo: { src: './src/assets/sting.png', alt: '' },
+			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/kevinwuhoo/sting' }],
 			customCss: ['./src/styles.css'],
 			components: { Hero: './src/components/Hero.astro' },
 			expressiveCode: {
