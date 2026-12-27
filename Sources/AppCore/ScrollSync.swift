@@ -29,7 +29,7 @@ import MarkdownCore
         self.preview = preview
         self.shown = shown
         editor.onUserInput = { [weak self] in self?.leader = .editor; self?.onMove() }
-        preview.onUserInput = { [weak self] in self?.leader = .preview }
+        preview.onUserInput = { [weak self] in self?.leader = .preview; self?.jumpLine = nil }
         editor.onScroll = { [weak self] in self?.editorScrolled() }
         preview.onScroll = { [weak self] in self?.previewScrolled(to: $0) }
     }
@@ -42,6 +42,21 @@ import MarkdownCore
         leader = .editor
         editor.scroll(toSyncLine: Double(line))
         jumpLine = Double(line)
+        needsSend = true
+        send()
+    }
+
+    /// For a change of the text size, which moves the text in both panes. Each goes back to the line it was on.
+    func keepPlace(during change: () -> Void) {
+        let line = jumpLine ?? (isEnabled && leader == .editor ? editor.heldLine ?? editor.syncLine : previewLine)
+        let wasSending = isSending
+        isSending = true // the preview must not glide there
+        change()
+        isSending = wasSending
+        // A page that is loading goes to its place later, and one with only the first screen has no lines yet.
+        guard lineToRestore == nil, leader == .editor || !shown().blocks.isEmpty else { return }
+        previewLine = line
+        jumpLine = line
         needsSend = true
         send()
     }
@@ -94,7 +109,7 @@ import MarkdownCore
 
     /// One message at a time; anything newer replaces what is waiting.
     private func send() {
-        guard isEnabled || jumpLine != nil, needsSend, !isSending, leader == .editor else { return }
+        guard isEnabled || jumpLine != nil, needsSend, !isSending, leader == .editor || jumpLine != nil else { return }
         let document = shown(), jump = jumpLine
         guard let position = document.position(forLine: jump ?? editor.heldLine ?? editor.syncLine) else { return }
         needsSend = false
@@ -102,7 +117,7 @@ import MarkdownCore
         let updatesBefore = updates
         Task {
             // The user may have moved to the preview since; its own scroll must not be overwritten.
-            guard leader == .editor else { return isSending = false }
+            guard leader == .editor || jumpLine != nil else { return isSending = false }
             let applied = await preview.scroll(to: position, blockCount: document.blocks.count, glides: jump == nil)
             isSending = false
             // Refused while the page was changing. Retry now if the update has landed, else when it does.
@@ -113,6 +128,7 @@ import MarkdownCore
 
     private func previewScrolled(to position: BlockPosition) {
         guard lineToRestore == nil else { return } // the new page reporting its top
+        guard jumpLine == nil else { return } // on its way somewhere else
         let document = shown()
         guard !document.blocks.isEmpty else { return } // only the first screen is there; see `followFirstScreen`
         previewLine = document.line(for: position)

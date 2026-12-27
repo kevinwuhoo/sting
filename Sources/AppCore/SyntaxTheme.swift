@@ -1,15 +1,16 @@
 import AppKit
 import SourceHighlighting
 
-/// Colours only. Font changes would force layout, and layout is what makes typing slow.
+/// Tokens differ in colour only. Other fonts would force layout, and layout is what makes typing slow.
 @MainActor enum SyntaxTheme {
-    static let font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+    /// What all of the source has. `TextSize` replaces it.
+    static var base = attributes(size: TextSize.current)
 
-    static let base: [NSAttributedString.Key: Any] = {
+    static func attributes(size: Double) -> [NSAttributedString.Key: Any] {
         let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 3
-        return [.font: font, .foregroundColor: NSColor.textColor, .paragraphStyle: paragraph]
-    }()
+        paragraph.lineSpacing = (size * 3 / 13).rounded()
+        return [.font: NSFont.monospacedSystemFont(ofSize: size, weight: .regular), .foregroundColor: NSColor.textColor, .paragraphStyle: paragraph]
+    }
 
     static let colors: [TokenKind: NSColor] = [
         .heading: dynamic(light: 0x0550AE, dark: 0x79C0FF),

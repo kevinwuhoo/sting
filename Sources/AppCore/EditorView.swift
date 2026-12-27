@@ -58,9 +58,8 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         textView.minSize = .zero
         textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
         textView.frame = NSRect(origin: .zero, size: contentSize)
-        textView.typingAttributes = SyntaxTheme.base
-        textView.defaultParagraphStyle = SyntaxTheme.base[.paragraphStyle] as? NSParagraphStyle
-        textView.font = SyntaxTheme.font
+        useBaseForTyping()
+        textView.font = SyntaxTheme.base[.font] as? NSFont
         textView.setAccessibilityLabel("Markdown source")
         textView.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: textView))
 
@@ -128,14 +127,65 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         let range = NSRange(location: prefix, length: old.length - prefix - suffix)
         let replacement = new.substring(with: NSRange(location: prefix, length: new.length - prefix - suffix))
         guard range.length > 0 || !replacement.isEmpty else { return }
+        replace(range, with: replacement)
+    }
 
-        isUpdating = true
+    /// Ticks or clears a task's box as one undo step, and moves nothing else. False if the box is not there.
+    func toggleTask(_ task: RenderedDocument.TaskItem) -> Bool {
+        guard textView.isEditable, !isComposing, index.count > task.line else { return false }
+        let start = index.start(of: task.line), length = index.contentEnd(of: task.line) - start
+        let line = [UInt16](unsafeUninitializedCapacity: min(length, task.column + 4)) {
+            $1 = min(length, task.column + 4)
+            if $1 > 0 { storage.mutableString.getCharacters($0.baseAddress!, range: NSRange(location: start, length: $1)) }
+        }
+        guard TaskBox.state(in: line, at: task.column) == task.isTicked else { return false }
+        let selection = textView.selectedRanges
+        isUpdating = true // for the selection too
         defer { isUpdating = false }
+        guard replace(NSRange(location: start + task.column + 1, length: 1), with: task.isTicked ? " " : "x") else { return false }
+        if textView.selectedRanges != selection { textView.selectedRanges = selection }
+        return true
+    }
+
+    /// A change from outside this pane, which neither scrolls it nor makes it lead scroll sync.
+    @discardableResult private func replace(_ range: NSRange, with replacement: String) -> Bool {
+        let wasUpdating = isUpdating
+        isUpdating = true
+        defer { isUpdating = wasUpdating }
         textView.breakUndoCoalescing()
-        guard textView.shouldChangeText(in: range, replacementString: replacement) else { return }
+        guard textView.shouldChangeText(in: range, replacementString: replacement) else { return false }
         storage.replaceCharacters(in: range, with: NSAttributedString(string: replacement, attributes: SyntaxTheme.base))
         textView.didChangeText()
         textView.breakUndoCoalescing()
+        return true
+    }
+
+    private func useBaseForTyping() {
+        textView.typingAttributes = SyntaxTheme.base
+        textView.defaultParagraphStyle = SyntaxTheme.base[.paragraphStyle] as? NSParagraphStyle
+    }
+
+    /// Takes on the size in `SyntaxTheme.base`, with the same line at the sync point. Not an edit: nothing to undo or save.
+    func applyTextSize() {
+        let line = heldLine ?? syncLine, scrolls = maxScroll > 0
+        textView.hideTableButtons()
+        storage.setAttributes(SyntaxTheme.base, range: NSRange(location: 0, length: storage.length))
+        useBaseForTyping()
+        undoHoldsOldSizes = true
+        if scrolls { scroll(toSyncLine: line) }
+        placeOverlays()
+        DispatchQueue.main.async { [weak self] in self?.finishCheckingFonts() }
+    }
+
+    /// Undo puts text back with the font it had, which may be of another size by now.
+    private var undoHoldsOldSizes = false
+    private var restored: NSRange?
+
+    private func noteRestored(_ range: NSRange, delta: Int) {
+        guard let old = restored else { return restored = range }
+        // One undo can change several places. Too much does no harm.
+        let start = min(old.location, range.location), end = min(max(old.upperBound + max(delta, 0), range.upperBound), storage.length)
+        restored = NSRange(location: start, length: end - start)
     }
 
     private var read: LineIndex.Reader {
@@ -154,6 +204,10 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
     public func textDidChange(_ notification: Notification) {
         editCount += 1
+        if let range = restored {
+            restored = nil
+            storage.setAttributes(SyntaxTheme.base, range: range)
+        }
         colorVisibleLines()
         textView.hideTableButtons()
         if isUpdating { textView.closeInsertMenu() } else { textView.updateInsertMenu() }
@@ -172,6 +226,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     /// make `NSTextView` move the caret.
     public func textStorage(_ storage: NSTextStorage, willProcessEditing mask: NSTextStorageEditActions, range: NSRange, changeInLength delta: Int) {
         guard !isLoading, mask.contains(.editedCharacters) else { return }
+        if undoHoldsOldSizes, let undo = documentUndoManager, undo.isUndoing || undo.isRedoing { noteRestored(range, delta: delta) }
         let change = index.edit(location: range.location, newLength: range.length, delta: delta, read: read)
         if change.replaced.count != change.insertedCount {
             isColored.replaceSubrange(change.replaced, with: repeatElement(false, count: change.insertedCount))

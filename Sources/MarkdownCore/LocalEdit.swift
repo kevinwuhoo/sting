@@ -51,7 +51,7 @@ extension RenderedDocument {
     /// Nil when the edit may change how other parts of the document read.
     public func region(for change: LineChange) -> EditRegion? {
         let first = change.old.lowerBound
-        guard !isCutShort, first >= bodyStart else { return nil }
+        guard !isCutShort, first >= bodyStart, change.delta == 0 || blocks.last?.hasTasksAbove != true else { return nil }
         // A document that starts with "---" can gain frontmatter from an edit to any of its first lines.
         if bodyStart == 0, first < FrontmatterRule.maxLines, let top = blocks.first, top.startLine == 0, top.html.hasPrefix("<hr") { return nil }
 

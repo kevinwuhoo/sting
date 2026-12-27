@@ -1,6 +1,7 @@
 import AppKit
 import CryptoKit
 import DocumentIO
+import MarkdownCore
 
 @objc(MarkdownDocument)
 public final class MarkdownDocument: NSDocument {
@@ -78,8 +79,143 @@ public final class MarkdownDocument: NSDocument {
     }
 
     public override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        if item.action == #selector(printDocument) || item.action == #selector(saveToPDF) { return !isPreparingToPrint && windowForSheet?.attachedSheet == nil }
+        if item.action == #selector(exportAsHTML) { return !isExporting && windowForSheet?.attachedSheet == nil }
         if item.action == #selector(convertToUTF8) { return file.format.encoding != .utf8 || file.format.hasBOM }
         return super.validateUserInterfaceItem(item)
+    }
+
+    // MARK: Printing
+
+    /// Waits here for AppKit to ask for the print operation.
+    private var printPage: Result<PreviewView, any Error>?
+    private var isPreparingToPrint = false
+    private var printError: (any Error)?
+    private var isClosed = false
+
+    /// Printing to a file. Asks where first, and the page is made after that.
+    public override func saveToPDF(_ sender: Any?) {
+        guard let window = windowForSheet else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.pdf]
+        panel.nameFieldStringValue = exportName
+        panel.directoryURL = fileURL?.deletingLastPathComponent()
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK, let url = panel.url else { return }
+            self?.print(withSettings: [.jobDisposition: NSPrintInfo.JobDisposition.save, .jobSavingURL: url],
+                        showPrintPanel: false, delegate: nil, didPrint: nil, contextInfo: nil)
+        }
+    }
+
+    var exportName: String { fileURL?.deletingPathExtension().lastPathComponent ?? displayName }
+
+    /// Every way of printing comes here. AppKit wants the operation at once, so the page has to be ready before.
+    public override func print(withSettings settings: [NSPrintInfo.AttributeKey: Any], showPrintPanel: Bool, delegate: Any?,
+                               didPrint: Selector?, contextInfo: UnsafeMutableRawPointer?) {
+        guard !isPreparingToPrint else { return }
+        // Printing from the Finder opens no window, and without one AppKit blocks the thread that WebKit needs.
+        if windowControllers.isEmpty { makeWindowControllers(); showWindows() }
+        isPreparingToPrint = true
+        let text = TextSnapshot(copying: (windowController?.editor.text ?? "") as NSString)
+        let paper = printInfo(with: settings).paperSize
+        Task {
+            do {
+                printPage = .success(try await PrintPage.load(text, folder: fileURL?.deletingLastPathComponent(),
+                                                              allowsRemoteImages: windowController?.pipeline?.allowsRemoteImages ?? false, paper: paper))
+            } catch {
+                printPage = .failure(error)
+            }
+            isPreparingToPrint = false
+            guard !isClosed else { return printPage = nil }
+            printNow(settings, showPrintPanel, delegate, didPrint, contextInfo)
+        }
+    }
+
+    /// `super` cannot be used inside a task.
+    private func printNow(_ settings: [NSPrintInfo.AttributeKey: Any], _ showPrintPanel: Bool, _ delegate: Any?, _ didPrint: Selector?, _ contextInfo: UnsafeMutableRawPointer?) {
+        super.print(withSettings: settings, showPrintPanel: showPrintPanel, delegate: delegate, didPrint: didPrint, contextInfo: contextInfo)
+    }
+
+    public override func printOperation(withSettings settings: [NSPrintInfo.AttributeKey: Any]) throws -> NSPrintOperation {
+        guard let page = printPage else { throw CocoaError(.featureUnsupported) }
+        printPage = nil
+        if case .failure(let error) = page { printError = error }
+        let view = try page.get()
+        let operation = view.printOperation(with: printInfo(with: settings))
+        operation.view?.frame = view.frame // blank otherwise
+        operation.canSpawnSeparateThread = true
+        operation.jobTitle = exportName
+        operation.printPanel.options.formUnion([.showsPaperSize, .showsOrientation, .showsScaling])
+        objc_setAssociatedObject(operation, &Self.printViewKey, view, .OBJC_ASSOCIATION_RETAIN) // it does not keep the web view itself
+        return operation
+    }
+    private static var printViewKey = 0
+
+    /// Whatever kept the page from being made, AppKit says that printing is not supported.
+    public override func willPresentError(_ error: any Error) -> any Error {
+        guard let cause = printError else { return super.willPresentError(error) }
+        printError = nil
+        return CocoaError(.featureUnsupported, userInfo: [
+            NSLocalizedDescriptionKey: "“\(displayName ?? "")” couldn’t be prepared for printing.",
+            NSLocalizedRecoverySuggestionErrorKey: "Try again. If it keeps happening, reopen the document.", NSUnderlyingErrorKey: cause,
+        ])
+    }
+
+    private func printInfo(with settings: [NSPrintInfo.AttributeKey: Any]) -> NSPrintInfo {
+        let info = printInfo.copy() as! NSPrintInfo
+        info.dictionary().addEntries(from: settings)
+        info.leftMargin = PrintPage.margin
+        info.rightMargin = PrintPage.margin
+        info.topMargin = PrintPage.margin
+        info.bottomMargin = PrintPage.margin
+        return info
+    }
+
+    /// AppKit would make Page Setup an edit of the text, with an undo step.
+    public override func shouldChangePrintInfo(_ new: NSPrintInfo) -> Bool {
+        undoManager?.disableUndoRegistration()
+        printInfo = new
+        undoManager?.enableUndoRegistration()
+        return false
+    }
+
+    // MARK: Exporting
+
+    private var isExporting = false
+
+    @objc func exportAsHTML(_ sender: Any?) {
+        guard let window = windowForSheet else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.html]
+        panel.nameFieldStringValue = exportName
+        panel.directoryURL = fileURL?.deletingLastPathComponent()
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK, let url = panel.url, let self else { return }
+            Task {
+                do {
+                    try await self.exportHTML(to: url)
+                } catch {
+                    guard let window = self.windowForSheet else { NSApp.presentError(error); return }
+                    self.presentError(error, modalFor: window, delegate: nil, didPresent: nil, contextInfo: nil)
+                }
+            }
+        }
+    }
+
+    /// Writes the current text, saved or not. The document itself stays as it is.
+    func exportHTML(to url: URL) async throws {
+        guard url.resolvingSymlinksInPath() != fileURL?.resolvingSymlinksInPath() else {
+            throw CocoaError(.fileWriteUnknown, userInfo: [
+                NSLocalizedDescriptionKey: "“\(url.lastPathComponent)” is the document itself.",
+                NSLocalizedRecoverySuggestionErrorKey: "Export it under another name.",
+            ])
+        }
+        isExporting = true
+        defer { isExporting = false }
+        let text = TextSnapshot(copying: (windowController?.editor.text ?? file.text) as NSString)
+        let page = try await HTMLExport.page(for: text, named: exportName, folder: fileURL?.deletingLastPathComponent(),
+                                             allowsRemoteImages: windowController?.pipeline?.allowsRemoteImages ?? false)
+        try await HTMLExport.write(page, to: url)
     }
 
     // MARK: Changes made by other programs
@@ -102,6 +238,7 @@ public final class MarkdownDocument: NSDocument {
 
     public override func close() {
         watcher = nil
+        isClosed = true
         windowController?.stop()
         super.close()
     }

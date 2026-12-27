@@ -1,0 +1,14 @@
+Libraries that draw diagrams and formulas in the preview, unchanged from the npm registry.
+To update one: `npm pack NAME@VERSION --ignore-scripts` in an empty folder, copy the files, and update this list.
+
+mermaid.min.js      mermaid 13.0.0, dist/mermaid.min.js
+  source            https://registry.npmjs.org/mermaid/-/mermaid-13.0.0.tgz
+  package SHA-256   b53f1c4cf2da9c6c17fc1f09c47e5468a53df95b946bf971de53fcd675e0400f
+  file SHA-256      bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5
+  licence           MIT, mermaid-LICENSE.txt; parts of others, mermaid-NOTICES.txt
+
+temml.min.js        temml 0.14.1, dist/temml.min.js
+  source            https://registry.npmjs.org/temml/-/temml-0.14.1.tgz
+  package SHA-256   c0ea64c5f21701093916540b1fc15c0df69a5e980d5113cc3fa81e141ba1f59b
+  file SHA-256      1e43ebf42cc38da23ce77bc31fad7bce034998af75ca5123ecf60eeeaa0189af
+  licence           MIT, temml-LICENSE.txt

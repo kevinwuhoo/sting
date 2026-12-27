@@ -13,8 +13,14 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
 
     var onScroll: (BlockPosition) -> Void = { _ in }
     var onUserInput: () -> Void = {}
+    /// The user clicked a task box. Returns false if that changed nothing.
+    var onToggleTask: (_ note: String, _ block: Int, _ blockCount: Int) -> Bool = { _, _, _ in false }
     /// WebKit's process died, and the page with it.
     var onCrash: () -> Void = {}
+    /// Whether any text in the page is selected.
+    private(set) var hasSelection = false
+    /// `NSTextFinder` asks for this, and offers to replace text without it.
+    public override var isEditable: Bool { false }
     var onOpenDocument: (URL) -> Void = { _ in }
 
     public init() {
@@ -26,19 +32,29 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         configuration.userContentController.addUserScript(
             WKUserScript(source: PreviewPage.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.world))
         super.init(frame: .zero, configuration: configuration)
-        configuration.userContentController.add(ScrollMessages(self), contentWorld: Self.world, name: "scrolled")
+        for name in ["scrolled", "languages"] {
+            configuration.userContentController.add(Messages(self), contentWorld: Self.world, name: name)
+        }
+        configuration.userContentController.addScriptMessageHandler(TaskMessages(self), contentWorld: Self.world, name: "toggled")
+        configuration.userContentController.addScriptMessageHandler(DrawingMessages(), contentWorld: Self.world, name: DrawingMessages.name)
         navigationDelegate = self
         underPageBackgroundColor = .textBackgroundColor
         setAccessibilityLabel("Preview")
+        applyTextSize()
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
 
+    /// Zoom outlasts the page and its process. To the page it looks like a resized window.
+    func applyTextSize() { if pageZoom != TextSize.zoom { pageZoom = TextSize.zoom } }
+
     // MARK: Content
 
-    func loadPage(folder: URL?, allowsRemoteImages: Bool) async throws {
+    func loadPage(folder: URL?, allowsRemoteImages: Bool, extraStyle: String = "") async throws {
         files.folder = folder
         files.allowsRemoteImages = allowsRemoteImages
+        hasSelection = false
+        files.extraStyle = extraStyle
         pageLoad?.resume(throwing: CancellationError())
         try await withCheckedThrowingContinuation { continuation in
             pageLoad = continuation
@@ -86,6 +102,10 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         return done as? Bool ?? false
     }
 
+    /// Returns when every diagram and formula in the page is drawn or shows why it can't be. Printing needs this: they
+    /// are otherwise drawn a moment after the text. Returns at once if there are none.
+    func finishDrawings() async throws { try await call("await preview.allDrawn()") }
+
     func position() async -> BlockPosition? { Self.position(try? await call("return preview.position()")) }
 
     private static func position(_ value: Any?) -> BlockPosition? {
@@ -98,6 +118,23 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         try await callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: Self.world)
     }
 
+    /// Selects the first match from the start of the selection on, so that a match stays while its text is typed.
+    func selectMatch(of text: String) async {
+        _ = try? await call("if (getSelection().rangeCount) getSelection().collapseToStart()")
+        if !text.isEmpty { _ = try? await find(text) }
+    }
+
+    func selectedText() async -> String? {
+        // The first is empty where the page is not laid out.
+        try? await call("const s = getSelection(); return s.toString() || (s.rangeCount ? s.getRangeAt(0).toString() : '')") as? String
+    }
+
+    /// The preview colours only the code near the screen.
+    func colorAllCode() async throws {
+        _ = try await evaluateJavaScript(CodeColors.script + "; null", in: nil, contentWorld: Self.world)
+        try await call("preview.colorAll()")
+    }
+
     // MARK: User input
 
     public override func scrollWheel(with event: NSEvent) { onUserInput(); super.scrollWheel(with: event) }
@@ -105,12 +142,29 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     public override func keyDown(with event: NSEvent) { onUserInput(); super.keyDown(with: event) }
 
     /// The content controller retains its handlers, so it must not hold the view itself.
-    private final class ScrollMessages: NSObject, WKScriptMessageHandler {
+    private final class Messages: NSObject, WKScriptMessageHandler {
         weak var view: PreviewView?
         init(_ view: PreviewView) { self.view = view }
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard let position = PreviewView.position(message.body) else { return }
-            view?.onScroll(position)
+            if message.name == "languages" {
+                guard (message.body as? [String])?.contains(where: { CodeTokenizer.language(named: $0) != nil }) == true else { return }
+                view?.evaluateJavaScript(CodeColors.script, in: nil, in: PreviewView.world)
+                return
+            }
+            if let isSelected = message.body as? Bool {
+                view?.hasSelection = isSelected
+                if isSelected { view?.onUserInput() }
+            } else if let position = PreviewView.position(message.body) { view?.onScroll(position) }
+        }
+    }
+
+    private final class TaskMessages: NSObject, WKScriptMessageHandlerWithReply {
+        weak var view: PreviewView?
+        init(_ view: PreviewView) { self.view = view }
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
+            guard let task = message.body as? [Any], task.count == 3, let note = task[0] as? String, let block = task[1] as? Int, let count = task[2] as? Int
+            else { return replyHandler(false, nil) }
+            replyHandler(view?.onToggleTask(note, block, count) ?? false, nil)
         }
     }
 

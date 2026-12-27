@@ -84,7 +84,7 @@ struct HTMLPairing {
         }
     }
 
-    func merge(_ blocks: [Block]) -> [Block] {
+    func merge(_ blocks: [Block], hasTasks: Bool) -> [Block] {
         guard !ranges.isEmpty else { return blocks }
         var out: [Block] = []
         out.reserveCapacity(blocks.count)
@@ -97,7 +97,8 @@ struct HTMLPairing {
             var upper = sorted[k].upperBound
             while k < sorted.count, sorted[k].lowerBound <= upper { upper = max(upper, sorted[k].upperBound); k += 1 }
             out += blocks[next..<lower]
-            let merged = blocks[lower...upper]
+            var merged = blocks[lower...upper]
+            if hasTasks { for i in merged.indices { merged[i].html = TaskBox.move(merged[i].html, by: merged[i].startLine - blocks[lower].startLine) } }
             out.append(Block(html: merged.map(\.html).joined(), startLine: blocks[lower].startLine, headings: merged.flatMap(\.headings)))
             next = upper + 1
         }
