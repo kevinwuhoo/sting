@@ -373,6 +373,12 @@
 	font-size: 0.9375rem;
 	color: var(--sl-color-gray-1);
 }
+.bar-chart .version {
+	display: block;
+	font-size: 0.75rem;
+	font-weight: 400;
+	color: var(--sl-color-gray-3);
+}
 .bar-chart li:first-child .name {
 	font-weight: 700;
 	color: var(--sl-color-white);
@@ -392,21 +398,24 @@
 	inset-block: 0;
 	inset-inline-start: 0;
 	width: calc(var(--room) * var(--value));
-	border-radius: 0 4px 4px 0;
 	background: var(--bar-1);
 }
 .bar-chart .line + .line .bar {
 	background: var(--bar-2);
 }
-/* The error bar: a line with a cap at each end, and a thin edge that keeps it visible on the bar. */
+/*
+ * The error bar: a line with a cap at each end. A very short one is widened evenly on both sides, so that
+ * its caps stay apart. The pale edge keeps it visible on the bar.
+ */
 .bar-chart .error {
+	--length: max(6px, calc(var(--room) * (var(--high) - var(--low))));
 	position: absolute;
-	inset-block: 0.3125rem;
-	inset-inline-start: calc(var(--room) * var(--low));
-	width: max(3px, calc(var(--room) * (var(--high) - var(--low))));
-	border-inline: 1px solid var(--sl-color-white);
-	background: linear-gradient(var(--sl-color-white), var(--sl-color-white)) 0 50% / 100% 1px no-repeat;
-	filter: drop-shadow(0 0 0.5px var(--sl-color-black)) drop-shadow(0 0 0.5px var(--sl-color-black));
+	inset-block: 0.1875rem;
+	inset-inline-start: calc(var(--room) * (var(--high) + var(--low)) / 2 - var(--length) / 2);
+	width: var(--length);
+	border-inline: 1.5px solid var(--sl-color-white);
+	background: linear-gradient(var(--sl-color-white), var(--sl-color-white)) 0 50% / 100% 1.5px no-repeat;
+	filter: drop-shadow(0 0 1px var(--sl-color-black)) drop-shadow(0 0 1px var(--sl-color-black));
 }
 .bar-chart :is(.bar, .error, .key::before) {
 	forced-color-adjust: none;
@@ -416,7 +425,7 @@
 .bar-chart .value {
 	position: absolute;
 	top: 50%;
-	inset-inline-start: calc(var(--room) * max(var(--high), var(--value)) + 0.5rem);
+	inset-inline-start: calc(var(--room) * var(--high) + 0.625rem);
 	translate: 0 -50%;
 	font-size: 0.8125rem;
 	white-space: nowrap;

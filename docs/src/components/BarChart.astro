@@ -7,7 +7,7 @@ interface Props {
 	digits?: number;
 	series: [string, string];
 	/** Median, then the low and high end of its 95% confidence interval. */
-	rows: { name: string; values: [number, number, number][] }[];
+	rows: { name: string; version: string; values: [number, number, number][] }[];
 }
 const { title, unit, digits = 0, series, rows } = Astro.props;
 const max = Math.max(...rows.flatMap((row) => row.values.map(([, , high]) => high)));
@@ -22,7 +22,7 @@ const share = (value: number) => (value / max).toFixed(4);
 	<ul role="list">
 		{rows.map((row) => (
 			<li>
-				<span class="name">{row.name}</span>
+				<span class="name">{row.name} <span class="version">{row.version}</span></span>
 				<div class="bars">
 					{row.values.map(([median, low, high], i) => {
 						const interval = `${low.toFixed(digits)}–${high.toFixed(digits)} ${unit}`;

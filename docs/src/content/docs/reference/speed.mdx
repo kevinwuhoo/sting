@@ -22,13 +22,13 @@ This is how long a 20 KB file takes to appear after launching each app:
 	digits={2}
 	series={['Text', 'Preview']}
 	rows={[
-		{ name: 'Sting', values: [[0.24, 0.233, 0.253], [0.542, 0.508, 0.575]] },
-		{ name: 'Zed', values: [[0.447, 0.403, 0.655], [0.447, 0.403, 0.599]] },
-		{ name: 'Obsidian', values: [[0.558, 0.52, 0.606], [0.558, 0.52, 0.606]] },
-		{ name: 'VS Code', values: [[1.094, 0.829, 1.101], [3.354, 3.041, 3.567]] },
+		{ name: 'Sting', version: '0.1', values: [[0.24, 0.233, 0.253], [0.542, 0.508, 0.575]] },
+		{ name: 'Zed', version: '1.33.0', values: [[0.447, 0.403, 0.655], [0.447, 0.403, 0.599]] },
+		{ name: 'Obsidian', version: '1.16.2', values: [[0.558, 0.52, 0.606], [0.558, 0.52, 0.606]] },
+		{ name: 'VS Code', version: '1.151.1', values: [[1.094, 0.829, 1.101], [3.354, 3.041, 3.567]] },
 	]}
 >
-	Medians with 95% confidence intervals. Each bar is 6 launches (18 for Sting).
+	Bars are medians and lines are 95% confidence intervals. Each bar is 6 launches (18 for Sting).
 </BarChart>
 
 ## Where Sting isn't ahead
@@ -42,12 +42,12 @@ Everything was measured in real windows on 24 December 2026, on an Apple M5 Pro 
 - **Runs:** each editor was launched 6 times, and had 6 typing sessions of 10 timed keys for each file size. Sting was measured again beside each group of editors, so it has 18 of each.
 - **Order:** the runs of each group were mixed in a random order, so that a busy moment on the Mac doesn't count against one editor.
 - **Bars** are medians. Keys within a session aren't independent, so each session counts once, as its own median.
-- **Error bars** are 95% confidence intervals for the median, taken from the ranks of the runs. Where two of them overlap, treat the result as a tie.
+- **Error bars** are 95% confidence intervals for the median, taken from the ranks of the runs. Where two of them overlap, treat the result as a tie. They can be uneven: most of Zed's sessions with the 1 MB file took close to 563 ms and none took much longer, but the fastest took 522 ms.
 - **Launches are warm:** the files were already in memory from an earlier launch.
-- **Versions:** Sting 0.1, Zed 1.33.0, Obsidian 1.16.2 and VS Code 1.151.1, without added extensions.
+- **Versions** are in the charts. VS Code and Obsidian had no added extensions.
 - **Zed** was measured in a separate session, so compare it with Sting rather than with the other editors.
 - **The charts show the best-known editors.** Clearly, MarkEdit, MiaoYan and TextEdit were measured too. All of them were slower than Sting to open the 20 KB file.
-- **Typora** isn't included, because its trial shows a message at every launch, which gets in the way of timing it.
+- **Paid editors,** such as Typora, iA Writer and Bear, aren't included.
 - **Not compared:** opening a file for the first time after a restart, scrolling, and files larger than 1 MB.
 
 You can repeat the comparison with `scripts/compare/compare.py`. It takes over the keyboard while it runs, so leave the Mac alone until it finishes. The project's README explains how it works.
