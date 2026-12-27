@@ -284,6 +284,11 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         layoutManager.temporaryAttribute(.foregroundColor, atCharacterIndex: location, effectiveRange: nil) as? NSColor
     }
 
+    // AppKit would put back the old offsets when it reopens the windows, whatever is in the file by now. See
+    // ResumePosition.swift.
+    public override func encodeRestorableState(with coder: NSCoder) {}
+    public override func restoreState(with coder: NSCoder) {}
+
     // MARK: Scrolling by source line
 
     @objc private func didScroll() {
@@ -453,6 +458,8 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 public final class SourceTextView: NSTextView {
     /// Where the typing help keeps its settings. Tests replace it, because their processes run side by side.
     static var defaults = UserDefaults.standard
+    public override func encodeRestorableState(with coder: NSCoder) {} // see EditorView
+    public override func restoreState(with coder: NSCoder) {}
     fileprivate var onUserInput: () -> Void = {}
     fileprivate var beforeDrawing: () -> Void = {}
     var formatBar: FormatBar?

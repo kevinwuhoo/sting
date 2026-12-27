@@ -7,6 +7,12 @@ description: Autosave, printing, PDF and HTML export, changes from other program
 
 Documents save automatically as you work. Press **⌘S** to save right away, or choose **File > Revert to Saved** to go back.
 
+## Pick up where you left off
+
+When you open a file again, the cursor and both panes are where they were when you closed it or quit Sting. If another program has changed the file since, Sting looks nearby for the lines you were at. If the text that was in view is gone, the file opens at the top.
+
+Sting remembers this for the last 100 files. To always start at the top, turn off **Reopen files where you left off** in **Sting > Settings** (**⌘,**). That also deletes what Sting has remembered.
+
 ## Print or export as PDF
 
 Press **⌘P** to print, or choose **File > Export as PDF…** to save a PDF. Links in the PDF can be clicked.

@@ -37,6 +37,8 @@ import MarkdownCore
     /// The source line the user is looking at.
     var readingLine: Double { leader == .editor ? editor.readingLine : previewLine }
 
+    var lineInView: Double { isEnabled || leader == .editor ? editor.lineInView : previewLine }
+
     /// Takes both panes to a line, even if they do not scroll together.
     func jump(to line: Int) {
         leader = .editor

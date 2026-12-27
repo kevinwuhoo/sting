@@ -69,13 +69,13 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     }
 
     /// Returns once the change is in the page and laid out. Throws if the page did not hold `count` blocks.
-    func apply(_ splice: BlockSplice, toBlockCount count: Int, revealing position: BlockPosition?) async throws {
+    func apply(_ splice: BlockSplice, toBlockCount count: Int, revealing position: BlockPosition?, openingAt opening: BlockPosition? = nil) async throws {
         // Show the first screen of a long document before sending the rest. A page that holds text already changes
         // in one step, because it would lose its place if it were short for a moment.
         var sent = 0, removed = splice.removed, count = count
         repeat {
             // The rest goes in one piece, because the page lays itself out again after each.
-            let end = count == 0 && splice.inserted.count > 200 ? 40 : splice.inserted.count
+            let end = count == 0 && opening == nil && splice.inserted.count > 200 ? 40 : splice.inserted.count
             let chunk = Array(splice.inserted[sent..<end])
             let isLast = sent + chunk.count == splice.inserted.count
             let reveal: Any = position.flatMap { isLast ? [$0.block, $0.fraction] as [Any] : nil } ?? NSNull()
@@ -92,6 +92,10 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
             removed = 0
             sent += chunk.count
         } while sent < splice.inserted.count
+        if let opening {
+            _ = await scroll(to: opening, blockCount: count)
+            try await call("await preview.drawn(); await preview.drawn()") // the second one starts after the first is on screen
+        }
     }
 
     /// False when the page holds different blocks from the ones `position` refers to.

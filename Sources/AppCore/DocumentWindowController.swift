@@ -93,8 +93,10 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     /// Starting WebKit and laying out the toolbar's control each take tens of milliseconds, so draw the text first.
     public override func showWindow(_ sender: Any?) {
+        if preview == nil { keepOpeningLine() }
         super.showWindow(sender)
         guard preview == nil else { return }
+        keepOpeningLine() // it may have become a tab of another window, and taken on its size
         window?.displayIfNeeded()
         CATransaction.flush()
         LaunchTrace.windowWasDrawn()
@@ -104,6 +106,9 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             if self?.showsOutline == true { self?.fillOutline() }
         }
     }
+
+    /// For a document that opens further down, whatever size its window has by now.
+    private func keepOpeningLine() { if let line = editor.heldLine { editor.scroll(toSyncLine: line) } }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
 
@@ -135,6 +140,9 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         pipeline.textChanged(byUser: false)
         pipeline.isActive = layout != .editor
     }
+
+    /// The source line that the panes show, or the one the user scrolled last if they do not scroll together.
+    var lineInView: Double { sync?.lineInView ?? editor.lineInView }
 
     func stop() {
         isStopped = true

@@ -25,10 +25,14 @@ import AppKit
     static let formatBar = Preference("Show formatting bar on selection", offKey: "hidesFormatBar")
     static let insertMenu = Preference("Show insert menu after typing /", offKey: "hidesInsertMenu")
     static let tableButtons = Preference("Show + buttons at tables", offKey: "hidesTableButtons")
+    static let resume: Preference = Preference("Reopen files where you left off", offKey: "opensFilesAtTheTop") {
+        if !Preference.resume.isOn { ResumePosition.forgetAll() }
+    }
 
     /// What the Settings window shows, in order.
     static let groups: [(title: String, preferences: [Preference])] = [
         ("Editing", [completion, formatBar, insertMenu, tableButtons]),
+        ("Files", [resume]),
     ]
 }
 

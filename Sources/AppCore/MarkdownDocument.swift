@@ -42,6 +42,13 @@ public final class MarkdownDocument: NSDocument {
         addWindowController(controller)
         controller.show(format: file.format)
         controller.folder = fileURL?.deletingLastPathComponent()
+        if let fileURL, let position = ResumePosition.of(fileURL) { controller.editor.resume(at: position) }
+    }
+
+    /// When the window closes or the app quits.
+    func storePosition() {
+        guard let fileURL, let windowController, !isClosed else { return }
+        windowController.editor.resumePosition(viewing: windowController.lineInView).store(for: fileURL)
     }
 
     // MARK: Reading and writing
@@ -237,6 +244,7 @@ public final class MarkdownDocument: NSDocument {
     }
 
     public override func close() {
+        storePosition()
         watcher = nil
         isClosed = true
         windowController?.stop()
