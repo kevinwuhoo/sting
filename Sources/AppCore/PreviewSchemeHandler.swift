@@ -13,6 +13,7 @@ final class PreviewSchemeHandler: NSObject, WKURLSchemeHandler {
     /// Nil for an unsaved document, which has no folder for images to be relative to.
     var folder: URL?
     var allowsRemoteImages = false
+    var extraStyle = ""
 
     var pageURL: URL {
         var c = URLComponents()
@@ -30,7 +31,7 @@ final class PreviewSchemeHandler: NSObject, WKURLSchemeHandler {
         guard let url = task.request.url else { return }
         if url == pageURL {
             let nonce = UUID().uuidString
-            respond(to: task, url, 200, "text/html; charset=utf-8", Data(PreviewPage.html(nonce: nonce).utf8),
+            respond(to: task, url, 200, "text/html; charset=utf-8", Data(PreviewPage.html(nonce: nonce, extraStyle: extraStyle).utf8),
                     ["Content-Security-Policy": PreviewPage.contentSecurityPolicy(nonce: nonce, allowsRemoteImages: allowsRemoteImages)])
             return
         }
@@ -57,11 +58,13 @@ final class PreviewSchemeHandler: NSObject, WKURLSchemeHandler {
     }
 
     /// Only images are served, judged by the real file rather than by the name of a link to it.
-    @concurrent private static func image(at path: String) async -> (data: Data, type: String)? {
+    @concurrent static func image(at path: String, maxBytes: Int = .max) async -> (data: Data, type: String)? {
         guard let resolved = realpath(path, nil) else { return nil }
         defer { free(resolved) }
         let file = URL(filePath: String(cString: resolved))
         guard let type = UTType(filenameExtension: file.pathExtension), type.conforms(to: .image), let mime = type.preferredMIMEType,
+              let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]), info.isRegularFile == true,
+              let size = info.fileSize, size <= maxBytes,
               let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return nil }
         return (data, mime)
     }

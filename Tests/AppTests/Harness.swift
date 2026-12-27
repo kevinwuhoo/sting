@@ -7,10 +7,12 @@ import WebKit
 
 /// Settings of this process only. The suites run at the same time and would share the usual ones.
 final class MemoryDefaults: UserDefaults {
-    private var values: [String: Bool] = [:]
+    private var values: [String: Bool] = [:], numbers: [String: Double] = [:]
     override func bool(forKey key: String) -> Bool { values[key] ?? false }
     override func set(_ value: Bool, forKey key: String) { values[key] = value }
-    override func removeObject(forKey key: String) { values[key] = nil }
+    override func double(forKey key: String) -> Double { numbers[key] ?? 0 }
+    override func set(_ value: Double, forKey key: String) { numbers[key] = value }
+    override func removeObject(forKey key: String) { values[key] = nil; numbers[key] = nil }
 }
 
 /// Call before a test that depends on a setting of the typing help.
@@ -76,13 +78,15 @@ final class MemoryDefaults: UserDefaults {
 
     func fullRender() -> RenderedDocument { TextSnapshot(copying: editor.text as NSString).withUTF8(GFMDialect().render) }
 
-    /// The page must hold exactly what a from-scratch render of the current text would give.
+    /// The page must hold exactly what a from-scratch render of the current text would give, apart from the colours
+    /// of code.
     func pageMatchesText() async throws -> Bool {
         let want = fullRender().blocks.map(\.html)
         return try await preview.call("""
             const want = html.map(preview.clean);
-            const have = preview.html();
-            return want.length === have.length && want.every((h, i) => h === have[i]);
+            const have = preview.html().map(h => h.replace(/<span class="code-\\w+">([^<]*)<\\/span>/g, '$1'));
+            const sort = h => h.replace(/ checked=""( aria-label="[^"]*")/g, '$1 checked=""'); // a click adds it at the end
+            return want.length === have.length && want.every((h, i) => sort(h) === sort(have[i]));
             """, ["html": want]) as? Bool ?? false
     }
 

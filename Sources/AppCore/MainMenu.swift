@@ -31,6 +31,11 @@ import AppKit
             item("Revert to Saved", #selector(NSDocument.revertToSaved(_:))),
             .separator(),
             item("Convert to UTF-8", #selector(MarkdownDocument.convertToUTF8(_:))),
+            item("Export as PDF…", #selector(NSDocument.saveToPDF(_:))),
+            item("Export as HTML…", #selector(MarkdownDocument.exportAsHTML(_:))),
+            .separator(),
+            item("Page Setup…", #selector(NSDocument.runPageLayout(_:)), "P"),
+            item("Print…", #selector(NSDocument.printDocument(_:)), "p"),
         ])
 
         func find(_ title: String, _ action: NSTextFinder.Action, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
@@ -100,6 +105,10 @@ import AppKit
             item("Show + Buttons at Tables", #selector(SourceTextView.toggleTableButtons(_:))),
         ])
 
+        // So that Command-+ works without Shift.
+        let plus = item("Make Text Bigger", #selector(DocumentWindowController.makeTextBigger(_:)), "=")
+        plus.isHidden = true
+        plus.allowsKeyEquivalentWhenHidden = true
         add(to: main, "View", DocumentWindowController.Layout.allCases.map { layout in
             let i = item(layout.title, #selector(DocumentWindowController.changeLayout(_:)), "\(layout.rawValue + 1)")
             i.tag = layout.rawValue
@@ -110,6 +119,11 @@ import AppKit
             item("Sync Scrolling", #selector(DocumentWindowController.toggleSyncScrolling(_:))),
             item("Load Remote Images", #selector(DocumentWindowController.toggleRemoteImages(_:))),
             .separator(),
+            item("Actual Size", #selector(DocumentWindowController.makeTextActualSize(_:)), "0"),
+            item("Make Text Bigger", #selector(DocumentWindowController.makeTextBigger(_:)), "+"),
+            plus,
+            item("Make Text Smaller", #selector(DocumentWindowController.makeTextSmaller(_:)), "-"),
+            .separator(),
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
 
@@ -117,6 +131,8 @@ import AppKit
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
             item("Zoom", #selector(NSWindow.performZoom(_:))),
         ])
+        // Not `showHelp`: NSApp handles that itself, and looks for a help book.
+        NSApp.helpMenu = add(to: main, "Help", [item("\(name) Help", #selector(AppDelegate.openUserGuide(_:)), "?")])
         return main
     }
 

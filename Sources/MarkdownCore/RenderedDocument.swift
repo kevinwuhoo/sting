@@ -10,6 +10,8 @@ public struct Block: Sendable, Equatable {
     /// False for a table right below a paragraph. Its header row was the last line of that paragraph until the
     /// parser reached the next line, and without the paragraph it could be a list, HTML or code instead.
     var startsAlone = true
+    /// Footnotes with task boxes that render far below their source. Line edits in between change their distance.
+    var hasTasksAbove = false
 
     public init(html: String, startLine: Int) { self.init(html: html, startLine: startLine, headings: []) }
 

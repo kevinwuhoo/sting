@@ -12,6 +12,8 @@ description: Sting's menu shortcuts, and the keys that help while you type.
 | Close | ⌘W |
 | Save | ⌘S |
 | Duplicate | ⇧⌘S |
+| Page Setup | ⇧⌘P |
+| Print | ⌘P |
 
 ## Edit
 
@@ -24,10 +26,12 @@ description: Sting's menu shortcuts, and the keys that help while you type.
 | Paste | ⌘V |
 | Select All | ⌘A |
 | Find | ⌘F |
-| Find and Replace | ⌥⌘F |
+| Find and Replace, in the source only | ⌥⌘F |
 | Find Next | ⌘G |
 | Find Previous | ⇧⌘G |
 | Use Selection for Find | ⌘E |
+
+The Find shortcuts work in the pane you're in, the source or the preview. In the find bar, **Return** and **⇧Return** go to the next and previous match, and **Escape** closes the bar.
 
 ## Format
 
@@ -92,7 +96,7 @@ These work in the source pane, but not in code blocks or frontmatter.
 
 ## View
 
-With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout.
+With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout, and ⌘0 turns a heading back into body text.
 
 | Action | Shortcut |
 |---|---|
@@ -100,7 +104,17 @@ With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout.
 | Split | ⌘2 |
 | Preview | ⌘3 |
 | Table of Contents | ⌃⌘S |
+| Actual Size | ⌘0 |
+| Make Text Bigger | ⌘+ |
+| Make Text Smaller | ⌘- |
 | Enter Full Screen | ⌃⌘F |
+
+### Checkboxes in the preview
+
+| Key | What it does |
+|---|---|
+| Option-Tab, or Tab if Keyboard navigation is on in System Settings | Goes to the next checkbox or link |
+| Space | Ticks or clears the checkbox |
 
 ## App and window
 
@@ -110,3 +124,6 @@ With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout.
 | Hide Sting | ⌘H |
 | Hide Others | ⌥⌘H |
 | Quit | ⌘Q |
+| Sting Help | ⌘? |
+
+macOS may use ⌘? to open the **Help** menu instead. Choose **Sting Help** there to open this guide.

@@ -6,7 +6,7 @@ A small, fast, native macOS editor for GitHub Flavored Markdown: highlighted sou
 
 The user guide is in [docs/](docs/README.md).
 
-Built for macOS 26 or later, but tested only on macOS 27 so far. Building needs Xcode 27. The only dependency is [swift-cmark](https://github.com/swiftlang/swift-cmark), GitHub's own parser.
+Built for macOS 26 or later, but tested only on macOS 27 so far. Building needs Xcode 27. The only package it depends on is [swift-cmark](https://github.com/swiftlang/swift-cmark), GitHub's own parser. [Mermaid](https://mermaid.js.org) and [Temml](https://temml.org), which draw diagrams and formulas, are included as files in `Sources/AppCore/Resources/Drawing`; `VERSIONS.txt` there says where they come from.
 
 ```bash
 scripts/build-app.sh   # builds "build/Sting.app"
@@ -62,14 +62,24 @@ View > Table of Contents (⌃⌘S) lists the headings beside the text. Picking o
 
 The parser notes each heading as it renders, so the list needs no parsing of its own and updates with the edited block. In the Editor layout nothing is rendered, so there an open list renders the text in the background when typing pauses. Headings inside quotes, lists and raw HTML tags are not listed.
 
+## Text size
+
+View > Make Text Bigger (⌘+), Make Text Smaller (⌘-) and Actual Size (⌘0) change the source font and the zoom of the preview together, in all windows. `TextSize.swift` has the steps. It is not an edit, but undo keeps old text with its old font, so `EditorView` gives restored text the current one.
+
 ## Choices worth knowing
 
 - **The full parse is the authority.** Parsing only the edited blocks is what makes the preview quick, and `LocalEdit.swift` holds the rules for when that is safe. A test makes random edits and compares both results.
 - **TextKit 1, not 2.** TextKit 2 estimates off-screen heights, which made scroll sync land on the wrong line.
+- **Task boxes in the preview can be clicked.** The parser notes where each box is in the source, under an attribute name that a document cannot guess, so raw HTML cannot pass for a task. A click changes one character, and only if the page shows the current text and the box is still there. The page ticks the box itself, so nothing is rendered or replaced.
 - **Documents are untrusted.** Scripts never run in the preview, and remote images stay off until you choose View > Load Remote Images. Local images work.
+- **Diagrams and formulas are drawn elsewhere.** `Drawings.swift` runs Mermaid and Temml in a hidden web view, made when a document first needs one, without network access and with a time limit. The preview gets diagrams as images and formulas as MathML, a moment after the text. `MathSyntax.swift` finds the formulas while cmark parses, before it can read `_` or `*` in them as Markdown.
+- **An exported page has to be safe by itself.** A browser runs scripts and filters nothing, so File > Export as HTML writes only elements, attributes and addresses that are on a list. WebKit parses the text in a page that is never shown, and `HTMLExport.swift` explains why the result stays safe however a browser reads it. The page's styles are the preview's, without those for scrolling. Local images go into the file; nothing is downloaded.
 - **Changes made by other programs appear live**, unless you have unsaved edits. Then a bar offers to reload, and undo brings your edits back.
+- **Printing uses a page of its own.** The preview lays out only what is near the visible part, may be hidden and may be dark. So printing and PDF export load the same page, with the same rules, into a temporary web view and add the styles in `PrintPage.swift`. It also keeps headings with their text and table rows in one piece, which WebKit does not do by itself.
 - **The pane that follows glides.** The same lines have different heights in the two panes, so an exact follower lurches at every heading and code block. It trails by about an eighth of a second instead; jumps from the table of contents are immediate. `Glide.swift` explains the motion, and `scripts/bench.sh scroll` measures how even it is.
+- **Code gets its colours after it is shown.** Rendering knows nothing of them. The page colours only the code blocks near the visible part, a few lines at a time, and an edited block before it is drawn, so that its colours do not flash. The script for this is sent when a document first names a language it knows. `CodeTokenizer.swift` holds the languages: a small tokenizer of our own that needs no page, never guesses a language, and takes time in proportion to the text. `CodeColors.swift` explains why the colours are spans rather than CSS highlights.
 - **The preview lays out only what is near the visible part.** Blocks sit in groups with stated heights, which the page measures before it scrolls to a group and otherwise when idle, so scroll sync and the scrollbar stay exact. A group whose content reaches outside it is always laid out, because WebKit would cut that content off.
+- **Find in the preview is the system's.** `NSTextFinder` provides the bar and WebKit the search, so there is no search code to maintain. The page only corrects the scroll position when a match lies where nothing has been measured yet.
 
 ## Comparing editors
 
