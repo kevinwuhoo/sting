@@ -318,6 +318,13 @@ enum PreviewPage {
       // Images change the height after layout. Hold the synced position until the user scrolls here.
       const unpinIfScrolled = () => { if (Math.abs(scrollY - pinnedY) > 1) pinned = null; };
       const realign = () => { if (pinned && !glide) finishGlide(); };
+      // Only what the user could allow. WebKit reports these while it loads the images, so nothing has to look for them.
+      let toldOfBlocked = false;
+      document.addEventListener('securitypolicyviolation', e => {
+        if (toldOfBlocked || !e.isTrusted || e.effectiveDirective !== 'img-src' || !e.blockedURI.startsWith('https:')) return;
+        toldOfBlocked = true;
+        webkit.messageHandlers.blocked.postMessage(null);
+      });
       root.addEventListener('load', e => { remeasure([...root.children].filter(g => g.contains(e.target))); realign(); }, true);
       root.addEventListener('toggle', e => {
         remeasure([...root.children].filter(g => g.contains(e.target)));

@@ -1,6 +1,6 @@
 import AppKit
 
-/// Holds the preview, and above it the standard find bar once Find is used.
+/// Holds the preview, and above it the standard find bar once Find is used, and a notice when images are blocked.
 ///
 /// The bar and the search come from `NSTextFinder` and WebKit. Commands sent to the preview reach this view through
 /// the responder chain, because `WKWebView` does not handle them itself.
@@ -119,8 +119,37 @@ final class PreviewPane: NSView, NSMenuItemValidation, @preconcurrency NSTextFin
         let height = isFindBarVisible ? findBarView?.frame.height ?? 0 : 0
         findBarView?.frame = NSRect(x: 0, y: bounds.height - height, width: bounds.width, height: findBarView?.frame.height ?? 0)
         findBarView?.autoresizingMask = [.width, .minYMargin]
-        preview?.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - height)
+        let top = bounds.height - height - (imageNotice == nil ? 0 : ImageNotice.height)
+        imageNotice?.frame = NSRect(x: 0, y: top, width: bounds.width, height: ImageNotice.height)
+        preview?.frame = NSRect(x: 0, y: 0, width: bounds.width, height: top)
     }
 
     func contentView() -> NSView? { preview }
+
+    // MARK: Blocked images
+
+    private(set) var imageNotice: ImageNotice?
+    private var mayOfferImages = true
+
+    /// Only the first time, so that closing the notice is the end of it.
+    func offerImages(onLoad: @escaping () -> Void) {
+        guard mayOfferImages, let window else { return }
+        mayOfferImages = false
+        let notice = ImageNotice(onLoad: onLoad) { [weak self] in self?.stopOfferingImages() }
+        notice.autoresizingMask = [.width, .minYMargin]
+        imageNotice = notice
+        addSubview(notice)
+        findBarViewDidChangeHeight()
+        NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [.announcement: ImageNotice.message])
+    }
+
+    func stopOfferingImages() {
+        mayOfferImages = false
+        guard let notice = imageNotice else { return }
+        let hadFocus = (window?.firstResponder as? NSView)?.isDescendant(of: notice) == true
+        imageNotice = nil
+        notice.removeFromSuperview()
+        if hadFocus { window?.makeFirstResponder(preview) }
+        findBarViewDidChangeHeight()
+    }
 }

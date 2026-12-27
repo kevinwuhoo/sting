@@ -126,7 +126,14 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             self?.updateOutline()
         }
         sync.onMove = { [weak self] in self?.highlightSection() }
-        pipeline.onReload = { [weak sync] in sync?.pageWillReload() }
+        pipeline.onReload = { [weak self, weak sync] in
+            sync?.pageWillReload()
+            if self?.pipeline?.allowsRemoteImages == true { self?.previewPane.stopOfferingImages() }
+        }
+        preview.onBlockedImage = { [weak self] in
+            guard let self, self.pipeline?.allowsRemoteImages == false else { return } // the last page may still report one
+            previewPane.offerImages { [weak self] in self?.pipeline?.allowsRemoteImages = true }
+        }
         self.preview = preview
         self.sync = sync
         self.pipeline = pipeline
