@@ -16,6 +16,10 @@ description: Where Sting slows down or behaves unexpectedly.
 - **Long selections:** the formatting bar doesn't appear when the selected lines hold more than about 10,000 characters. Shortcuts still work.
 - **Tables in nested lists:** the table tools don't work on a table that starts right after two list markers, such as `- - a | b`.
 - **Table columns:** Chinese, Japanese and Korean text and emoji line up only roughly in the source. Tables wider than 120 characters or longer than 2,000 rows aren't lined up at all.
+- **Pasting from other apps:** formatting comes across only from apps that also copy it as a web page, as browsers and most office apps do. From other apps you get plain text.
+- **Pasting images:** only images with a web address are kept, as a link to that address.
+- **Pasting into a table cell:** text that would need more than one line, or that contains a bar, is pasted as plain text.
+- **Pasting tab-separated text:** rows from an app that copies only text become a table if they look like one. If a row after the first starts with an empty cell, they stay plain text.
 - **Long code blocks in quotes or lists:** more than 1,000 lines in, typing help may treat code as ordinary text.
 
 ## Preview

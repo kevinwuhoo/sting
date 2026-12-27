@@ -25,6 +25,14 @@ The line of dashes separates the header row from the rest. The colon in `------:
 
 Leave an empty line after a table. Otherwise, text directly below it becomes another row.
 
+### Paste from a spreadsheet
+
+Copy cells in Google Sheets, Excel or Numbers and paste them. The first row becomes the header row. You need at least two rows and two columns: anything smaller is pasted as plain text.
+
+A line break inside a cell becomes `<br>`. Merged cells are split, with the text in the first one.
+
+To paste the plain text instead, press **⌥⇧⌘V**.
+
 ## Move between cells
 
 | Key | What it does |

@@ -169,7 +169,7 @@ extension SourceTextView {
     }
 
     /// An address pasted over text becomes that text's link. Dropping, Services and rectangular selections are left alone.
-    public override func paste(_ sender: Any?) { if !pasteLink(from: .general) { super.paste(sender) } }
+    public override func paste(_ sender: Any?) { if !pasteLink(from: .general), !pasteMarkdown(from: .general) { super.paste(sender) } }
 
     func pasteLink(from board: NSPasteboard) -> Bool {
         guard selectedRange().length > 0, let address = board.string(forType: .string).flatMap(LinkAddress.init(pasted:)) else { return false }

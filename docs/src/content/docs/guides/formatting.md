@@ -96,9 +96,27 @@ There are two other ways, both starting with selected text:
 - Paste an address over it. It can be a web address that starts with `https://` or `http://`, or an email address, with or without `mailto:`. It must be the only thing you copied. The text must be on one line, and not in code or another link.
 - Type `[`, then type the address where the cursor lands.
 
+## Paste from web pages and other apps
+
+When you paste from a web page, Google Docs, Word or Slack, Sting turns the formatting into Markdown. It keeps headings, lists, task lists, quotes, tables, code blocks, links, images from the web, bold, italic, strikethrough and inline code. Colors, fonts and sizes are left out. In a quote or list item, the pasted text becomes part of it.
+
+Cells copied from Google Sheets, Excel or Numbers become [a table](/guides/tables/#paste-from-a-spreadsheet).
+
+Characters such as `*` get a backslash only where they would otherwise be read as Markdown.
+
+The plain text is pasted instead when:
+
+- the cursor is in code, a formula, HTML or frontmatter
+- you copied code from an editor, or just one code block
+- you copied text without formatting, or only an address
+- you have more than one selection
+- you copied a very large page
+
+To paste plain text at any other time, press **⌥⇧⌘V** or choose **Edit > Paste as Plain Text**. If you don't like what a paste did, **⌘Z** undoes all of it.
+
 ## Turn off what you don't want
 
-These settings are in **Sting > Settings** (**⌘,**) and at the bottom of the **Format** menu, and all are on at first. Sting remembers your choices and uses them in every window:
+These settings are in **Sting > Settings** (**⌘,**), and all are on at first. All but the last are also at the bottom of the **Format** menu. Sting remembers your choices and uses them in every window:
 
 | Setting | What it controls |
 |---|---|
@@ -106,3 +124,4 @@ These settings are in **Sting > Settings** (**⌘,**) and at the bottom of the *
 | Show Formatting Bar on Selection | The formatting bar |
 | Show Insert Menu After Typing / | The `/` menu |
 | Show + Buttons at Tables | The **+** buttons |
+| Paste web pages and tables as Markdown | [Formatting in what you paste](#paste-from-web-pages-and-other-apps) |
