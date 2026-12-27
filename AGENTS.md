@@ -16,3 +16,7 @@ The user guide is a Starlight site in `docs/`; its pages are in `docs/src/conten
 - **Check it** with `npm install` (first time) and `npm run build` in `docs/`.
 
 Write for people who use the app, not for developers, and check each statement against the code.
+
+## Private notes
+
+If there is an `AGENTS.local.md` next to this file, read it too. In a Git worktree, look in the main checkout. It holds one person's own notes, so Git ignores it; carry on without it if it is not there.

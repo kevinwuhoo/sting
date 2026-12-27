@@ -109,3 +109,7 @@ This measures Sting, Zed, VS Code, Obsidian, TextEdit, Clearly, MarkEdit and Mia
 - Typing help does not see a quote on the same line as its list marker, or a quote inside a list nested two levels deep, so `/` opens no menu there. Nor does it work on a table that starts right after two list markers.
 - Lining up table columns counts Chinese, Japanese and Korean characters and emoji as two columns, which their fonts only roughly keep to.
 - Typing help recognises code inside quotes and lists by looking at most 1,000 lines up, so it can apply far down a longer block.
+
+## License
+
+Sting is under the [MIT license](LICENSE). The copies of Mermaid and Temml in `Sources/AppCore/Resources/Drawing` keep their own licenses, which are in the same folder.
