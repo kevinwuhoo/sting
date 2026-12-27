@@ -26,7 +26,8 @@ description: Where Sting slows down or behaves unexpectedly.
 - **Large diagrams and formulas:** a diagram with more than 500 connections or 50,000 characters, a very long formula, and anything that takes longer than 3 seconds to draw is shown as text.
 - **Math in HTML:** formulas inside HTML blocks are shown as text.
 - Find ignores accents, so `resume` also finds `résumé`. In the source it doesn't. The find bar doesn't show the number of matches, and its options, such as Ignore Case, apply when you press Return, not while you type.
-- Only the checkboxes of task lists can be changed there. To edit anything else, use the source.
+- Only the checkboxes of task lists can be changed there. To edit anything else, use the source: a double-click in the preview takes you there.
+- Double-clicking text that isn't written the same way in the source, such as the title of a callout, takes you to about the right line, not to the word.
 - A task right after another list marker, such as `- - [ ] a`, is shown as text instead of a checkbox.
 
 ## Printing

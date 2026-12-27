@@ -75,6 +75,8 @@ enum PreviewPage {
         waiting.delete(box);
       }, true);
 
+      \(DoubleClick.script)
+
       // See CodeColors.swift. That script is sent only when a document first names a language it knows.
       let colors = null, unknown = [];
       const coded = new WeakSet(), languages = new Set();
