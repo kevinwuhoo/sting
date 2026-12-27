@@ -1,13 +1,17 @@
 ---
-// A grouped bar chart: one row for each editor, one bar for each series. Shorter is better.
+// A grouped bar chart with error bars: one row for each editor, one bar for each series. Shorter is better.
 // Every value is also text, so it needs no script and no separate table.
 interface Props {
 	title: string;
+	unit: string;
+	digits?: number;
 	series: [string, string];
-	rows: { name: string; values: [number, number]; labels: [string, string] }[];
+	/** Median, then the low and high end of its 95% confidence interval. */
+	rows: { name: string; values: [number, number, number][] }[];
 }
-const { title, series, rows } = Astro.props;
-const max = Math.max(...rows.flatMap((row) => row.values));
+const { title, unit, digits = 0, series, rows } = Astro.props;
+const max = Math.max(...rows.flatMap((row) => row.values.map(([, , high]) => high)));
+const share = (value: number) => (value / max).toFixed(4);
 ---
 
 <figure class="bar-chart not-content">
@@ -20,15 +24,21 @@ const max = Math.max(...rows.flatMap((row) => row.values));
 			<li>
 				<span class="name">{row.name}</span>
 				<div class="bars">
-					{row.values.map((value, i) => (
-						<div class="line">
-							<span class="bar" style={`--share: ${(value / max).toFixed(4)}`} />
-							<span class="sr-only">{series[i]}: </span>
-							<span class="value">{row.labels[i]}</span>
-						</div>
-					))}
+					{row.values.map(([median, low, high], i) => {
+						const interval = `${low.toFixed(digits)}–${high.toFixed(digits)} ${unit}`;
+						return (
+							<div class="line" style={`--value: ${share(median)}; --low: ${share(low)}; --high: ${share(high)}`} title={`95% interval: ${interval}`}>
+								<span class="bar" />
+								<span class="error" />
+								<span class="sr-only">{series[i]}: </span>
+								<span class="value">{median.toFixed(digits)} {unit}</span>
+								<span class="sr-only">, 95% interval {interval}</span>
+							</div>
+						);
+					})}
 				</div>
 			</li>
 		))}
 	</ul>
+	<div class="note"><slot /></div>
 </figure>

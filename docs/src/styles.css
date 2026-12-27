@@ -383,31 +383,54 @@
 	border-inline-start: 1px solid var(--sl-color-gray-5);
 }
 .bar-chart .line {
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
+	--room: calc(100% - 4.25rem); /* leaves space for the value after the longest bar */
+	position: relative;
 	height: 1.125rem;
 }
-/* The longest bar leaves room for its value. */
 .bar-chart .bar {
-	flex: none;
-	width: calc((100% - 5rem) * var(--share));
-	height: 100%;
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: 0;
+	width: calc(var(--room) * var(--value));
 	border-radius: 0 4px 4px 0;
 	background: var(--bar-1);
 }
 .bar-chart .line + .line .bar {
 	background: var(--bar-2);
 }
-.bar-chart :is(.bar, .key::before) {
+/* The error bar: a line with a cap at each end, and a thin edge that keeps it visible on the bar. */
+.bar-chart .error {
+	position: absolute;
+	inset-block: 0.3125rem;
+	inset-inline-start: calc(var(--room) * var(--low));
+	width: max(3px, calc(var(--room) * (var(--high) - var(--low))));
+	border-inline: 1px solid var(--sl-color-white);
+	background: linear-gradient(var(--sl-color-white), var(--sl-color-white)) 0 50% / 100% 1px no-repeat;
+	filter: drop-shadow(0 0 0.5px var(--sl-color-black)) drop-shadow(0 0 0.5px var(--sl-color-black));
+}
+.bar-chart :is(.bar, .error, .key::before) {
 	forced-color-adjust: none;
 	print-color-adjust: exact;
 	-webkit-print-color-adjust: exact;
 }
 .bar-chart .value {
+	position: absolute;
+	top: 50%;
+	inset-inline-start: calc(var(--room) * max(var(--high), var(--value)) + 0.5rem);
+	translate: 0 -50%;
 	font-size: 0.8125rem;
 	white-space: nowrap;
 	color: var(--sl-color-gray-2);
+}
+.bar-chart .note p {
+	margin: 0;
+	font: inherit;
+	color: inherit;
+}
+.bar-chart .note {
+	margin: 1rem 0 0;
+	font-size: 0.8125rem;
+	color: var(--sl-color-gray-3);
 }
 
 /* ---------- Callouts and search ---------- */
