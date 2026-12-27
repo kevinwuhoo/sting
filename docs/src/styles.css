@@ -358,8 +358,8 @@
 }
 .bar-chart ul {
 	display: grid;
-	gap: 1rem;
-	margin: 0;
+	gap: 0.25rem;
+	margin: 0 -0.625rem;
 	padding: 0;
 	list-style: none;
 }
@@ -368,9 +368,16 @@
 	grid-template-columns: 5rem 1fr;
 	align-items: center;
 	gap: 0.75rem;
+	margin: 0;
+	padding: 0.4375rem 0.625rem;
+	border-radius: 0.5rem;
+}
+.bar-chart li:first-child {
+	background: var(--tint);
 }
 .bar-chart .name {
 	font-size: 0.9375rem;
+	line-height: 1.25;
 	color: var(--sl-color-gray-1);
 }
 .bar-chart .version {
@@ -379,43 +386,51 @@
 	font-weight: 400;
 	color: var(--sl-color-gray-3);
 }
-.bar-chart li:first-child .name {
+.bar-chart li:first-child :is(.name, .value) {
 	font-weight: 700;
 	color: var(--sl-color-white);
 }
 .bar-chart .bars {
 	display: grid;
-	gap: 2px;
-	border-inline-start: 1px solid var(--sl-color-gray-5);
+	gap: 3px;
 }
 .bar-chart .line {
-	--room: calc(100% - 4.25rem); /* leaves space for the value after the longest bar */
+	--color: var(--bar-1);
+	--room: calc(100cqw - 4.5rem); /* leaves space for the value after the longest bar */
+	container-type: inline-size;
 	position: relative;
-	height: 1.125rem;
+	height: 1rem;
+}
+.bar-chart .line + .line {
+	--color: var(--bar-2);
 }
 .bar-chart .bar {
 	position: absolute;
 	inset-block: 0;
 	inset-inline-start: 0;
-	width: calc(var(--room) * var(--value));
-	background: var(--bar-1);
-}
-.bar-chart .line + .line .bar {
-	background: var(--bar-2);
+	width: max(3px, calc(var(--room) * var(--value)));
+	border-radius: 1px 4px 4px 1px;
+	background: var(--color);
 }
 /*
- * The error bar: a line with a cap at each end. A very short one is widened evenly on both sides, so that
- * its caps stay apart. The pale edge keeps it visible on the bar.
+ * The error bar: a thin line with small caps. It is pale where it lies on the bar and takes the bar's own
+ * color beyond it, so that it can be read without standing out. A very short one is widened evenly.
  */
 .bar-chart .error {
-	--length: max(6px, calc(var(--room) * (var(--high) - var(--low))));
+	--length: max(5px, calc(var(--room) * (var(--high) - var(--low))));
+	--start: calc(var(--room) * (var(--high) + var(--low)) / 2 - var(--length) / 2);
+	--on-bar: calc(var(--room) * var(--value) - var(--start));
+	--ink: linear-gradient(to right, rgb(255 255 255 / 0.75) var(--on-bar), color-mix(in srgb, var(--color) 70%, transparent) 0);
 	position: absolute;
-	inset-block: 0.1875rem;
-	inset-inline-start: calc(var(--room) * (var(--high) + var(--low)) / 2 - var(--length) / 2);
+	inset-block: 0.3125rem;
+	inset-inline-start: var(--start);
 	width: var(--length);
-	border-inline: 1.5px solid var(--sl-color-white);
-	background: linear-gradient(var(--sl-color-white), var(--sl-color-white)) 0 50% / 100% 1.5px no-repeat;
-	filter: drop-shadow(0 0 1px var(--sl-color-black)) drop-shadow(0 0 1px var(--sl-color-black));
+	background: var(--ink);
+	/* the line, then the two caps */
+	mask:
+		linear-gradient(#000, #000) 0 50% / 100% 1px no-repeat,
+		linear-gradient(#000, #000) 0 0 / 1px 100% no-repeat,
+		linear-gradient(#000, #000) 100% 0 / 1px 100% no-repeat;
 }
 .bar-chart :is(.bar, .error, .key::before) {
 	forced-color-adjust: none;
@@ -425,11 +440,16 @@
 .bar-chart .value {
 	position: absolute;
 	top: 50%;
-	inset-inline-start: calc(var(--room) * var(--high) + 0.625rem);
+	inset-inline-start: calc(var(--room) * var(--high) + 0.5rem);
 	translate: 0 -50%;
 	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 	color: var(--sl-color-gray-2);
+}
+.bar-chart .value.none {
+	inset-inline-start: 0;
+	color: var(--sl-color-gray-3);
 }
 .bar-chart .note p {
 	margin: 0;

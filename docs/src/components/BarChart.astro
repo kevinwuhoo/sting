@@ -13,6 +13,9 @@ const { title, unit, digits = 0, series, rows } = Astro.props;
 const max = Math.max(...rows.flatMap((row) => row.values.map((value) => (typeof value === 'string' ? 0 : value[2]))));
 const show = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const share = (value: number) => (value / max).toFixed(4);
+// An interval under 1% of the chart's width would be a speck, so it is left to the text.
+const visible = ([, low, high]: [number, number, number]) => (high - low) / max >= 0.01;
+const someHidden = rows.some((row) => row.values.some((value) => typeof value !== 'string' && !visible(value)));
 ---
 
 <figure class="bar-chart not-content">
@@ -28,9 +31,9 @@ const share = (value: number) => (value / max).toFixed(4);
 					{row.values.map((value, i) => {
 						if (typeof value === 'string') {
 							return (
-								<div class="line" style="--high: 0">
+								<div class="line">
 									<span class="sr-only">{series[i]}: </span>
-									<span class="value">{value}</span>
+									<span class="value none">{value}</span>
 								</div>
 							);
 						}
@@ -39,7 +42,7 @@ const share = (value: number) => (value / max).toFixed(4);
 						return (
 							<div class="line" style={`--value: ${share(median)}; --low: ${share(low)}; --high: ${share(high)}`} title={`95% interval: ${interval}`}>
 								<span class="bar" />
-								<span class="error" />
+								{visible(value) && <span class="error" />}
 								<span class="sr-only">{series[i]}: </span>
 								<span class="value">{show(median)} {unit}</span>
 								<span class="sr-only">, 95% interval {interval}</span>
@@ -50,5 +53,8 @@ const share = (value: number) => (value / max).toFixed(4);
 			</li>
 		))}
 	</ul>
-	<div class="note"><slot /></div>
+	<div class="note">
+		<slot />
+		{someHidden && <p>Where there is no line, the interval is too short to see.</p>}
+	</div>
 </figure>
