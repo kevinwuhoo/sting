@@ -14,6 +14,26 @@ final class PreviewPane: NSView, NSMenuItemValidation, @preconcurrency NSTextFin
         preview.frame = bounds
         preview.autoresizingMask = [.width, .height]
         addSubview(preview)
+        preview.onPointAtLink = { [weak self] in self?.show(link: $0) }
+    }
+
+    /// Made when the pointer is first on a link.
+    private(set) var linkBar: LinkBar?
+
+    private func show(link: String?) {
+        guard let link, !link.isEmpty else { linkBar?.isHidden = true; return }
+        let bar = linkBar ?? LinkBar()
+        if linkBar == nil {
+            addSubview(bar)
+            linkBar = bar
+        }
+        bar.show(link, in: bounds.width)
+    }
+
+    /// The address may no longer fit.
+    override func resizeSubviews(withOldSize size: NSSize) {
+        linkBar?.isHidden = true
+        super.resizeSubviews(withOldSize: size)
     }
 
     /// The finder does not retain its client.

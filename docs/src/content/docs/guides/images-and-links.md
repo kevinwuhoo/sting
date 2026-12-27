@@ -32,6 +32,8 @@ Clicking a link in the preview does one of these:
 
 Links to other files work once you've saved the document.
 
+Point at a link to see where it goes, at the bottom left of the preview. A long address is shortened, but the end of the website's name, which says whose it is, always stays. If a website's name contains letters from other alphabets, you see its technical form, which starts with `xn--`, so that a lookalike is easier to spot.
+
 ### Link to a heading
 
 Use the heading's text in lowercase, with hyphens for spaces and without punctuation: `[What's new?](#whats-new)`.

@@ -476,6 +476,8 @@ enum PreviewPage {
         else if (distance) scrollBy(0, distance);
       }
 
+      \(LinkBar.script)
+
       let queued = false;
       function report() {
         if (queued) return;
