@@ -36,8 +36,8 @@ import Testing
     }
 
     @Test(arguments: ["<a", "](", "![", "<!--"]) func marksThatNeverCloseTakeNoTime(mark: String) {
-        let start = ContinuousClock.now
+        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) // other suites run at the same time
         _ = SourcePlace.find(0..<1, in: "a", source: String(repeating: mark, count: 50_000))
-        #expect(ContinuousClock.now - start < .seconds(5)) // it was 20
+        #expect(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start < 5_000_000_000) // it was 20 seconds
     }
 }
