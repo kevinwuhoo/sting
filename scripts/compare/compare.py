@@ -229,6 +229,7 @@ class Obsidian(Editor):
 class MarkText(Editor):
     """Text is formatted where it is typed, so its one pane is both the source and the preview."""
     key, name, binary, app, single = "marktext", "MarkText", "marktext", "/Applications/MarkText.app", True
+    type_steps = "focus,cmd+126"  # it opens without a caret
 
     def seed(self):
         write_json(self.state / "user/preferences.json", {
