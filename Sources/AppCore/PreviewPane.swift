@@ -29,6 +29,7 @@ final class PreviewPane: NSView, NSMenuItemValidation, @preconcurrency NSTextFin
     @objc func performFindPanelAction(_ sender: Any?) {
         guard let item = sender as? NSMenuItem, let action = NSTextFinder.Action(rawValue: item.tag), canPerform(action), let preview else { return }
         if action == .setSearchString { return searchForSelection(in: preview) }
+        preview.closeZoom()
         let finder = finder ?? makeFinder(for: preview)
         self.finder = finder
         if action != .showFindInterface { preview.onUserInput() } // the source follows

@@ -106,6 +106,9 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     /// are otherwise drawn a moment after the text. Returns at once if there are none.
     func finishDrawings() async throws { try await call("await preview.allDrawn()") }
 
+    /// Puts an enlarged diagram away, before something behind it is shown.
+    func closeZoom() { callAsyncJavaScript("preview.closeZoom()", arguments: [:], in: nil, in: Self.world) }
+
     func position() async -> BlockPosition? { Self.position(try? await call("return preview.position()")) }
 
     private static func position(_ value: Any?) -> BlockPosition? {
@@ -120,7 +123,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
 
     /// Selects the first match from the start of the selection on, so that a match stays while its text is typed.
     func selectMatch(of text: String) async {
-        _ = try? await call("if (getSelection().rangeCount) getSelection().collapseToStart()")
+        _ = try? await call("preview.closeZoom(); if (getSelection().rangeCount) getSelection().collapseToStart()")
         if !text.isEmpty { _ = try? await find(text) }
     }
 

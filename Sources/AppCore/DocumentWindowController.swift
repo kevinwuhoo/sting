@@ -295,6 +295,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     private func jump(toLine line: Int) {
         // Typing goes on from there. While an input method is composing, that would end it.
         if !editor.isComposing { editor.textView.setSelectedRange(NSRange(location: editor.index.start(of: line), length: 0)) }
+        preview?.closeZoom()
         sync?.jump(to: line)
     }
 
