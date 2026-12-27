@@ -238,9 +238,9 @@ private func markdown(_ html: String) -> String? { PastedMarkdown(html: html)?.t
         let page = String(repeating: "<h2>Title</h2><p>Some <b>bold:</b>text with *stars* and <a href='https://x.com/a'>links</a>.</p><ul><li>a_b_c<li>2</ul>", count: 2_000)
         let sheet = "<table>" + String(repeating: "<tr><td style='text-align:right'>$1.00</td><td>a & b</td><td>text</td></tr>", count: 5_000) + "</table>"
         for html in [page, sheet, String(repeating: "<b>", count: 90) + String(repeating: "*a_[<", count: 20_000), String(repeating: "<a ", count: 300_000), String(repeating: "<script></", count: 200_000)] {
-            let start = ContinuousClock.now
+            let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) // other suites run at the same time
             _ = markdown(html)
-            let time = ContinuousClock.now - start
+            let time = Duration.nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start))
             #expect(time < .seconds(5), "\(html.prefix(20)) took \(time)")
         }
     }
