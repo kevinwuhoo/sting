@@ -1,6 +1,538 @@
-/* The picture of the app on the home page. */
+/*
+ * "Dusk": the colours of the app icon. The home page opens on a drawn dusk scene
+ * (components/Hero.astro). Every other page is quiet, with violet links and small strokes of ink.
+ */
+
+/* ---------- Colours ---------- */
+
+/* Dark: after the sun is gone. */
+:root,
+::backdrop {
+	--sl-color-white: #f6f3ff;
+	--sl-color-gray-1: #e6e1f5;
+	--sl-color-gray-2: #cdc7de;
+	--sl-color-gray-3: #a49dbb;
+	--sl-color-gray-4: #6a6284;
+	--sl-color-gray-5: #3a3352;
+	--sl-color-gray-6: #231e35;
+	--sl-color-black: #15111f;
+
+	--sl-color-accent-low: #2e2154;
+	--sl-color-accent: #8f6df2;
+	--sl-color-accent-high: #c4b1ff;
+
+	--sl-color-bg-nav: #15111f;
+	--sl-color-bg-sidebar: #1a1527;
+	--sl-color-bg-inline-code: #2a2440;
+	--sl-color-hairline-light: #2c2640;
+	--sl-color-hairline: #2c2640;
+	--sl-color-hairline-shade: #2c2640;
+
+	--tint: #1e192d;
+	--tint-strong: #2b2247;
+	--ink: #25c3ff;
+	--focus: #5fd3ff;
+	--code-bg: #1d182c;
+	--code-bar: #251f38;
+	--code-border: #342d4b;
+	--window-edge: #4a4168;
+	--window-bg: #1e1e1e;
+	--window-shadow: 0 1.5rem 3rem -1rem rgb(0 0 0 / 0.7);
+
+	/* The scene. The colours are a stand-in for the picture's sky and ground while it loads. */
+	--scene: image-set(url('./assets/scene/night.avif') type('image/avif'), url('./assets/scene/night.webp') type('image/webp'));
+	--scene-loading: linear-gradient(#0a0924, #1d1a62 60%, #0c0b2b);
+	--scrim: 8 7 30;
+}
+
+/* Light: the moment in the icon. */
+:root[data-theme='light'],
+[data-theme='light'] ::backdrop {
+	--sl-color-white: #1d1538;
+	--sl-color-gray-1: #2a2246;
+	--sl-color-gray-2: #3a3352;
+	--sl-color-gray-3: #5f5878;
+	--sl-color-gray-4: #8b84a3;
+	--sl-color-gray-5: #cfc9de;
+	--sl-color-gray-6: #ebe7f4;
+	--sl-color-gray-7: #f7f5fb;
+	--sl-color-black: #ffffff;
+
+	--sl-color-accent-low: #ebe4ff;
+	--sl-color-accent: #5a36b8;
+	--sl-color-accent-high: #3c2283;
+
+	--sl-color-bg-nav: #ffffff;
+	--sl-color-bg-sidebar: #f9f7fd;
+	--sl-color-bg-inline-code: #f0ecf9;
+	--sl-color-hairline-light: #e7e2f1;
+	--sl-color-hairline: #e7e2f1;
+	--sl-color-hairline-shade: #e7e2f1;
+
+	--tint: #f7f5fc;
+	--tint-strong: #ece5fd;
+	--ink: #0f9bf2;
+	--focus: #1b5fe0;
+	--code-bg: #f7f5fc;
+	--code-bar: #eeeaf8;
+	--code-border: #ded7ee;
+	--window-edge: #0c0a3e;
+	--window-bg: #ffffff;
+	--window-shadow: 0 1.5rem 3rem -1.25rem rgb(35 20 90 / 0.45);
+
+	--scene: image-set(url('./assets/scene/dusk.avif') type('image/avif'), url('./assets/scene/dusk.webp') type('image/webp'));
+	--scene-loading: linear-gradient(#2a1a5c, #7d3188 60%, #1f1446);
+	--scrim: 36 22 88;
+}
+
+/* ---------- Type and measure ---------- */
+
+:root {
+	--sl-content-width: 41rem;
+	--sl-text-body: 1.0625rem;
+	--sl-text-code-sm: 0.875em;
+	--sl-line-height: 1.7;
+	--sl-text-h1: 2.125rem;
+	--sl-text-h2: 1.5rem;
+	--sl-text-h3: 1.1875rem;
+	--sl-text-h4: 1.0625rem;
+}
+@media (min-width: 50em) {
+	:root {
+		--sl-text-h1: 2.625rem;
+		--sl-text-h2: 1.6875rem;
+		--sl-text-h3: 1.25rem;
+		--sl-text-h4: 1.0625rem;
+	}
+}
+
+.sl-markdown-content {
+	font-size: var(--sl-text-body);
+}
+.sl-markdown-content > :is(p, ul, ol) {
+	max-width: 37rem;
+	text-wrap: pretty;
+}
+.sl-markdown-content :is(h2, h3, h4):not(.not-content *) {
+	letter-spacing: -0.012em;
+	font-weight: 700;
+	text-wrap: balance;
+}
+.sl-markdown-content :not(h2, h3, h4) + :is(h2, .sl-heading-wrapper.level-h2):not(.not-content *) {
+	margin-top: 3.25rem;
+}
+.sl-markdown-content strong {
+	color: var(--sl-color-white);
+	font-weight: 650;
+}
+.sl-markdown-content :is(ul, ol) > li::marker {
+	color: var(--sl-color-gray-3);
+}
+.sl-markdown-content li + li {
+	margin-top: 0.4rem;
+}
+.sl-markdown-content a:not(.not-content *) {
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
+}
+.sl-markdown-content a:hover:not(.not-content *) {
+	text-decoration-thickness: 2px;
+}
+.sl-markdown-content :not(pre) > code {
+	border-radius: 0.3rem;
+	box-decoration-break: clone;
+	-webkit-box-decoration-break: clone;
+	color: var(--sl-color-gray-1);
+	white-space: pre-wrap; /* keeps the space in `- ` inside its box */
+}
+@media (min-width: 50rem) {
+	.sl-markdown-content :is(p, li) > code {
+		white-space: pre;
+	}
+}
+
+:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+	border-radius: 0.25rem;
+}
+
+/* ---------- Page title: one stroke of ink instead of a full-width line ---------- */
+
+.content-panel + .content-panel {
+	border-top: 0;
+	padding-top: 0;
+}
+.content-panel:has(+ .content-panel) {
+	padding-top: 2.5rem;
+	padding-bottom: 1.75rem;
+}
+.content-panel:has(+ .content-panel) h1 {
+	letter-spacing: -0.022em;
+	font-weight: 750;
+	margin: 0;
+}
+.content-panel:has(+ .content-panel) h1::after {
+	content: '';
+	display: block;
+	width: 5.5rem;
+	height: 0.75rem;
+	margin-top: 0.875rem;
+	background: var(--ink);
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 12'%3E%3Cpath d='M3 5c10 7 24 4 37 1s26-3 45 1' fill='none' stroke='%23000' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E")
+		0 0 / 100% 100% no-repeat;
+}
+
+/* ---------- Header, sidebar, table of contents ---------- */
+
+.site-title {
+	gap: 0.5rem;
+	color: var(--sl-color-white);
+	font-size: 1.25rem;
+	font-weight: 750;
+	letter-spacing: -0.015em;
+}
+.social-icons {
+	display: none;
+}
+/* The menu button matches the search button beside it. */
+.sl-menu-button,
+.sl-menu-button:has(~ :popover-open),
+:root[data-theme='light'] .sl-menu-button,
+:root[data-theme='light'] .sl-menu-button:has(~ :popover-open) {
+	border-radius: 0.5rem;
+	background: var(--tint-strong);
+	color: var(--sl-color-white);
+	box-shadow: none;
+}
+@media (min-width: 50rem) {
+	.sidebar-pane {
+		border-inline-end: 0;
+	}
+}
+.sidebar-content {
+	padding-top: 1.5rem;
+}
+.sidebar-content ul ul li {
+	margin-inline-start: 0;
+	border-inline-start: 0;
+	padding-inline-start: 0;
+}
+.sidebar-content .top-level > li + li {
+	margin-top: 1.25rem;
+}
+.sidebar-content summary .large {
+	font-size: 0.8125rem;
+	font-weight: 650;
+	color: var(--sl-color-gray-3);
+}
+.sidebar-content summary .caret {
+	font-size: 1rem;
+	color: var(--sl-color-gray-3);
+}
+.sidebar-content a {
+	border-radius: 0.375rem;
+	padding: 0.375rem 0.625rem;
+	font-weight: 450;
+}
+.sidebar-content summary {
+	padding: 0.25rem 0.625rem;
+}
+.sidebar-content a:hover {
+	background: var(--sl-color-hairline-light);
+}
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:is(:hover, :focus) {
+	color: var(--sl-color-accent-high);
+	font-weight: 600;
+	/* a straight bar of ink, clear of the rounded corners */
+	background: linear-gradient(var(--ink), var(--ink)) 0 50% / 3px calc(100% - 0.75rem) no-repeat var(--tint-strong);
+}
+@media (min-width: 50rem) {
+	.sidebar-content .top-level > li > a {
+		font-size: var(--sl-text-sm);
+	}
+}
+
+@media (min-width: 72rem) {
+	.right-sidebar {
+		border-inline-start: 0;
+	}
+}
+.right-sidebar h2 {
+	padding-inline-start: 0.5rem; /* level with the links below */
+	font-size: 0.8125rem;
+	font-weight: 650;
+	color: var(--sl-color-gray-3);
+}
+.right-sidebar a[aria-current='true'] {
+	color: var(--sl-color-text-accent);
+	font-weight: 600;
+}
+
+/* ---------- Tables ---------- */
+
+.sl-markdown-content table:not(.not-content *) {
+	width: fit-content;
+	max-width: 100%;
+	border: 1px solid var(--code-border);
+	border-radius: 0.625rem;
+	font-size: 1rem;
+	line-height: 1.5;
+	font-variant-numeric: tabular-nums;
+}
+@media (min-width: 40rem) {
+	.sl-markdown-content table:not(.not-content *) {
+		display: table;
+		width: 100%;
+		overflow: hidden;
+	}
+}
+.sl-markdown-content :is(th, td):not(.not-content *) {
+	padding: 0.625rem 1rem;
+	border-bottom: 1px solid var(--sl-color-hairline);
+}
+.sl-markdown-content tr:last-child td:not(.not-content *) {
+	border-bottom: 0;
+}
+.sl-markdown-content thead tr:not(.not-content *) {
+	background: var(--code-bar);
+}
+/* Two-column tables fill the width, and their columns line up from one table to the next. */
+.sl-markdown-content table:has(th:first-child:nth-last-child(2)):not(.not-content *) {
+	display: table;
+	width: 100%;
+	overflow: hidden;
+}
+.sl-markdown-content th:first-child:nth-last-child(2) {
+	width: 50%;
+}
+.sl-markdown-content th:not(.not-content *) {
+	border-bottom-color: var(--code-border);
+	font-size: 0.875rem;
+	font-weight: 650;
+}
+/* Covers the hairline gap that browsers leave between tinted cells. */
+.sl-markdown-content th:not(:last-child, .not-content *) {
+	box-shadow: 1px 0 0 var(--code-bar);
+}
+/* Sting's own row in the speed table on the home page */
+[data-has-hero] .sl-markdown-content tbody tr:has(> td:first-child > strong) {
+	background: var(--tint-strong);
+}
+[data-has-hero] .sl-markdown-content tbody tr:has(> td:first-child > strong) td:first-child {
+	box-shadow: inset 3px 0 0 var(--ink);
+}
+
+[data-has-hero] .sl-markdown-content tbody tr:has(> td:first-child > strong) td:nth-child(2) {
+	box-shadow: -1px 0 0 var(--tint-strong), 1px 0 0 var(--tint-strong);
+}
+/* Three short columns fit on a phone, so this table can fill the width too. */
+[data-has-hero] .sl-markdown-content table:not(.not-content *) {
+	display: table;
+	width: 100%;
+	overflow: hidden;
+}
+
+/* ---------- Callouts and search ---------- */
+
+.sl-markdown-content .starlight-aside {
+	border: 1px solid var(--code-border);
+	border-inline-start: 3px solid var(--sl-color-asides-border);
+	background: color-mix(in srgb, var(--sl-color-asides-border) 9%, var(--sl-color-black));
+	border-radius: 0.625rem;
+	padding: 1rem 1.25rem;
+}
+site-search dialog {
+	border-radius: 0.625rem;
+}
+site-search dialog input:focus-visible {
+	outline-offset: 0;
+}
+
+/* ---------- Cards and next/previous ---------- */
+
+.sl-link-card {
+	border: 1px solid var(--code-border);
+	border-radius: 0.625rem;
+	background: var(--tint);
+	box-shadow: none;
+}
+.sl-link-card:hover {
+	border-color: var(--sl-color-accent);
+	background: var(--tint-strong);
+}
+.card-grid {
+	gap: 0.875rem;
+}
+.pagination-links a {
+	border: 1px solid var(--code-border);
+	border-radius: 0.625rem;
+	box-shadow: none;
+	line-height: 1.5;
+}
+.pagination-links a:hover {
+	border-color: var(--sl-color-accent);
+	background: var(--tint);
+}
+.pagination-links .link-title {
+	font-size: 1.125rem;
+	font-weight: 650;
+}
+
+/* ---------- Home: the dusk scene ---------- */
+
+/*
+ * The pictures are 2000 x 900 units and are scaled by --dusk-scale. The nib touches the ground 232 units
+ * right of their middle. --dusk-shift moves them left on narrow screens so that the sword stays in view.
+ */
+:root {
+	--dusk-height: 38rem;
+	--dusk-overlap: 2.25rem;
+	--dusk-scale: 0.68;
+	--dusk-shift: 7.5rem;
+}
+@media (min-width: 50rem) {
+	:root {
+		--dusk-height: 41.5rem;
+		--dusk-overlap: 3rem;
+		--dusk-scale: 0.78;
+		--dusk-shift: 7rem;
+	}
+}
+@media (min-width: 72rem) {
+	:root {
+		/* on very wide screens the picture grows to fill the width, and the scene grows with it */
+		--dusk-height: max(34rem, (100vw - var(--sl-sidebar-width)) * 0.272);
+		--dusk-overlap: 7rem;
+		--dusk-scale: 1;
+		--dusk-shift: 0rem;
+	}
+	[data-has-hero] {
+		--sl-content-width: 45rem;
+	}
+	/* The list of sections starts below the scene, then follows as usual. */
+	:root:has(.dusk) .right-sidebar-container {
+		padding-top: var(--dusk-height);
+	}
+	:root:has(.dusk) .right-sidebar {
+		position: sticky;
+		top: var(--sl-nav-height);
+		height: auto;
+		max-height: calc(100vh - var(--sl-nav-height));
+		padding-top: 0;
+	}
+}
+
+.main-frame:has(.dusk) {
+	position: relative;
+}
+.dusk {
+	position: absolute;
+	z-index: -1;
+	top: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height));
+	inset-inline: var(--sl-content-inline-start, 0) 0;
+	height: var(--dusk-height);
+	overflow: hidden;
+	background:
+		var(--scene) calc(50% - var(--dusk-shift)) 100% / max(125rem * var(--dusk-scale), 100%) auto no-repeat,
+		var(--scene-loading);
+}
+/* Film grain, and a little shade behind the words. */
+.dusk::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: url('./assets/scene/grain.webp') 0 0 / 10rem;
+}
+@media (min-width: 72rem) {
+	.dusk::after {
+		background:
+			url('./assets/scene/grain.webp') 0 0 / 10rem,
+			radial-gradient(20rem 17rem at calc(50% - 21rem) 11rem, rgb(var(--scrim) / 0.62) 30%, rgb(var(--scrim) / 0));
+	}
+}
+
+.dusk + .hero {
+	display: block;
+	height: calc(var(--dusk-height) - var(--dusk-overlap) - 1.5rem);
+	margin: 0;
+	padding: 1rem 0 0;
+	--focus: #ffffff;
+}
+.dusk + .hero .stack {
+	gap: 1.5rem;
+	text-align: start;
+}
+.dusk + .hero .copy {
+	align-items: flex-start;
+	gap: 1rem;
+}
+.dusk + .hero h1 {
+	color: #fff;
+	font-size: clamp(3.25rem, 2rem + 4vw, 5rem);
+	font-weight: 800;
+	letter-spacing: -0.04em;
+	line-height: 1;
+}
+.dusk + .hero .tagline {
+	max-width: 27ch; /* two lines in every browser */
+	color: #f3edff;
+	font-size: 1.25rem;
+	line-height: 1.45;
+}
+.dusk + .hero .actions {
+	justify-content: flex-start;
+	gap: 0.75rem 1.5rem;
+}
+.dusk + .hero .sl-link-button {
+	border-radius: 0.5rem;
+	padding: 0.6875rem 1.125rem;
+	font-size: 1rem;
+	font-weight: 650;
+}
+.dusk + .hero .sl-link-button.primary {
+	border: 0;
+	background: #ffcb4d;
+	color: #14103f;
+}
+.dusk + .hero .sl-link-button.primary:hover {
+	background: #ffd978;
+}
+.dusk + .hero .sl-link-button.minimal {
+	padding-inline: 0;
+	color: #fff;
+}
+.dusk + .hero .sl-link-button.minimal:hover {
+	text-decoration: underline;
+	text-underline-offset: 0.25em;
+}
+@media (min-width: 72rem) {
+	.dusk + .hero {
+		padding-top: 1.5rem;
+	}
+}
+
+.sl-container > .hero + .sl-markdown-content {
+	margin-top: 0;
+}
+/* The picture of the app, standing in front of the scene. */
 .app-window {
-	border: 1px solid var(--sl-color-hairline);
+	margin-top: 0; /* the light and dark pictures are siblings; one is hidden */
+	border: 1px solid var(--window-edge);
+	background: var(--window-bg);
 	border-radius: 0.75rem;
-	box-shadow: 0 1.25rem 3rem -1rem rgb(0 0 0 / 0.3);
+	box-shadow: var(--window-shadow);
+}
+
+@media print {
+	.dusk {
+		display: none;
+	}
+	.dusk + .hero {
+		height: auto;
+	}
+	.dusk + .hero :is(h1, .tagline) {
+		color: #000;
+	}
 }

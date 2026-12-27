@@ -14,6 +14,20 @@ export default defineConfig({
 			title: 'Sting',
 			logo: { src: './src/assets/sting.png', alt: '' },
 			customCss: ['./src/styles.css'],
+			components: { Hero: './src/components/Hero.astro' },
+			expressiveCode: {
+				// No imitation terminal window around commands.
+				defaultProps: { frame: 'none' },
+				styleOverrides: {
+					borderRadius: '0.625rem',
+					borderColor: 'var(--code-border)',
+					codeBackground: 'var(--code-bg)',
+					codePaddingBlock: '1rem',
+					codePaddingInline: '1.25rem',
+					codeFontSize: '0.875rem',
+					frames: { frameBoxShadowCssValue: 'none' },
+				},
+			},
 			favicon: '/favicon.png',
 			description: 'User guide for Sting, a native macOS editor with live preview.',
 			sidebar: [

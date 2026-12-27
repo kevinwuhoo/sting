@@ -1,0 +1,10 @@
+---
+// The home page's top, with the icon's dusk behind it. The pictures are in src/assets/scene, one for
+// each theme, and are placed by styles.css, so a visitor downloads only the one for their theme. The drawings they are made from are in art/.
+import Default from '@astrojs/starlight/components/Hero.astro';
+
+const isHome = !Astro.locals.starlightRoute.entry.id.endsWith('404');
+---
+
+{isHome && <div class="dusk" aria-hidden="true"></div>}
+<Default><slot /></Default>
