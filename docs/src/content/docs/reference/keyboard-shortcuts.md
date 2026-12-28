@@ -77,6 +77,7 @@ These work in the source pane, but not in frontmatter. In code blocks, only the 
 | Shift-Tab | Goes to the previous cell |
 | Return | Goes to the cell below. In the last row, adds a row. |
 | Return in an empty last row | Removes that row and leaves the table |
+| Escape | Hides the table bar until the cursor leaves the table |
 
 ### Code blocks
 

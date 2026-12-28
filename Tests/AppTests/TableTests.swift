@@ -103,10 +103,14 @@ private struct Page {
     }
 
     @Test(arguments: [
-        ("| a^ |\n|---|\n| b |", TableCommand.deleteTable, "^"), ("x\n\n- | a |\n  |---|\n  | b^ |\n\ny", .deleteTable, "x\n\n- ^\n\ny"), ("> | a^ |\n> |---|\ny", .deleteTable, "> ^\ny"),
-        ("| a |\n|---|\n| ‹b |\n| c› |\n| d |", .deleteRow, "| a   |\n| --- |\n| ‹d›   |"), ("| a |\n|---|\n‹| b |\n›| c |", .deleteRow, "| a   |\n| --- |\n| ‹c›   |"),
+        ("| a |\n|---|\n| ‹b |\n| c› |\n| d |", TableCommand.deleteRow, "| a   |\n| --- |\n| ‹d›   |"), ("| a |\n|---|\n‹| b |\n›| c |", .deleteRow, "| a   |\n| --- |\n| ‹c›   |"),
         ("| a |\n|---|\n| b |\n‹| c |\n›", .deleteRow, "| a   |\n| --- |\n| ‹b›   |\n"), ("| ‹a | b› | c |\n|---|---|---|", .deleteColumn, "| ‹c›   |\n| --- |"), ("| a | b |\n|---|---|\n| c^ |", .deleteRow, "| ‹a›   | b   |\n| --- | --- |"),
         ("| a^ |\n|:-:|", .alignCenter, "| a^   |\n| --- |"), ("- | a^ |\n  |---|\nb", .insertRowBelow, "- | a   |\n  | --- |\n  | ^    |\nb"),
+        // The first row stops being the header, and becomes it again.
+        ("| a^ | b |\n|---|:-:|\n| c |", .headerRow, "|     |     |\n| --- | :-: |\n| a^   |  b  |\n| c   |     |"),
+        ("|     |     |\n| --- | :-: |\n| a^   |  b  |\n| c   |     |", .headerRow, "| a^   |  b  |\n| --- | :-: |\n| c   |     |"),
+        ("| a |\n|---|\n| ‹b |\n| c› |", .headerRow, "|     |\n| --- |\n| a   |\n| ‹b   |\n| c›   |"), ("| ^ |\n|---|\n| b |", .headerRow, "| ‹b›   |\n| --- |"),
+        ("> - | a^ |\n>   |---|\ny", .headerRow, "> - |     |\n>   | --- |\n>   | a^   |\ny"), ("|  |\n|---|\n| b^ |\n\ny", .headerRow, "| b^   |\n| --- |\n\ny"),
     ]) func commandsOnSelectionsAndEdges(from: String, command: TableCommand, want: String) {
         var page = Page(from)
         page.edit { $0.applying(command) }
@@ -120,7 +124,9 @@ private struct Page {
         #expect(missing("| a^ |\n|---|") == [.insertRowAbove, .deleteRow, .moveRowUp, .moveRowDown, .deleteColumn, .moveColumnLeft, .moveColumnRight])
         #expect(missing("| a | b | c |\n|---|---|---|\n| d | ^ | f |\n| g |") == [.moveRowUp])
         #expect(missing("| a | b |\n|---|---|\n| ‹d | e |\n| g | h› |") == [.moveRowUp, .moveRowDown, .deleteColumn, .moveColumnLeft, .moveColumnRight])
+        #expect(missing("|  |\n|---|\n| ^ |\n| a |")?.contains(.headerRow) == true)
         #expect(Page("| a | b^ |\n|---|:-:|").draft.activeAlignment() == .alignCenter)
+        #expect(Page("| a^ | b |\n|---|:-:|").draft.activeAlignment() == .alignLeft)
     }
 
     @Test func wideTablesKeepTheirShape() {
@@ -157,9 +163,11 @@ private struct Page {
             page.selection.location = 8 + first.utf16.count + 1
             for _ in 0..<(r * columns + c) { page.edit { $0.nextCell(backward: false) } }
             for _ in 0..<8 {
-                let command = TableCommand.allCases.filter { $0 != .deleteTable }.randomElement(using: &random)!, before = page.marked
+                let command = TableCommand.allCases.randomElement(using: &random)!, before = page.marked
                 guard page.edit({ $0.applying(command) }) else { continue }
                 switch command {
+                case .headerRow:
+                    if cells[0].contains(where: { !$0.isEmpty }) { cells.insert(Array(repeating: "", count: columns), at: 0); r += 1 } else { cells.removeFirst(); r = max(r - 1, 0) }
                 case .insertRowAbove: cells.insert(Array(repeating: "", count: columns), at: r)
                 case .insertRowBelow: r += 1; cells.insert(Array(repeating: "", count: columns), at: r)
                 case .insertColumnLeft, .insertColumnRight:
@@ -177,7 +185,6 @@ private struct Page {
                     aligned[c] = aligned[c] == new ? 0 : new
                 case .deleteRow: cells.remove(at: r); r = min(r, cells.count - 1)
                 case .deleteColumn: for i in cells.indices { cells[i].remove(at: c) }; aligned.remove(at: c); columns -= 1; c = min(c, columns - 1)
-                case .deleteTable: break
                 }
                 tried += 1
                 let want = Page("| " + (0..<columns).map { cells[0][$0] + " |" }.joined() + "\n|" + aligned.map { marks[$0].1 + "|" }.joined() + cells.dropFirst().map { "\n| " + $0.map { $0 + " |" }.joined() }.joined())

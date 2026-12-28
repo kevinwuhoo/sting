@@ -37,6 +37,12 @@ Type a link up to its address, such as `[text](`, and Sting lists [the headings 
 
 **When it's off,** type the address yourself.
 
+### Show table bar
+
+Put the cursor in a table, and [a small bar](/guides/tables/#the-table-bar) floats above it. It aligns the column you're in, and turns the header row on and off.
+
+**When it's off,** right-click a cell or use **Format > Table** instead.
+
 ### Show + buttons at tables
 
 Point at a table, and [**+** buttons](/guides/tables/#add-rows-and-columns-quickly) appear that add a row or a column at its end.

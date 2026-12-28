@@ -31,6 +31,7 @@ import AppKit
     static let resume: Preference = Preference("Reopen files where you left off", offKey: "opensFilesAtTheTop") {
         if !Preference.resume.isOn { ResumePosition.forgetAll() }
     }
+    static let tableBar = Preference("Show table bar", offKey: "hidesTableBar", onChange: { eachEditor { $0.tableBarSettingChanged() } })
     static let markdownPaste = Preference("Paste web pages and tables as Markdown", offKey: "pastesWithoutMarkdown")
 
     private static func eachEditor(_ change: (SourceTextView) -> Void) {
@@ -39,7 +40,7 @@ import AppKit
 
     /// What the Settings window shows, in order.
     static let groups: [(title: String, preferences: [Preference])] = [
-        ("Editing", [completion, formatBar, insertMenu, linkTargets, tableButtons, markdownPaste, listIndent]),
+        ("Editing", [completion, formatBar, insertMenu, linkTargets, tableBar, tableButtons, markdownPaste, listIndent]),
         ("Preview", [doubleClick]),
         ("Files", [resume]),
     ]
