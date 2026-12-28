@@ -104,6 +104,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     /// Where images go once they are saved. The places move along with the text around them.
     private var places: [Int: NSRange] = [:]
     private var lastPlace = 0
+    var savingImages: Task<Void, Never>?
 
     func hold(_ range: NSRange) -> Int {
         lastPlace += 1
@@ -111,6 +112,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         return lastPlace
     }
     func release(_ place: Int) -> NSRange { places.removeValue(forKey: place)! }
+    func movePlaces(at old: NSRange, to new: Int) { places = places.mapValues { $0 == old ? NSRange(location: new, length: 0) : $0 } }
 
     private func movePlaces(past range: NSRange, delta: Int) {
         let start = range.location, end = range.upperBound - delta // before the change

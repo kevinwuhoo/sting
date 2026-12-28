@@ -104,6 +104,8 @@ private func picture(_ width: Int, _ height: Int, as type: UTType = .png, orient
             h.editor.textView.paste(nil)
             try await h.until("pasted") { h.editor.text == "![](日記-%231-%5Ba%5D-image-1.png)" }
             #expect(try Data(contentsOf: folder.appending(path: "日記-#1-[a]-image-1.png")).starts(with: [0x89, 0x50]))
+            board.declareTypes([.init("com.apple.pict"), .tiff], owner: nil) // which cannot be read any more
+            #expect(PastedImages.pictureType(on: board) == .tiff)
             // Lying on its side
             copy([.init(UTType.heic.identifier): picture(64, 32, as: .heic, orientation: 6)])
             h.editor.textView.paste(nil)
@@ -242,6 +244,46 @@ private func picture(_ width: Int, _ height: Int, as type: UTType = .png, orient
             try await Task.sleep(for: .milliseconds(100))
             #expect(h.editor.text == "```\n\n```" && h.controller.window?.attachedSheet == nil)
             #expect(try names(folder).isEmpty)
+        }
+    }
+
+    @Test func pastedTwiceStaysInOrder() async throws {
+        try await document("") { h, folder in
+            for size in [3000, 4] { // the second is ready long before the first
+                copy([.tiff: picture(size, size, as: .tiff)])
+                h.editor.textView.paste(nil)
+            }
+            try await h.until("pasted", .seconds(10)) { h.editor.text == "![](My-notes-image-1.png) ![](My-notes-image-2.png)" }
+            #expect(try await widths(h, 2) == [3000, 4])
+            // The caret is in the first one now.
+            for size in [5, 6] {
+                h.editor.textView.setSelectedRange(NSRange(location: 2, length: 0))
+                copy([.png: picture(size, size)])
+                h.editor.textView.paste(nil)
+            }
+            try await h.until("pasted") { h.editor.text.contains("image-4.png") }
+            #expect(try await widths(h, 4) == [3000, 5, 6, 4])
+        }
+    }
+
+    @Test func documentMovedOrClosedMeanwhile() async throws {
+        try await document("a") { h, folder in
+            let other = folder.deletingLastPathComponent().appending(path: "other")
+            try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+            let file = other.appending(path: "Moved.md")
+            copy([.tiff: picture(3000, 2000, as: .tiff)])
+            h.editor.textView.paste(nil)
+            try FileManager.default.moveItem(at: folder.appending(path: "My notes.md"), to: file)
+            h.document.fileURL = file
+            try await h.until("pasted", .seconds(10)) { h.editor.text == "![](Moved-image-1.png)a" }
+            #expect(try names(other) == ["Moved-image-1.png"] && names(folder).isEmpty)
+
+            let editor = h.editor
+            editor.textView.paste(nil)
+            h.document.close()
+            await editor.savingImages?.value
+            #expect(editor.text == "![](Moved-image-1.png)a")
+            #expect(try names(other) == ["Moved-image-1.png"])
         }
     }
 

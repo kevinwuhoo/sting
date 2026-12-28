@@ -41,7 +41,7 @@ enum PastedImages: Sendable {
 
     static func pictureType(on board: NSPasteboard) -> NSPasteboard.PasteboardType? {
         let types = board.types ?? []
-        return [.png, .init(UTType.jpeg.identifier), .init(UTType.gif.identifier)].first(where: types.contains)
+        return [.png, .init(UTType.jpeg.identifier), .init(UTType.gif.identifier), .tiff].first(where: types.contains)
             ?? types.first { UTType($0.rawValue).map { $0.conforms(to: .image) && !$0.conforms(to: .svg) } == true }
     }
 
@@ -180,7 +180,7 @@ extension SourceTextView {
         guard isEditable, !hasMarkedText(), selectedRanges.count == 1, let editor = delegate as? EditorView,
               draft?.placing([(address: "a", description: "")]) != nil else { return false }
         let document = window?.windowController?.document as? NSDocument
-        guard let file = document?.fileURL else {
+        guard var file = document?.fileURL else {
             show(CocoaError(.fileWriteUnknown, userInfo: [
                 NSLocalizedDescriptionKey: "Save the document before you add images.",
                 NSLocalizedRecoverySuggestionErrorKey: "Sting keeps images in the document’s folder, and this document has no folder yet.",
@@ -188,12 +188,23 @@ extension SourceTextView {
             return true
         }
         let selection = selectedRange(), version = editor.version, place = editor.hold(selection)
-        Task {
+        let earlier = editor.savingImages
+        editor.savingImages = Task {
+            await earlier?.value // so that they stay in order
             do {
-                let saved = try await images.save(besides: file)
-                while hasMarkedText() { try? await Task.sleep(for: .milliseconds(30)) }
-                let range = editor.release(place)
-                if !refer(to: saved, at: range, movesCaret: editor.version == version && selectedRange() == selection) { saved.forEach { $0.discard() } }
+                var saved: [SavedImage]
+                while true {
+                    saved = try await images.save(besides: file)
+                    while hasMarkedText() { try? await Task.sleep(for: .milliseconds(30)) }
+                    guard let now = document?.fileURL, now.deletingLastPathComponent() != file.deletingLastPathComponent() else { break }
+                    saved.forEach { $0.discard() } // the document has moved meanwhile
+                    file = now
+                }
+                let range = editor.release(place), isOpen = window?.windowController?.document === document
+                if !isOpen || !refer(to: saved, at: range, movesCaret: editor.version == version && selectedRange() == selection) {
+                    saved.forEach { $0.discard() }
+                    if isOpen { NSSound.beep() }
+                }
             } catch {
                 _ = editor.release(place)
                 show(error, in: document)
@@ -205,10 +216,11 @@ extension SourceTextView {
     /// False if the text has changed so much that they cannot go there any more.
     private func refer(to images: [SavedImage], at range: NSRange, movesCaret: Bool) -> Bool {
         let kept = selectedRange()
-        var isDone = false
+        var isDone = false, end = 0
         undoManager?.asOneStep {
             isDone = edit { _ in
                 guard var change = draft(at: [range])?.placing(images.map { ($0.address, $0.description) }) else { return nil }
+                end = change.edits.reduce(0) { max($0, $1.range.location + $1.text.utf16.count) }
                 if !movesCaret { // the user has gone on
                     let shift = change.edits.filter { $0.range.upperBound <= kept.location }.reduce(0) { $0 + $1.text.utf16.count - $1.range.length }
                     change.selections = [NSRange(location: kept.location + shift, length: kept.length)]
@@ -216,11 +228,12 @@ extension SourceTextView {
                 return change
             }
         }
+        if isDone { (delegate as? EditorView)?.movePlaces(at: range, to: end - 1) } // in this image, so that the next one goes behind it
         return isDone
     }
 
     private func show(_ error: any Error, in document: NSDocument?) {
-        guard let document, let window else { return }
+        guard let document, let window, window.windowController?.document === document else { return } // closed meanwhile
         document.presentError(error, modalFor: window, delegate: nil, didPresent: nil, contextInfo: nil)
     }
 }
