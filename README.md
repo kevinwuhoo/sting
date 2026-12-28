@@ -8,12 +8,13 @@ A small, fast, native macOS editor for GitHub Flavored Markdown: highlighted sou
 
 The [user guide](https://sting.kevinformatics.com) is built from [docs/](docs/README.md).
 
-Built for macOS 26 or later, but tested only on macOS 27 so far. Building needs Xcode 27. The only package it depends on is [swift-cmark](https://github.com/swiftlang/swift-cmark), the Swift project's copy of GitHub's parser. [Mermaid](https://mermaid.js.org) and [Temml](https://temml.org), which draw diagrams and formulas, are included as files in `Sources/AppCore/Resources/Drawing`; `VERSIONS.txt` there says where they come from.
+Built for macOS 26 or later, but tested only on macOS 27 so far. Building needs Xcode 27. The only package it depends on is [swift-cmark](https://github.com/swiftlang/swift-cmark), the Swift project's copy of GitHub's parser. [Mermaid](https://mermaid.js.org) and [Temml](https://temml.org), which draw diagrams and formulas, are included as files in `Sources/AppCore/Resources/Drawing`; `VERSIONS.txt` there says where they come from. Released apps also contain [Sparkle](https://sparkle-project.org), which updates them; `scripts/sparkle.sh` downloads it when a release is built.
 
 ```bash
 scripts/build-app.sh   # builds "build/Sting.app"
 scripts/test.sh        # runs every test suite in parallel
 scripts/bench.sh       # release benchmarks; fails if anything is over budget
+scripts/release.sh     # publishes a version; GitHub runs it, see "Releasing"
 ```
 
 ## How it works
@@ -60,6 +61,33 @@ What the app does for its users is in the [user guide](https://sting.kevinformat
 - **Code gets its colours after it is shown.** Rendering knows nothing of them. The page colours only the code blocks near the visible part, a few lines at a time, and an edited block before it is drawn, so that its colours do not flash. The script for this is sent when a document first names a language it knows. `CodeTokenizer.swift` holds the languages: a small tokenizer of our own that needs no page, never guesses a language, and takes time in proportion to the text. `CodeColors.swift` explains why the colours are spans rather than CSS highlights.
 - **The preview lays out only what is near the visible part.** Blocks sit in groups with stated heights, which the page measures before it scrolls to a group and otherwise when idle, so scroll sync and the scrollbar stay exact. A group whose content reaches outside it is always laid out, because WebKit would cut that content off.
 - **Find in the preview is the system's.** `NSTextFinder` provides the bar and WebKit the search, so there is no search code to maintain. The page only corrects the scroll position when a match lies where nothing has been measured yet.
+
+## Releasing
+
+```bash
+git tag 1.1.0 && git push origin 1.1.0
+```
+
+GitHub then runs `scripts/release.sh`, which builds, signs, notarizes and publishes that version. The tag has to be on `main`. The version comes from the tag, and the build number, which updates go by, is the number of commits. Releases are for Apple silicon only.
+
+Installed copies read `appcast.xml` from the latest GitHub release, so the repository has to be public. Drafts and prereleases do not count as the latest.
+
+To test the keys on GitHub, push a tag such as `1.1.0-test`. It does everything except publish. Delete the tag afterwards.
+
+**Sparkle is loaded, not linked.** `Updater.swift` loads it five seconds after launch, or when one of its menu items is chosen, so launch does not pay for it. An app built without `--release` has no Sparkle and no update menu items.
+
+**Setup, once.** The GitHub environment `release` accepts only version tags and holds these secrets:
+
+| Secret | What it is |
+|---|---|
+| `CERTIFICATE` | The `Developer ID Application` certificate with its key, exported as `.p12`, in Base64 |
+| `CERTIFICATE_PASSWORD` | The password of that file |
+| `NOTARY_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER` | An App Store Connect team API key (the text of the `.p8` file), its ID and the issuer ID |
+| `SPARKLE_KEY` | The private key that signs updates: `"$(scripts/sparkle.sh)/bin/generate_keys" --account sting -x file` |
+
+Keep a backup of the Sparkle key. Its public half is `update_key` in `scripts/build-app.sh`.
+
+To release from a Mac instead, have the certificate and the Sparkle key in the keychain, run `xcrun notarytool store-credentials sting` once, and then `scripts/release.sh 1.1.0` with the tag checked out. `--dry-run` stops before notarizing, and `--no-publish` stops before publishing.
 
 ## Comparing editors
 
@@ -113,4 +141,4 @@ The guide lists only the limits that people are likely to meet. This is the long
 
 ## License
 
-Sting is under the [MIT license](LICENSE). The copies of Mermaid and Temml in `Sources/AppCore/Resources/Drawing` keep their own licenses, which are in the same folder. swift-cmark keeps its own too, in the `COPYING` file of its repository; `scripts/build-app.sh` puts a copy into the app.
+Sting is under the [MIT license](LICENSE). The copies of Mermaid and Temml in `Sources/AppCore/Resources/Drawing` keep their own licenses, which are in the same folder. swift-cmark keeps its own too, in the `COPYING` file of its repository; `scripts/build-app.sh` puts a copy into the app. A released app contains Sparkle's license in the same way.
