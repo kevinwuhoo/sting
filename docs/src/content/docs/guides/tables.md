@@ -49,7 +49,7 @@ Move the pointer over a table and **+** buttons appear. The one below adds a row
 
 The buttons hide while you type or scroll. The row button appears only when the end of the table is in view, and it may stay hidden if there's text directly below the table.
 
-To stop showing them, turn off **Format > Show + Buttons at Tables**.
+To stop showing them, turn off **Show + buttons at tables** in **Sting > Settings** (**⌘,**).
 
 ## Change rows and columns
 
@@ -77,4 +77,4 @@ Each move or command is a single step to undo, including any lining up.
 
 ## If Tab and Return don't work in a table
 
-Check that **Format > Complete Lists and Pairs While Typing** is on. It also controls these keys in tables. Right-clicking and the **+** buttons work either way.
+Check that **Complete lists and pairs while typing** is on in **Sting > Settings** (**⌘,**). It also controls these keys in tables. Right-clicking and the **+** buttons work either way.

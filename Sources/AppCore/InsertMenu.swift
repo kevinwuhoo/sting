@@ -152,18 +152,12 @@ extension SourceTextView {
     /// Where the slash is, and what can take its place. The menu itself is hidden while nothing matches.
     struct Slash { var location: Int, items: [Insertion] }
 
-    private static let insertMenuKey = "hidesInsertMenu"
     static var showsInsertMenu: Bool {
-        get { !defaults.bool(forKey: insertMenuKey) }
-        set { defaults.set(!newValue, forKey: insertMenuKey) }
+        get { Preference.insertMenu.isOn }
+        set { Preference.insertMenu.isOn = newValue }
     }
 
     var isInsertMenuVisible: Bool { insertMenu?.isHidden == false }
-
-    @objc func toggleInsertMenu(_ sender: Any?) {
-        Self.showsInsertMenu.toggle()
-        closeInsertMenu()
-    }
 
     /// Call after the user has typed a slash.
     func slashTyped() {

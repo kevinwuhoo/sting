@@ -436,9 +436,7 @@ private func outline(_ text: String) -> String {
         SourceTextView.completes = false
         e.type("⏎(")
         #expect(e.marked == "- a\n(|")
-        let item = NSMenuItem(title: "", action: #selector(SourceTextView.toggleCompletion(_:)), keyEquivalent: "")
-        #expect(e.view.textView.validateMenuItem(item) && item.state == .off)
-        e.view.textView.toggleCompletion(nil)
+        SourceTextView.completes = true
         e.type("⌫- (")
         #expect(e.marked == "- a\n- (|)")
     }

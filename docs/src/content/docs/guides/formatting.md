@@ -106,11 +106,4 @@ There are two other ways, both starting with selected text:
 
 ## Turn off what you don't want
 
-These settings are at the bottom of the **Format** menu, and all are on at first. Sting remembers your choices and uses them in every window:
-
-| Setting | What it controls |
-|---|---|
-| Complete Lists and Pairs While Typing | Help with lists, brackets, quotes and links, **Tab** in code blocks, and **Tab** and **Return** in tables |
-| Show Formatting Bar on Selection | The formatting bar |
-| Show Insert Menu After Typing / | The `/` menu |
-| Show + Buttons at Tables | The **+** buttons |
+The bar, the `/` menu and the help while typing can each be turned off in **Sting > Settings** (**⌘,**). See [what each setting does](/guides/settings/).
