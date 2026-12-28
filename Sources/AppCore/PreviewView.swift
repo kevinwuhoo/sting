@@ -17,13 +17,21 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     var onToggleTask: (_ note: String, _ block: Int, _ blockCount: Int) -> Bool = { _, _, _ in false }
     /// The pointer is on a link with this address, or on none. The place is in the view.
     var onPointAtLink: ((address: String, place: NSRect)?) -> Void = { _ in }
+    var onDoubleClick: (DoubleClick) -> Void = { _ in }
+    /// The page has left out at least one image that it would show if remote images were allowed. Once per page.
+    var onBlockedImage: () -> Void = {}
+    /// Where the button at a code block copies to. Tests use their own.
+    var pasteboard = NSPasteboard.general
     /// WebKit's process died, and the page with it.
     var onCrash: () -> Void = {}
     /// Whether any text in the page is selected.
     private(set) var hasSelection = false
+    /// Whether a diagram is enlarged.
+    private(set) var isZoomed = false
     /// `NSTextFinder` asks for this, and offers to replace text without it.
     public override var isEditable: Bool { false }
-    var onOpenDocument: (URL) -> Void = { _ in }
+    /// With the anchor of the heading to show, if the link has one.
+    var onOpenDocument: (URL, _ anchor: String?) -> Void = { _, _ in }
 
     public init() {
         let configuration = WKWebViewConfiguration()
@@ -34,11 +42,12 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         configuration.userContentController.addUserScript(
             WKUserScript(source: PreviewPage.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.world))
         super.init(frame: .zero, configuration: configuration)
-        for name in ["scrolled", "languages", LinkTip.messageName] {
+        for name in ["scrolled", "languages", LinkTip.messageName, DoubleClick.messageName, "blocked", DiagramZoom.messageName] {
             configuration.userContentController.add(Messages(self), contentWorld: Self.world, name: name)
         }
         configuration.userContentController.addScriptMessageHandler(TaskMessages(self), contentWorld: Self.world, name: "toggled")
         configuration.userContentController.addScriptMessageHandler(DrawingMessages(), contentWorld: Self.world, name: DrawingMessages.name)
+        configuration.userContentController.addScriptMessageHandler(CopyButton.Messages(), contentWorld: Self.world, name: CopyButton.messageName)
         navigationDelegate = self
         underPageBackgroundColor = .textBackgroundColor
         setAccessibilityLabel("Preview")
@@ -57,6 +66,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         files.allowsRemoteImages = allowsRemoteImages
         hasSelection = false
         onPointAtLink(nil)
+        isZoomed = false
         files.extraStyle = extraStyle
         pageLoad?.resume(throwing: CancellationError())
         try await withCheckedThrowingContinuation { continuation in
@@ -72,13 +82,13 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     }
 
     /// Returns once the change is in the page and laid out. Throws if the page did not hold `count` blocks.
-    func apply(_ splice: BlockSplice, toBlockCount count: Int, revealing position: BlockPosition?) async throws {
+    func apply(_ splice: BlockSplice, toBlockCount count: Int, revealing position: BlockPosition?, openingAt opening: BlockPosition? = nil) async throws {
         // Show the first screen of a long document before sending the rest. A page that holds text already changes
         // in one step, because it would lose its place if it were short for a moment.
         var sent = 0, removed = splice.removed, count = count
         repeat {
             // The rest goes in one piece, because the page lays itself out again after each.
-            let end = count == 0 && splice.inserted.count > 200 ? 40 : splice.inserted.count
+            let end = count == 0 && opening == nil && splice.inserted.count > 200 ? 40 : splice.inserted.count
             let chunk = Array(splice.inserted[sent..<end])
             let isLast = sent + chunk.count == splice.inserted.count
             let reveal: Any = position.flatMap { isLast ? [$0.block, $0.fraction] as [Any] : nil } ?? NSNull()
@@ -96,6 +106,10 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
             sent += chunk.count
         } while sent < splice.inserted.count
         onPointAtLink(nil) // the link may be gone
+        if let opening {
+            _ = await scroll(to: opening, blockCount: count)
+            try await call("await preview.drawn(); await preview.drawn()") // the second one starts after the first is on screen
+        }
     }
 
     /// False when the page holds different blocks from the ones `position` refers to.
@@ -109,6 +123,9 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     /// Returns when every diagram and formula in the page is drawn or shows why it can't be. Printing needs this: they
     /// are otherwise drawn a moment after the text. Returns at once if there are none.
     func finishDrawings() async throws { try await call("await preview.allDrawn()") }
+
+    /// Puts an enlarged diagram away, before something behind it is shown.
+    func closeZoom() { callAsyncJavaScript("preview.closeZoom()", arguments: [:], in: nil, in: Self.world) }
 
     func position() async -> BlockPosition? { Self.position(try? await call("return preview.position()")) }
 
@@ -124,7 +141,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
 
     /// Selects the first match from the start of the selection on, so that a match stays while its text is typed.
     func selectMatch(of text: String) async {
-        _ = try? await call("if (getSelection().rangeCount) getSelection().collapseToStart()")
+        _ = try? await call("preview.closeZoom(); if (getSelection().rangeCount) getSelection().collapseToStart()")
         if !text.isEmpty { _ = try? await find(text) }
     }
 
@@ -157,6 +174,18 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
             }
             if message.name == LinkTip.messageName {
                 view.map { $0.onPointAtLink(LinkTip.read(message.body, zoom: $0.pageZoom, folder: $0.files.folder)) }
+                return
+            }
+            if message.name == DoubleClick.messageName {
+                if Preference.doubleClick.isOn, let click = DoubleClick(message.body) { view?.onDoubleClick(click) }
+                return
+            }
+            if message.name == DiagramZoom.messageName {
+                view?.isZoomed = message.body as? Bool == true
+                return
+            }
+            if message.name == "blocked" {
+                view?.onBlockedImage()
                 return
             }
             if let isSelected = message.body as? Bool {
@@ -205,7 +234,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
             let file = URL(filePath: url.path(percentEncoded: false))
             guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return NSSound.beep() }
             if ["md", "markdown", "mdown", "mkd", "mdx", "txt"].contains(file.pathExtension.lowercased()) {
-                onOpenDocument(file)
+                onOpenDocument(file, url.fragment(percentEncoded: false))
             } else {
                 // Show it rather than open it: a document must not be able to launch things.
                 NSWorkspace.shared.activateFileViewerSelecting([file])

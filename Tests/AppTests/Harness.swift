@@ -7,12 +7,14 @@ import WebKit
 
 /// Settings of this process only. The suites run at the same time and would share the usual ones.
 final class MemoryDefaults: UserDefaults {
-    private var values: [String: Bool] = [:], numbers: [String: Double] = [:]
+    private var values: [String: Bool] = [:], numbers: [String: Double] = [:], objects: [String: Any] = [:]
     override func bool(forKey key: String) -> Bool { values[key] ?? false }
     override func set(_ value: Bool, forKey key: String) { values[key] = value }
     override func double(forKey key: String) -> Double { numbers[key] ?? 0 }
     override func set(_ value: Double, forKey key: String) { numbers[key] = value }
-    override func removeObject(forKey key: String) { values[key] = nil; numbers[key] = nil }
+    override func dictionary(forKey key: String) -> [String: Any]? { objects[key] as? [String: Any] }
+    override func set(_ value: Any?, forKey key: String) { objects[key] = value }
+    override func removeObject(forKey key: String) { values[key] = nil; numbers[key] = nil; objects[key] = nil }
 }
 
 /// Call before a test that depends on a setting of the typing help.

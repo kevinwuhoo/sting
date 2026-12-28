@@ -85,7 +85,7 @@ extension Draft {
     }
 
     /// Rewrites an item's indentation and marker, and keeps everything inside the item inside it.
-    private mutating func move(_ line: Int, to column: Int, _ marker: ListMarker) {
+    mutating func move(_ line: Int, to column: Int, _ marker: ListMarker) {
         let old = head(line), inside = itemLines(line)
         replace(line, old.quote..<old.markerEnd, with: Units(repeating: 32, count: column) + marker.units)
         shift(inside.dropFirst(), of: old, by: head(line).contentColumn - old.contentColumn)
