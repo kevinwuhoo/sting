@@ -266,9 +266,9 @@ import Testing
         defer { a.close(); b.close(); SourceTextView.showsTableBar = true }
         put("Oslo", a); put("Oslo", b)
         #expect(first.isTableBarVisible && second.isTableBarVisible)
-        first.toggleTableBar(nil)
+        SourceTextView.showsTableBar = false
         #expect(!first.isTableBarVisible && !second.isTableBarVisible)
-        second.toggleTableBar(nil)
+        SourceTextView.showsTableBar = true
         #expect(first.isTableBarVisible && second.isTableBarVisible)
     }
 

@@ -168,10 +168,9 @@ final class FormatBar: FloatingBar {
 // MARK: - When it appears
 
 extension SourceTextView {
-    private static let barKey = "hidesFormatBar"
     static var showsBar: Bool {
-        get { !defaults.bool(forKey: barKey) }
-        set { defaults.set(!newValue, forKey: barKey) }
+        get { Preference.formatBar.isOn }
+        set { Preference.formatBar.isOn = newValue }
     }
     /// Long enough that a third click does not make it flicker.
     static let barDelay = 0.2
@@ -179,11 +178,6 @@ extension SourceTextView {
     private static let barLimit = 10_000
 
     var isBarVisible: Bool { formatBar?.isHidden == false }
-
-    @objc func toggleBar(_ sender: Any?) {
-        Self.showsBar.toggle()
-        hideBar()
-    }
 
     /// Call after the user has selected something with the mouse. The keyboard does not count: whoever uses it has the
     /// shortcuts, and the bar would come and go between presses of Shift-arrow.

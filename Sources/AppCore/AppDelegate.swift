@@ -47,11 +47,18 @@ final class DocumentController: NSDocumentController {
 
     public func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
+    public func applicationWillTerminate(_ notification: Notification) {
+        for case let document as MarkdownDocument in NSDocumentController.shared.documents { document.storePosition() }
+    }
+
+    @objc func showSettings(_ sender: Any?) { SettingsWindow.show() }
+
     // MARK: Help
 
     var openInBrowser: (URL) -> Void = { NSWorkspace.shared.open($0) } // replaced by the tests
 
     @objc func openUserGuide(_ sender: Any?) { openInBrowser(URL(string: "https://sting.kevinformatics.com")!) }
+    @objc func openSettingsGuide(_ sender: Any?) { openInBrowser(URL(string: "https://sting.kevinformatics.com/guides/settings/")!) }
 
     // MARK: Open Recent
 

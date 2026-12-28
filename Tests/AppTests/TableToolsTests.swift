@@ -129,7 +129,7 @@ import Testing
         defer { h.close(); SourceTextView.showsTableButtons = true }
         let mon = point("Mon", h)
         let leave: [() -> Void] = [{ h.type("x") }, { view.updateTableButtons(at: self.point("Some", h)) }, { h.editor.contentView.scroll(to: NSPoint(x: 0, y: 5)); h.editor.contentView.scroll(to: .zero) },
-                                   { h.editor.update(to: "new " + h.editor.text) }, { view.toggleTableButtons(nil) }]
+                                   { h.editor.update(to: "new " + h.editor.text) }, { SourceTextView.showsTableButtons = false }]
         for action in leave {
             h.select(0)
             view.updateTableButtons(at: mon)

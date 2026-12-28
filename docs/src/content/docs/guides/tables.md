@@ -49,7 +49,7 @@ Move the pointer over a table and square **+** buttons appear. The one below add
 
 The buttons hide while you type or scroll. The row button appears only when the end of the table is in view, and it may stay hidden if there's text directly below the table.
 
-To stop showing them, turn off **Format > Show + Buttons at Tables**.
+To stop showing them, turn off **Show + buttons at tables** in **Sting > Settings** (**⌘,**).
 
 ## Change rows and columns
 
@@ -69,12 +69,12 @@ Put the cursor in a table and a small bar floats above it. Its first three butto
 
 - **At the top of a document** the bar goes below the table. In a table that fills the pane it stays at the edge, away from the row you're in.
 - **When you select text with the mouse,** the [formatting bar](/guides/formatting/#formatting-bar) takes its place.
-- **To hide it,** press **Escape**. It stays away until the cursor leaves the table. To stop showing it, turn off **Format > Show Table Bar**.
+- **To hide it,** press **Escape**. It stays away until the cursor leaves the table. To stop showing it, turn off **Show table bar** in **Sting > Settings** (**⌘,**).
 - **In very large tables** it doesn't appear: those of more than about 2,000 rows, or fewer if the rows are very long. Use the menus instead.
 
 ### Moving, aligning and headers
 
-- **Moving:** the same cells stay selected, so you can choose the command again to move them further.
+- **Moving:** the same cells stay selected, so you can choose the command again to move them further. For rows, you can also press **⌃⌘↑** and **⌃⌘↓**.
 - **Aligning:** this changes the whole column. A tick shows the current alignment. Text is on the left unless you choose otherwise, and choosing center or right again puts it back there. The header is the exception: until you choose an alignment, its text is centered.
 - **Header row:** turn it off and the first row becomes an ordinary one. Turn it on again to make it the header once more. Markdown always needs a line for the header, so the source keeps an empty one at the top. The preview, printouts and exported pages leave it out, but other apps and sites, such as GitHub, may show it as an empty row.
 - **Moving and deleting the header:** it always stays first. You can't move or delete it, or add a row above it, even as part of a larger selection.
@@ -90,4 +90,4 @@ Each move or command is a single step to undo, including any lining up.
 
 ## If Tab and Return don't work in a table
 
-Check that **Format > Complete Lists and Pairs While Typing** is on. It also controls these keys in tables. The table bar, the menus and the **+** buttons work either way.
+Check that **Complete lists and pairs while typing** is on in **Sting > Settings** (**⌘,**). It also controls these keys in tables. The table bar, the menus and the **+** buttons work either way.

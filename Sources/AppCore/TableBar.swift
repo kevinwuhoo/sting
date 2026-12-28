@@ -126,26 +126,24 @@ extension SourceTextView {
     /// The table that the bar belongs to, as of an edit.
     struct BarTable { var edit: Int, lines: ClosedRange<Int> }
 
-    private static let tableBarKey = "hidesTableBar"
     static var showsTableBar: Bool {
-        get { !defaults.bool(forKey: tableBarKey) }
-        set { defaults.set(!newValue, forKey: tableBarKey) }
+        get { Preference.tableBar.isOn }
+        set { Preference.tableBar.isOn = newValue }
     }
     /// Reading a larger table takes too long to do it after every move of the caret.
     private static let tableBarLimit = (lines: 2_000, characters: 200_000)
 
     var isTableBarVisible: Bool { tableBar?.isHidden == false }
 
-    @objc func toggleTableBar(_ sender: Any?) {
-        Self.showsTableBar.toggle()
+    func tableBarSettingChanged() {
         dismissedTable = nil
-        for window in NSApp.windows { (window.firstResponder as? SourceTextView)?.updateTableBar() }
+        updateTableBar()
     }
 
     /// Call when the user has moved the caret or typed. The work waits for a pause, so typing never pays for it.
     /// Only leaving the table shows at once, because the bar may be over the text there.
     func tableBarMayChange() {
-        let mayBeInTable = Self.showsTableBar && slash == nil && caretMayBeInTable
+        let mayBeInTable = Self.showsTableBar && slash == nil && typedLink == nil && caretMayBeInTable
         if !mayBeInTable { hideTableBar() }
         guard mayBeInTable || dismissedTable != nil else { return }
         cancelTableBar()
@@ -198,7 +196,7 @@ extension SourceTextView {
 
     @objc func updateTableBar() {
         cancelTableBar()
-        guard let editor = delegate as? EditorView, window?.firstResponder === self, isEditable, !hasMarkedText(), !isWritingToolsActive, slash == nil,
+        guard let editor = delegate as? EditorView, window?.firstResponder === self, isEditable, !hasMarkedText(), !isWritingToolsActive, slash == nil, typedLink == nil,
               !isBarVisible, !isBarDue else { return hideTableBar() }
         let table = caretTable
         if let table, isDismissed(table) { return hideTableBar() }
