@@ -73,6 +73,16 @@ See [all keyboard shortcuts](/reference/keyboard-shortcuts/).
 
 If you add an item in the middle of a numbered list, the numbers below it stay the same in the source. The preview still counts correctly.
 
+When a list item is too long for one row, its other rows start under its words. This is only how the source looks: nothing is added to the file. To start them at the left edge instead, turn off **Line up wrapped list items** in **Sting > Settings** (**⌘,**).
+
+## Code blocks
+
+In a code block, **Tab** moves the cursor to the next indentation step. With text selected, it indents every line the selection touches. **Shift-Tab** moves the line, or all selected lines, back one step.
+
+Sting indents the way the block already does, with tabs or with 2 to 4 spaces, and starts with 4 spaces. The lines with the fences (`` ``` ``) don't move, and Shift-Tab never moves code out of its block.
+
+If you select several lines of ordinary text, or a mix of text and code, **Tab** leaves them as they are.
+
 ## Brackets, quotes and marks
 
 - With text selected, typing `*`, `_`, `` ` ``, `~`, `(` or `"` wraps the selection. `[` makes [a link](#links).
@@ -96,6 +106,8 @@ There are two other ways, both starting with selected text:
 - Paste an address over it. It can be a web address that starts with `https://` or `http://`, or an email address, with or without `mailto:`. It must be the only thing you copied. The text must be on one line, and not in code or another link.
 - Type `[`, then type the address where the cursor lands.
 
+While you type the address, Sting [suggests headings and files](/guides/images-and-links/#pick-a-heading-or-file).
+
 ## Paste from web pages and other apps
 
 When you paste from a web page, Google Docs, Word or Slack, Sting turns the formatting into Markdown. It keeps headings, lists, task lists, quotes, tables, code blocks, links, images from the web, bold, italic, strikethrough and inline code. Colors, fonts and sizes are left out. In a quote or list item, the pasted text becomes part of it.
@@ -117,12 +129,4 @@ To paste plain text at any other time, press **⌥⇧⌘V** or choose **Edit > P
 
 ## Turn off what you don't want
 
-These settings are in **Sting > Settings** (**⌘,**), and all are on at first. All but the last are also at the bottom of the **Format** menu. Sting remembers your choices and uses them in every window:
-
-| Setting | What it controls |
-|---|---|
-| Complete Lists and Pairs While Typing | Help with lists, brackets, quotes and links, and **Tab** and **Return** in tables |
-| Show Formatting Bar on Selection | The formatting bar |
-| Show Insert Menu After Typing / | The `/` menu |
-| Show + Buttons at Tables | The **+** buttons |
-| Paste web pages and tables as Markdown | [Formatting in what you paste](#paste-from-web-pages-and-other-apps) |
+The bar, the `/` menu, link suggestions and the help while typing can each be turned off in **Sting > Settings** (**⌘,**). See [what each setting does](/guides/settings/).

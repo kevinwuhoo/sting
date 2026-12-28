@@ -8,10 +8,12 @@ extension SourceTextView {
         set { Preference.completion.isOn = newValue }
     }
 
-    @objc func toggleCompletion(_ sender: Any?) { Self.completes.toggle() }
     @objc func applyFormat(_ sender: NSMenuItem) { if let format = Format(rawValue: sender.tag) { apply(format) } }
 
-    func apply(_ format: Format) { applyKeepingBar { $0.toggling(format) } }
+    func apply(_ format: Format) {
+        applyKeepingBar { $0.toggling(format) }
+        if format == .link { addressTyped() }
+    }
     func turn(into format: Format) { applyKeepingBar { $0.turning(into: format) } }
 
     private func applyKeepingBar(_ command: (Draft) -> TextChange?) {
@@ -22,9 +24,14 @@ extension SourceTextView {
 
     public override func insertText(_ string: Any, replacementRange: NSRange) {
         if replacementRange.location == NSNotFound, let s = string as? String, s.utf16.count == 1, let c = s.utf16.first,
-           Draft.reacts(to: c), complete({ $0.typing(c) }) { return }
+           Draft.reacts(to: c), complete({ $0.typing(c) }) {
+            if c == 40 || c == 91 { addressTyped() } // [ around text makes a link
+            return
+        }
         super.insertText(string, replacementRange: replacementRange)
-        if replacementRange.location == NSNotFound, string as? String == "/" { slashTyped() }
+        guard replacementRange.location == NSNotFound, let s = string as? String else { return }
+        if s == "/" { slashTyped() }
+        if s == "/" || s == "(" || s == "#" { addressTyped() }
     }
 
     /// An address pasted over text becomes that text's link. Dropping, Services and rectangular selections are left alone.
@@ -36,17 +43,14 @@ extension SourceTextView {
     }
 
     public override func insertNewline(_ sender: Any?) { if !complete({ $0.cellBelow() ?? $0.newline() }) { super.insertNewline(sender) } }
-    public override func insertTab(_ sender: Any?) { if !complete({ $0.nextCell(backward: false) ?? $0.indented(outward: false) }) { super.insertTab(sender) } }
-    public override func insertBacktab(_ sender: Any?) { if !complete({ $0.nextCell(backward: true) ?? $0.indented(outward: true) }) { super.insertBacktab(sender) } }
+    public override func insertTab(_ sender: Any?) { if !complete({ $0.nextCell(backward: false) ?? $0.indented(outward: false) ?? $0.indentedCode(outward: false) }) { super.insertTab(sender) } }
+    public override func insertBacktab(_ sender: Any?) { if !complete({ $0.nextCell(backward: true) ?? $0.indented(outward: true) ?? $0.indentedCode(outward: true) }) { super.insertBacktab(sender) } }
     public override func deleteBackward(_ sender: Any?) { if !complete({ $0.deletingPair() }) { super.deleteBackward(sender) } }
 
     public override func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
-        case #selector(toggleCompletion(_:)): item.state = Self.completes ? .on : .off; return true
-        case #selector(toggleBar(_:)): item.state = Self.showsBar ? .on : .off; return true
-        case #selector(toggleInsertMenu(_:)): item.state = Self.showsInsertMenu ? .on : .off; return true
-        case #selector(toggleTableButtons(_:)): item.state = Self.showsTableButtons ? .on : .off; return true
         case #selector(applyTableCommand(_:)): return validateTableItem(item)
+        case #selector(moveLineUp(_:)), #selector(moveLineDown(_:)): return canMoveLines(down: item.action == #selector(moveLineDown(_:)))
         case #selector(applyFormat(_:)): return isEditable && !hasMarkedText()
         default: return super.validateMenuItem(item)
         }

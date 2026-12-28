@@ -26,6 +26,8 @@ description: Sting's menu shortcuts, and the keys that help while you type.
 | Paste | ⌘V |
 | Paste as Plain Text | ⌥⇧⌘V |
 | Select All | ⌘A |
+| Move Line Up | ⌃⌘↑ |
+| Move Line Down | ⌃⌘↓ |
 | Find | ⌘F |
 | Find and Replace, in the source only | ⌥⌘F |
 | Find Next | ⌘G |
@@ -57,7 +59,7 @@ Use the same shortcut again to take a format off. In a code block, only the Code
 
 ## While typing
 
-These work in the source pane, but not in code blocks or frontmatter.
+These work in the source pane, but not in frontmatter. In code blocks, only the keys under [Code blocks](#code-blocks) work.
 
 ### Lists and quotes
 
@@ -75,6 +77,14 @@ These work in the source pane, but not in code blocks or frontmatter.
 | Shift-Tab | Goes to the previous cell |
 | Return | Goes to the cell below. In the last row, adds a row. |
 | Return in an empty last row | Removes that row and leaves the table |
+
+### Code blocks
+
+| Key | What it does |
+|---|---|
+| Tab | Moves the cursor to the next indentation step |
+| Tab with text selected | Indents every line the selection touches |
+| Shift-Tab | Moves the line, or every selected line, back one step |
 
 ### Brackets, quotes and marks
 
@@ -95,6 +105,16 @@ These work in the source pane, but not in code blocks or frontmatter.
 | Return or Tab | Inserts it |
 | Escape | Closes the menu and keeps the slash |
 
+### Link suggestions
+
+| Key | What it does |
+|---|---|
+| `#` in the address of a link | Lists the headings in the document, or in the file before the `#` |
+| `(` after `[text]` or `![description]`, or `/` in the address | Lists files and folders |
+| ↑ and ↓ | Choose an item |
+| Return or Tab | Inserts it |
+| Escape | Closes the list |
+
 ## View
 
 With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout, and ⌘0 turns a heading back into body text.
@@ -110,12 +130,17 @@ With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout, and �
 | Make Text Smaller | ⌘- |
 | Enter Full Screen | ⌃⌘F |
 
-### Checkboxes in the preview
+### Checkboxes and diagrams in the preview
 
 | Key | What it does |
 |---|---|
-| Option-Tab, or Tab if Keyboard navigation is on in System Settings | Goes to the next checkbox or link |
+| Option-Tab, or Tab if Keyboard navigation is on in System Settings | Goes to the next checkbox, diagram or link |
 | Space | Ticks or clears the checkbox |
+| Space or Return on a diagram | Enlarges it |
+| + and - in an enlarged diagram | Zoom in and out |
+| 0 | Shows the whole diagram |
+| Arrow keys | Move around |
+| Escape | Goes back to the text |
 
 ## App and window
 

@@ -57,7 +57,7 @@ Move the pointer over a table and **+** buttons appear. The one below adds a row
 
 The buttons hide while you type or scroll. The row button appears only when the end of the table is in view, and it may stay hidden if there's text directly below the table.
 
-To stop showing them, turn off **Format > Show + Buttons at Tables**.
+To stop showing them, turn off **Show + buttons at tables** in **Sting > Settings** (**⌘,**).
 
 ## Change rows and columns
 
@@ -70,7 +70,7 @@ Right-click a cell, or put the cursor in it and use **Format > Table**, to:
 
 To change several rows or columns at once, select across them first, then right-click inside the selection. The menu shows how many it will delete, such as **Delete 3 Rows**.
 
-- **Moving:** the same cells stay selected, so you can choose the command again to move them further.
+- **Moving:** the same cells stay selected, so you can choose the command again to move them further. For rows, you can also press **⌃⌘↑** and **⌃⌘↓**.
 - **Aligning:** this changes the whole column. A tick shows the current alignment, and choosing it again removes it.
 - **Header row:** it always stays first. You can't move or delete it, or add a row above it, even as part of a larger selection. To remove it, use **Delete Table**.
 - **Last remaining column:** you can't delete it. Use **Delete Table** instead.
@@ -85,4 +85,4 @@ Each move or command is a single step to undo, including any lining up.
 
 ## If Tab and Return don't work in a table
 
-Check that **Format > Complete Lists and Pairs While Typing** is on. It also controls these keys in tables. Right-clicking and the **+** buttons work either way.
+Check that **Complete lists and pairs while typing** is on in **Sting > Settings** (**⌘,**). It also controls these keys in tables. Right-clicking and the **+** buttons work either way.
