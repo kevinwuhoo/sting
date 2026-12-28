@@ -3,11 +3,15 @@ title: Formatting text
 description: Format with the bar, the / menu, the Format menu or the keyboard.
 ---
 
+import Clip from '../../../components/Clip.astro';
+
 You can type Markdown yourself or let Sting add it. These tools work in the source pane, but not inside code blocks or frontmatter. The one exception is **Code Block**, which also turns the code block you're in back into ordinary text.
 
 ## Formatting bar
 
 Select text with the mouse and a bar appears over it. Selecting with the keyboard doesn't show it. Its menu switches between plain text and headings, and its buttons cover everything else, such as bold, links, lists and code.
+
+<Clip name="formatting-bar" alt="Dragging over the words at noon brings up the formatting bar. A click on its B button makes them bold." />
 
 A lit button means that the format is already on. Press it to take the format off. A dimmed button doesn't apply to what you've selected. For example, text in a table can be bold but can't be a heading.
 
@@ -22,6 +26,8 @@ Type `/` at the start of an empty line, list item or quote to insert:
 - [Tables](/guides/tables/)
 - Code blocks, quotes and [callouts](/guides/writing-markdown/#callouts)
 - Dividers, images and collapsible sections
+
+<Clip name="insert-menu" alt="Typing a slash opens a list of things to insert. Typing tab narrows it to Table, and Return adds an empty table." />
 
 Keep typing to narrow the list: `/todo` finds Task List. Choose with **↑** and **↓**, then press **Return** or **Tab**, or click. **Escape** closes the menu and leaves the slash as text.
 
@@ -70,6 +76,8 @@ See [all keyboard shortcuts](/reference/keyboard-shortcuts/).
 
 - **Return** starts the next item, or the next line of a quote. On an empty item, it moves out one level or ends the list. On an empty line, it ends the quote.
 - **Tab** nests an item under the one above it, along with everything inside it. **Shift-Tab** moves it back out.
+
+<Clip name="completing" alt="Typing a packing list. Return starts each new item, Tab nests one, and the closing bracket appears by itself. Return on an empty item goes back out a level." />
 
 If you add an item in the middle of a numbered list, the numbers below it stay the same in the source. The preview still counts correctly.
 
