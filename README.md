@@ -130,7 +130,7 @@ The guide lists only the limits that people are likely to meet. This is the long
 - Printed tables do not repeat their header row on the next page. Sting would have to work out the page breaks itself.
 - Typing in a line of several hundred KB (minified JSON, inline images) is slow, because TextKit lays out the whole line again.
 - A single huge block, such as a 1 MB table, takes half a second or more to refresh in the preview, because whole blocks are replaced. Typing stays fast.
-- Find in the preview ignores accents, and its options apply only on Return. WebKit offers no setting for accents.
+- Find in the preview ignores accents. WebKit offers no setting for accents.
 
 **By design**
 
