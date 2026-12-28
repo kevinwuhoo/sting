@@ -66,6 +66,7 @@ import SourceEditing
             item("Cut", #selector(NSText.cut(_:)), "x"),
             item("Copy", #selector(NSText.copy(_:)), "c"),
             item("Paste", #selector(NSText.paste(_:)), "v"),
+            item("Paste as Plain Text", #selector(NSTextView.pasteAsPlainText(_:)), "v", [.command, .option, .shift]),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
             .separator(),
             item("Move Line Up", #selector(SourceTextView.moveLineUp(_:)), "\u{F700}", [.command, .control]), // the arrow keys

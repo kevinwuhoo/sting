@@ -1,79 +1,22 @@
 import Foundation
+import MarkdownCore
 import SourceHighlighting
 
-/// What Format > Table and a right-click in a table can do.
+/// What the table bar, Format > Table and a right-click in a table can do.
 public enum TableCommand: Int, CaseIterable, Sendable {
+    case headerRow
     case insertRowAbove, insertRowBelow, insertColumnLeft, insertColumnRight
     case moveRowUp, moveRowDown, moveColumnLeft, moveColumnRight
     case alignLeft, alignCenter, alignRight
-    case deleteRow, deleteColumn, deleteTable
-}
-
-/// A table's cells, apart from how they are written. Row 0 is the head. The line of dashes is not a row.
-private struct Table {
-    enum Alignment { case none, left, center, right }
-    struct Row {
-        var cells: [Units]
-        /// Nil for a new row.
-        var line: Int?
-        var isChanged = false
-    }
-
-    /// Wider tables would wrap in the pane, where padding only gets in the way.
-    static let maxWidth = 120, maxRows = 2_000, minColumn = 3
-
-    var top: Int
-    var rows: [Row]
-    var alignments: [Alignment]
-    var isRuleChanged = false
-
-    /// Columns on the screen. Chinese, Japanese and Korean characters and emoji take two.
-    static func width(_ u: Units) -> Int {
-        if u.allSatisfy({ $0 < 0x300 }) { return u.count }
-        return String(decoding: u, as: UTF16.self).reduce(0) { sum, c in
-            let first = c.unicodeScalars.first!, v = first.value
-            let isWide = first.properties.isEmojiPresentation || c.unicodeScalars.contains { $0 == "\u{FE0F}" }
-                || (0x1100...0x115F).contains(v) || (0x2E80...0xA4CF).contains(v) || (0xAC00...0xD7A3).contains(v) || (0xF900...0xFAFF).contains(v)
-                || (0xFE30...0xFE6F).contains(v) || (0xFF00...0xFF60).contains(v) || (0xFFE0...0xFFE6).contains(v) || (0x20000...0x3FFFD).contains(v)
-            return sum + (isWide ? 2 : 1)
-        }
-    }
-
-    /// The widths that line the columns up. Nil when the table is too large for it.
-    func widths() -> [Int]? {
-        guard rows.count <= Self.maxRows else { return nil }
-        var widths = [Int](repeating: Self.minColumn, count: alignments.count)
-        for row in rows { for (i, cell) in row.cells.prefix(widths.count).enumerated() { widths[i] = max(widths[i], Self.width(cell)) } }
-        return widths.reduce(1) { $0 + $1 + 3 } <= Self.maxWidth ? widths : nil
-    }
-
-    /// A row as text, and where the text of each cell is in it.
-    func written(_ cells: [Units], _ widths: [Int]?) -> (text: Units, cells: [Range<Int>]) {
-        var text: Units = [124], ranges: [Range<Int>] = []
-        for i in 0..<max(cells.count, alignments.count) {
-            let cell = i < cells.count ? cells[i] : []
-            let space = i < alignments.count ? max(0, (widths?[i] ?? 0) - Self.width(cell)) : 0
-            let before = switch i < alignments.count ? alignments[i] : .none { case .right: space; case .center: space / 2; default: 0 }
-            text += Units(repeating: 32, count: before + 1)
-            ranges.append(text.count..<text.count + cell.count)
-            text += cell + Units(repeating: 32, count: space - before + 1) + [124]
-        }
-        return (text, ranges)
-    }
-
-    func rule(_ widths: [Int]?) -> Units {
-        var text: Units = [124]
-        for (i, alignment) in alignments.enumerated() {
-            let left = alignment == .left || alignment == .center, right = alignment == .right || alignment == .center
-            let dashes = (widths?[i] ?? Self.minColumn) - (left ? 1 : 0) - (right ? 1 : 0)
-            text += [32] + (left ? [58] : []) + Units(repeating: 45, count: dashes) + (right ? [58] : []) + [32, 124]
-        }
-        return text
-    }
+    case deleteRow, deleteColumn
 }
 
 /// Rows and columns that a selection touches. A nil row is the line of dashes.
 private struct TablePlace { var rows: ClosedRange<Int>?, columns: ClosedRange<Int> }
+
+extension Table {
+    fileprivate var hasHeader: Bool { rows[0].cells.contains { !$0.isEmpty } }
+}
 
 extension Draft {
     /// The lines of the table that the line is in, from its head to its last row.
@@ -139,6 +82,12 @@ extension Draft {
         let cells = cells(p.line, trimmed: false)
         guard let first = cells.first, p.offset >= first.lowerBound else { return nil }
         return min(cells.firstIndex { p.offset <= $0.upperBound } ?? cells.count, count - 1)
+    }
+
+    /// Whether all of the selection is in one cell. The line of dashes has none.
+    var isInCell: Bool {
+        guard selections.count == 1, let s = selections.first, s.start.line == s.end.line, let lines = tableLines(around: s.start.line), s.start.line != lines.lowerBound + 1 else { return false }
+        return cells(s.start.line, trimmed: false).contains { $0.lowerBound <= s.start.offset && s.end.offset <= $0.upperBound }
     }
 
     /// The table that holds the whole selection.
@@ -243,6 +192,7 @@ extension Draft {
         let rows = place.rows ?? 0...0, columns = place.columns
         if rows.lowerBound == 0 { commands.subtract([.insertRowAbove, .deleteRow, .moveRowUp, .moveRowDown]) }
         if rows.lowerBound == 1 { commands.remove(.moveRowUp) }
+        if !table.hasHeader, table.rows.count == 1 || table.rows[1].cells.allSatisfy(\.isEmpty) { commands.remove(.headerRow) } // nothing to make one of
         if rows.upperBound == table.rows.count - 1 { commands.remove(.moveRowDown) }
         if columns.count == table.alignments.count { commands.remove(.deleteColumn) }
         if columns.lowerBound == 0 { commands.remove(.moveColumnLeft) }
@@ -274,6 +224,19 @@ extension Draft {
         }
 
         switch command {
+        case .headerRow:
+            // Every table has a line for its head, so without a header that line is empty.
+            var cells = table.rows.map(\.cells)
+            if table.hasHeader {
+                cells.insert(Array(repeating: [], count: count), at: 0)
+                table.rows.append(.init(cells: []))
+                row += 1
+            } else {
+                cells.removeFirst()
+                table.rows.removeLast()
+                row = max(row - 1, 0)
+            }
+            for i in cells.indices { (table.rows[i].cells, table.rows[i].isChanged) = (cells[i], true) }
         case .insertRowAbove, .insertRowBelow:
             row = command == .insertRowAbove ? row : rows.upperBound + 1
             table.rows.insert(.init(cells: Array(repeating: [], count: count)), at: row)
@@ -304,15 +267,11 @@ extension Draft {
             changeColumns { $0.removeSubrange(columns) }
             table.alignments.removeSubrange(columns)
             column = min(column, table.alignments.count - 1)
-        case .deleteTable:
-            var draft = self
-            let top = table.top, start = head(top).body
-            draft.replace(top, start..<units(top).count, with: [])
-            for line in tableLines(around: top)!.dropFirst() { draft.remove(line) }
-            draft.selections = [Selection(start: Point(line: top, offset: start), end: Point(line: top, offset: start), isCaret: true)]
-            return draft.change()
         }
         switch command {
+        case .headerRow:
+            let last = min(row + rows.count, table.rows.count) - 1, isOne = rows.count == 1 && columns.count == 1
+            return writing(table, row: row, column: column, to: (last, columns.upperBound), part: isOne && place.rows != nil && (found.hasHeader || rows.lowerBound > 0) ? selectedPart(column) : nil)
         case .moveRowUp, .moveRowDown, .moveColumnLeft, .moveColumnRight, .alignLeft, .alignCenter, .alignRight:
             // The same cells stay selected, so that the command can be repeated, and the caret stays in its text.
             let isOne = rows.count == 1 && columns.count == 1
@@ -330,11 +289,14 @@ extension Draft {
         return offset(a)..<offset(b)
     }
 
-    /// Which alignment command the selected columns already follow.
+    /// Whether the table around the selection has anything in its head.
+    public func tableHasHeader() -> Bool { selectedTable()?.table.hasHeader == true }
+
+    /// Which alignment command the selected columns already follow. Text without one starts at the left.
     public func activeAlignment() -> TableCommand? {
         guard let (table, place) = selectedTable() else { return nil }
-        let all = Set(place.columns.map { table.alignments[$0] })
+        let all = Set(place.columns.map { table.alignments[$0] == .none ? .left : table.alignments[$0] })
         guard all.count == 1 else { return nil }
-        return switch all.first! { case .left: .alignLeft; case .center: .alignCenter; case .right: .alignRight; case .none: nil }
+        return switch all.first! { case .left, .none: .alignLeft; case .center: .alignCenter; case .right: .alignRight }
     }
 }

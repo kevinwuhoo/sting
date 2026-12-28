@@ -1,0 +1,112 @@
+---
+// A short film of Sting, or with `still` a picture, in the reader's light or dark appearance.
+// scripts/guide-clips.sh makes the files in assets/clips. The words around a clip must say everything it shows.
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+interface Props {
+	name: string;
+	/** What happens in it, for people who can't see it. */
+	alt: string;
+	still?: boolean;
+	/** Shown below. */
+	caption?: string;
+}
+const { name, alt, still = false, caption } = Astro.props;
+const pictures = import.meta.glob<{ default: ImageMetadata }>('../assets/clips/*.png', { eager: true });
+const films = import.meta.glob<string>('../assets/clips/*.mp4', { eager: true, query: '?url', import: 'default' });
+const looks = (['light', 'dark'] as const).map((look) => {
+	const file = `../assets/clips/${name}-${look}`;
+	const picture = pictures[`${file}.png`]?.default, film = films[`${file}.mp4`];
+	if (!picture || (!still && !film)) throw new Error(`There is no clip ${name}-${look}. Make it with scripts/guide-clips.sh.`);
+	return { film, picture, id: `clip-${name}-${look}`, hide: look === 'light' ? 'dark:sl-hidden' : 'light:sl-hidden' };
+});
+const { getImage } = await import('astro:assets');
+const posters = still ? [] : await Promise.all(looks.map(({ picture }) => getImage({ src: picture, format: 'webp', quality: 85 })));
+---
+
+<figure class:list={['clip not-content', { still }]}>
+	{
+		still
+			? looks.map(({ picture, hide }) => <Image src={picture} alt={alt} class={hide} width={picture.width / 2} densities={[1, 2]} />)
+			: looks.map(({ film, picture, id, hide }, i) => (
+					<div class={`film ${hide}`}>
+						<video id={id} src={film} poster={posters[i].src} width={picture.width} height={picture.height} aria-label={alt} muted loop playsinline preload="none" controls />
+						<button type="button" hidden aria-label="Play clip" aria-describedby={id}>
+							<svg viewBox="0 0 24 24" aria-hidden="true">
+								<path class="play" d="M8 5.5v13l10.5-6.5z" />
+								<path class="pause" d="M7 5.5h3.5v13H7zM13.5 5.5H17v13h-3.5z" />
+							</svg>
+						</button>
+					</div>
+				))
+	}
+	{caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<script>
+	// Only the clip nearest the middle of the window plays, so that no two compete. Pausing one stops this: from then on
+	// a clip plays only when asked to, as for readers who want less motion. Without this script the clips have the
+	// browser's own controls.
+	const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+	const clips = [...document.querySelectorAll<HTMLElement>('.clip:not(.still)')].map((clip) => [...clip.querySelectorAll<HTMLElement>('.film')]);
+	const films = clips.flat().map((box) => ({ box, video: box.querySelector('video')!, button: box.querySelector('button')! }));
+	let isCalm = reduced.matches;
+	/** The clip that the reader started. It has a film for light and one for dark. */
+	let wanted: HTMLElement[] | undefined;
+
+	function choose() {
+		let playing: HTMLElement | undefined, least = Infinity;
+		for (const clip of clips) {
+			const box = clip.find((film) => film.offsetParent); // the one for the current appearance
+			if (!box) continue;
+			const r = box.getBoundingClientRect();
+			const seen = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+			if (clip === wanted) {
+				if (seen > 0) { playing = box; break; }
+				wanted = undefined;
+			}
+			const distance = Math.abs(r.top + r.height / 2 - innerHeight / 2);
+			if (!isCalm && seen >= r.height * 0.6 && distance < least) [playing, least] = [box, distance];
+		}
+		for (const { box, video } of films) {
+			const plays = box === playing && !document.hidden;
+			if (plays && video.paused) video.play().catch(() => {});
+			else if (!plays && !video.paused) video.pause();
+		}
+	}
+
+	for (const { box, video, button } of films) {
+		video.controls = false;
+		button.hidden = false;
+		const toggle = () => {
+			const starts = video.paused;
+			wanted = starts ? clips.find((clip) => clip.includes(box)) : undefined;
+			isCalm = reduced.matches || !starts;
+			choose();
+		};
+		button.addEventListener('click', toggle);
+		video.addEventListener('click', toggle);
+		const show = () => {
+			box.classList.toggle('is-playing', !video.paused);
+			button.setAttribute('aria-label', video.paused ? 'Play clip' : 'Pause clip');
+		};
+		video.addEventListener('play', show);
+		video.addEventListener('pause', show);
+	}
+
+	if (films.length) {
+		let isDue = false;
+		const later = () => {
+			if (isDue) return;
+			isDue = true;
+			requestAnimationFrame(() => { isDue = false; choose(); });
+		};
+		addEventListener('scroll', later, { passive: true });
+		addEventListener('resize', later);
+		document.addEventListener('visibilitychange', choose);
+		reduced.addEventListener('change', () => { isCalm = reduced.matches; choose(); });
+		new MutationObserver(later).observe(document.documentElement, { attributeFilter: ['data-theme'] });
+		later();
+	}
+</script>
