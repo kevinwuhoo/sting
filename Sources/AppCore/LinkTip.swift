@@ -76,8 +76,8 @@ final class LinkTip: NSView {
     func place(_ text: String, at link: NSRect, in room: NSRect) {
         let width = min(Self.most.width, room.width - 32), font = label.font!
         let height = ceil(NSLayoutManager().defaultLineHeight(for: font)) * Self.most.height + 2
-        label.stringValue = Self.shortened(text) { size(of: $0, in: width).height <= height }
-        let size = size(of: label.stringValue, in: width)
+        label.stringValue = Self.shortened(text) { measured($0, in: width).height <= height }
+        let size = measured(label.stringValue, in: width)
         label.frame = NSRect(origin: NSPoint(x: 8, y: 5), size: size)
         frame.size = NSSize(width: size.width + 16, height: size.height + 10)
         let above = link.maxY + 5
@@ -87,7 +87,7 @@ final class LinkTip: NSView {
         needsDisplay = true
     }
 
-    private func size(of text: String, in width: CGFloat) -> NSSize {
+    private func measured(_ text: String, in width: CGFloat) -> NSSize {
         let cell = label.cell!.copy() as! NSTextFieldCell
         cell.stringValue = text
         let size = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: 10_000))
