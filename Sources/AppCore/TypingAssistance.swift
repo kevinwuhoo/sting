@@ -37,8 +37,8 @@ extension SourceTextView {
     }
 
     public override func insertNewline(_ sender: Any?) { if !complete({ $0.cellBelow() ?? $0.newline() }) { super.insertNewline(sender) } }
-    public override func insertTab(_ sender: Any?) { if !complete({ $0.nextCell(backward: false) ?? $0.indented(outward: false) }) { super.insertTab(sender) } }
-    public override func insertBacktab(_ sender: Any?) { if !complete({ $0.nextCell(backward: true) ?? $0.indented(outward: true) }) { super.insertBacktab(sender) } }
+    public override func insertTab(_ sender: Any?) { if !complete({ $0.nextCell(backward: false) ?? $0.indented(outward: false) ?? $0.indentedCode(outward: false) }) { super.insertTab(sender) } }
+    public override func insertBacktab(_ sender: Any?) { if !complete({ $0.nextCell(backward: true) ?? $0.indented(outward: true) ?? $0.indentedCode(outward: true) }) { super.insertBacktab(sender) } }
     public override func deleteBackward(_ sender: Any?) { if !complete({ $0.deletingPair() }) { super.deleteBackward(sender) } }
 
     public override func validateMenuItem(_ item: NSMenuItem) -> Bool {

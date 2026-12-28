@@ -56,7 +56,7 @@ Use the same shortcut again to take a format off. In a code block, only the Code
 
 ## While typing
 
-These work in the source pane, but not in code blocks or frontmatter.
+These work in the source pane, but not in frontmatter. In code blocks, only the keys under [Code blocks](#code-blocks) work.
 
 ### Lists and quotes
 
@@ -74,6 +74,14 @@ These work in the source pane, but not in code blocks or frontmatter.
 | Shift-Tab | Goes to the previous cell |
 | Return | Goes to the cell below. In the last row, adds a row. |
 | Return in an empty last row | Removes that row and leaves the table |
+
+### Code blocks
+
+| Key | What it does |
+|---|---|
+| Tab | Moves the cursor to the next indentation step |
+| Tab with text selected | Indents every line the selection touches |
+| Shift-Tab | Moves the line, or every selected line, back one step |
 
 ### Brackets, quotes and marks
 
