@@ -34,11 +34,14 @@ final class DocumentController: NSDocumentController {
 
     public func applicationWillFinishLaunching(_ notification: Notification) {
         _ = DocumentController() // the first one created becomes the shared controller
-        NSApp.mainMenu = MainMenu.make(recents: self)
+        NSApp.mainMenu = MainMenu.make(recents: self, updater: Updater.shared)
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
-        if !LaunchTrace.isOn { NSApp.activate() }
+        if !LaunchTrace.isOn {
+            NSApp.activate()
+            Updater.shared?.startSoon()
+        }
         LaunchTrace.reportWhenReady()
     }
 
