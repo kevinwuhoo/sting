@@ -8,6 +8,14 @@ A small, fast, native macOS editor for GitHub Flavored Markdown: highlighted sou
 
 The [user guide](https://sting.kevinformatics.com) is built from [docs/](docs/README.md).
 
+## Install
+
+**[Download Sting](https://github.com/kevinwuhoo/sting/releases/latest/download/Sting.dmg)**, open the file, and drag Sting to Applications. It needs a Mac with Apple silicon and macOS 26 or later, and keeps itself up to date.
+
+## Build it yourself
+
+Run `scripts/build-app.sh`. It creates `build/Sting.app`, signed for use on your own Mac, which you can drag to Applications. An app you build does not update itself.
+
 Built for macOS 26 or later, but tested only on macOS 27 so far. Building needs Xcode 27. The only package it depends on is [swift-cmark](https://github.com/swiftlang/swift-cmark), the Swift project's copy of GitHub's parser. [Mermaid](https://mermaid.js.org) and [Temml](https://temml.org), which draw diagrams and formulas, are included as files in `Sources/AppCore/Resources/Drawing`; `VERSIONS.txt` there says where they come from. Released apps also contain [Sparkle](https://sparkle-project.org), which updates them; `scripts/sparkle.sh` downloads it when a release is built.
 
 ```bash
@@ -71,6 +79,8 @@ git tag 1.1.0 && git push origin 1.1.0
 ```
 
 GitHub then runs `scripts/release.sh`, which builds, signs, notarizes and publishes that version. The tag has to be on `main`. The version comes from the tag, and the build number, which updates go by, is the number of commits. Releases are for Apple silicon only.
+
+The app is published as `Sting.dmg`, for new users and for updates alike. The name has no version in it, because the website links to `releases/latest/download/Sting.dmg`. `scripts/make-dmg.sh` copies the app into `Resources/disk-image-template.dmg`, which holds the window's picture and layout; `scripts/dmg-template.py` explains how to change them. It is a disk image because an app opened in the Downloads folder runs from a read-only copy, where Sparkle cannot update it, and because people see where to drag it.
 
 Installed copies read `appcast.xml` from the latest GitHub release, so the repository has to be public. Drafts and prereleases do not count as the latest.
 

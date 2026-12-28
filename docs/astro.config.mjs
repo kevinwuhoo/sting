@@ -15,7 +15,7 @@ export default defineConfig({
 			logo: { src: './src/assets/sting.png', alt: '' },
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/kevinwuhoo/sting' }],
 			customCss: ['./src/styles.css'],
-			components: { Hero: './src/components/Hero.astro' },
+			components: { Hero: './src/components/Hero.astro', SocialIcons: './src/components/SocialIcons.astro' },
 			expressiveCode: {
 				// No imitation terminal window around commands.
 				defaultProps: { frame: 'none' },

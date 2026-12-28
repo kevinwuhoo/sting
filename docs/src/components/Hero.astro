@@ -2,9 +2,29 @@
 // The home page's top, with the icon's dusk behind it. The pictures are in src/assets/scene, one for
 // each theme, and are placed by styles.css, so a visitor downloads only the one for their theme. The drawings they are made from are in art/.
 import Default from '@astrojs/starlight/components/Hero.astro';
+import { LinkButton } from '@astrojs/starlight/components';
+import { downloadURL } from '../download';
 
-const isHome = !Astro.locals.starlightRoute.entry.id.endsWith('404');
+const { entry } = Astro.locals.starlightRoute;
+const isHome = !entry.id.endsWith('404');
+const { title, tagline } = entry.data.hero ?? {};
 ---
 
-{isHome && <div class="dusk" aria-hidden="true"></div>}
-<Default><slot /></Default>
+{
+	isHome ? (
+		<>
+			<div class="dusk" aria-hidden="true" />
+			<div class="hero">
+				<h1 id="_top" data-page-title>{title}</h1>
+				<p class="tagline">{tagline}</p>
+				<div class="actions">
+					<LinkButton href={downloadURL}>Download for Mac</LinkButton>
+					<LinkButton href="#get-started" variant="minimal">How to install</LinkButton>
+				</div>
+				<p class="needs">Free and open source. Needs a Mac with Apple silicon and macOS 26 or later.</p>
+			</div>
+		</>
+	) : (
+		<Default><slot /></Default>
+	)
+}

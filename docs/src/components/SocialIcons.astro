@@ -1,0 +1,8 @@
+---
+// Adds a download link to the header of every page, before the GitHub icon.
+import Default from '@astrojs/starlight/components/SocialIcons.astro';
+import { downloadURL } from '../download';
+---
+
+<a class="download-link" href={downloadURL}>Download</a>
+<Default><slot /></Default>

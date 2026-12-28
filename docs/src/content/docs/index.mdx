@@ -1,26 +1,59 @@
 ---
 title: Sting - A Markdown Editor
-description: Sting is a fast, native macOS Markdown editor with live preview. Why it exists, how to build it, and how to use it.
+description: Sting is a fast, native macOS Markdown editor with live preview. Download it, install it, and learn how to use it.
 hero:
   title: Sting
   tagline: A native macOS Markdown editor, built to be the fastest there is.
-  actions:
-    - text: Get started
-      link: '#get-started'
-      icon: down-arrow
-    - text: Why Sting
-      link: '#why-sting'
-      variant: minimal
 ---
 
 import { Image } from 'astro:assets';
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 import TypingChart from '../../components/TypingChart.astro';
+import { downloadURL } from '../../download';
 import appLight from '../../assets/app-light.png';
 import appDark from '../../assets/app-dark.png';
 
 <Image src={appLight} class="app-window dark:sl-hidden" loading="eager" alt="Sting showing a release plan: Markdown source on the left, the formatted preview on the right" />
 <Image src={appDark} class="app-window light:sl-hidden" loading="eager" alt="Sting showing a release plan: Markdown source on the left, the formatted preview on the right" />
+
+## Get started
+
+### Install Sting
+
+1. <a href={downloadURL}>Download Sting</a> and open **Sting.dmg** in your Downloads folder.
+2. Drag Sting onto the Applications folder beside it.
+3. Open Sting from Applications. The first time, macOS asks whether to open an app from the internet. Click **Open**.
+
+You can then eject the Sting disk and delete the download. Sting [looks for new versions itself](/guides/updates/) and asks before installing one.
+
+Sting has been tested only on macOS 27 so far, though it should run on macOS 26. To build it yourself instead, follow the [instructions on GitHub](https://github.com/kevinwuhoo/sting#build-it-yourself).
+
+### Open a document
+
+- Press **⌘N** for a new document, or **⌘O** to open one.
+- Drag a file onto Sting's icon in the Dock.
+- Recent documents are under **File > Open Recent**.
+
+More documents open as tabs in the same window. Sting opens most text files, not just Markdown, and saves new documents as `.md`.
+
+### Open Markdown files with Sting
+
+To have a double-click in Finder open Sting:
+
+1. Select a `.md` file in Finder and press **⌘I**.
+2. Under **Open with**, choose **Sting**.
+3. Click **Change All…**, then **Continue**.
+
+### Try it out
+
+1. On an empty line, type `/` and choose **Heading 1**.
+2. Write a title, then press **Return** twice.
+3. Type `- ` and a few words, then press **Return**. Sting starts the next list item for you.
+4. Select a word with the mouse, and use the bar that appears to make it bold.
+
+The preview on the right follows as you write.
+
+To come back to this guide from the app, choose **Help > Sting Help**. It opens in your browser.
 
 ## Why Sting
 
@@ -33,38 +66,6 @@ This is the time from pressing a key to seeing the change in the live preview:
 <TypingChart />
 
 Sting isn't ahead at everything. The [speed comparison](/reference/speed/) has the rest of the results and how they were measured.
-
-## Get started
-
-You need macOS 26 or later, and Xcode 27 to build the app. Sting has only been tested on macOS 27 so far.
-
-### Build the app
-
-Download or clone [Sting from GitHub](https://github.com/kevinwuhoo/sting), open Terminal in its folder, and run:
-
-```bash
-scripts/build-app.sh
-```
-
-This creates `build/Sting.app`, signed for use on your own Mac. Drag it to your Applications folder if you want to keep it there. An app you build yourself doesn't update itself: to get a newer version, download the code again and rebuild.
-
-### Open a document
-
-- Press **⌘N** for a new document, or **⌘O** to open one.
-- Recent documents are under **File > Open Recent**.
-
-More documents open as tabs in the same window. Sting opens most text files, not just Markdown, and saves new documents as `.md`.
-
-### Try it out
-
-1. On an empty line, type `/` and choose **Heading 1**.
-2. Write a title, then press **Return** twice.
-3. Type `- ` and a few words, then press **Return**. Sting starts the next list item for you.
-4. Select a word with the mouse, and use the bar that appears to make it bold.
-
-The preview on the right follows as you write.
-
-To come back to this guide from the app, choose **Help > Sting Help**. It opens in your browser.
 
 ## Learn more
 
