@@ -16,6 +16,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/Sting.icns "$app/Contents/Resources/Sting.icns"
 cp -R Sources/AppCore/Resources/Drawing "$app/Contents/Resources/Drawing"
+cp .build/checkouts/swift-cmark/COPYING "$app/Contents/Resources/swift-cmark-LICENSE.txt"
 cp "$(swift build -c release --show-bin-path)/Sting" "$app/Contents/MacOS/Sting"
 strip -x "$app/Contents/MacOS/Sting"
 cat > "$app/Contents/Info.plist" <<PLIST

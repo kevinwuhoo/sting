@@ -15,6 +15,7 @@ hero:
 
 import { Image } from 'astro:assets';
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import TypingChart from '../../components/TypingChart.astro';
 import appLight from '../../assets/app-light.png';
 import appDark from '../../assets/app-dark.png';
 
@@ -29,13 +30,7 @@ Now that AI writes much of the code, a developer's day is spent less on code and
 
 This is the time from pressing a key to seeing the change in the live preview:
 
-| Editor | 20 KB file | 1 MB file |
-|---|---|---|
-| **Sting** | **about 20 ms** | **about 18 ms** |
-| Obsidian | 33 ms | 68 ms |
-| MiaoYan | 191 ms | 763 ms |
-| Zed | 245 ms | 563 ms |
-| VS Code | 324 ms | 428 ms |
+<TypingChart />
 
 Sting isn't ahead at everything. The [speed comparison](/reference/speed/) has the rest of the results and how they were measured.
 

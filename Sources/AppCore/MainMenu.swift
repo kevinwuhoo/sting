@@ -1,4 +1,5 @@
 import AppKit
+import SourceEditing
 
 @MainActor enum MainMenu {
     static func make(recents: any NSMenuDelegate, updater: Updater? = nil) -> NSMenu {

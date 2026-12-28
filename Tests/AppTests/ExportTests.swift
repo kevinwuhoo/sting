@@ -152,6 +152,7 @@ private func png(_ width: Int, _ height: Int) -> Data {
             #"<img src="data:image/png;base64,AAAA" alt="a &amp; b" width="50%">"#, #"<img src="data:image/svg+xml,%3Csvg/%3E" alt="diagram">"#,
             #"<picture><source srcset="data:image/png;base64,AAAA 2x, data:image/gif;base64,BBBB" media="(prefers-color-scheme: dark)"><img src="data:image/png;base64,CCCC" alt="x"></picture>"#,
             #"<math display="block"><mfrac><mi mathvariant="normal">a</mi><msqrt><mn>2</mn></msqrt></mfrac></math>"#,
+            #"<math><menclose notation="updiagonalstrike"><mi>x</mi></menclose></math>"#,
             #"<a href="mailto:a@b.c">x</a>"#, #"<a href="../other%20file.md#part">x</a>"#, #"<a name="here"></a>"#,
         ]
         let page = main(try await export(kept.map { "<div>" + $0 + "</div>" }.joined(separator: "\n\n")))
