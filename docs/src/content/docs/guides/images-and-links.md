@@ -17,7 +17,9 @@ Save a new document first. Until then it has no folder, so local images can't be
 
 ## Remote images
 
-Images from the web are blocked until you choose **View > Load Remote Images**. The setting applies only to the document you're in, also when you print it, and it's off again the next time you open it. Images must use `https`. It also decides whether an [exported page](/guides/files/#export-as-html) shows them.
+Images from the web are blocked at first. When a document has some, a notice above the preview says so. Click **Load Images** there, or choose **View > Load Remote Images** at any time. If you close the notice, it doesn't come back while the document is open.
+
+The setting applies only to the document you're in, also when you print it, and it's off again the next time you open it. Images must use `https`. It also decides whether an [exported page](/guides/files/#export-as-html) shows them.
 
 ## Links
 
@@ -29,7 +31,7 @@ Clicking a link in the preview does one of these:
 |---|---|
 | A heading in the same document | The preview jumps to it |
 | A website or email address | Opens in your browser or mail app |
-| A `.md`, `.markdown`, `.mdown`, `.mkd`, `.mdx` or `.txt` file | Opens in Sting, at the top |
+| A `.md`, `.markdown`, `.mdown`, `.mkd`, `.mdx` or `.txt` file | Opens in Sting, at the heading if the link names one |
 | Any other file | Is shown in Finder, not opened |
 
 Links to other files work once you've saved the document.
@@ -53,6 +55,8 @@ You can turn this off in **Sting > Settings**.
 
 ### Link to a heading by hand
 
-Use the heading's text in lowercase, with hyphens for spaces and without punctuation: `[What's new?](#whats-new)`.
+Use the heading's text in lowercase, with hyphens for spaces and without punctuation: `[What's new?](#whats-new)`. For a heading in another file, put it after the file's name: `[Setup](guide.md#setup)`. Both panes go to it, also if that file is already open.
 
 If several headings have the same text, add `-1` for the second one, `-2` for the third, and so on.
+
+If a file doesn't have the heading, it opens at the top, or stays where it is if it was already open. Links can't point to headings inside quotes and lists or, from another file, to headings written as HTML.

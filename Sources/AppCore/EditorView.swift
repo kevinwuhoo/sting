@@ -84,6 +84,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
     public var text: String { storage.mutableString.copy() as! String }
     var utf16Count: Int { storage.length }
+    func text(in range: NSRange) -> String { storage.mutableString.substring(with: range) }
 
     /// Nil while an input method is composing, because that text is not final.
     func snapshot() -> TextSnapshot? {
@@ -406,6 +407,17 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         reflectScrolledClipView(contentView)
     }
 
+    /// Scrolls only if the caret is out of view.
+    func revealCaret() {
+        guard storage.length > 0 else { return }
+        let location = textView.selectedRange().location // at the very end, the last letter tells
+        let row = layoutManager.lineFragmentRect(forGlyphAt: layoutManager.glyphIndexForCharacter(at: min(location, storage.length - 1)), effectiveRange: nil)
+        let top = row.minY + textView.textContainerOrigin.y, view = textView.visibleRect
+        guard top < view.minY || top + row.height > view.maxY else { return }
+        scroll(toSyncLine: Double(index.line(at: location)))
+        textView.scrollRangeToVisible(textView.selectedRange()) // a long line, or one at the edge
+    }
+
     /// The caret's line, unless the user has scrolled it out of view.
     var visibleCaretLine: Int? {
         let line = index.line(at: textView.selectedRange().location)
@@ -454,6 +466,8 @@ public final class SourceTextView: NSTextView {
     /// Where the typing help keeps its settings. Tests replace it, because their processes run side by side.
     static var defaults = UserDefaults.standard
     fileprivate var onUserInput: () -> Void = {}
+    /// Whether Escape closed something outside the source.
+    var onEscape: () -> Bool = { false }
     fileprivate var beforeDrawing: () -> Void = {}
     var formatBar: FormatBar?
     var isBarDue = false
@@ -491,6 +505,7 @@ public final class SourceTextView: NSTextView {
     public override func doCommand(by selector: Selector) {
         if insertMenuHandles(selector) { return }
         if selector == #selector(cancelOperation(_:)), isBarVisible || isBarDue { return hideBar() }
+        if selector == #selector(cancelOperation(_:)), onEscape() { return }
         super.doCommand(by: selector)
     }
 
