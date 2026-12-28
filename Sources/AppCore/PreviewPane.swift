@@ -18,21 +18,21 @@ final class PreviewPane: NSView, NSMenuItemValidation, @preconcurrency NSTextFin
     }
 
     /// Made when the pointer is first on a link.
-    private(set) var linkBar: LinkBar?
+    private(set) var linkTip: LinkTip?
 
-    private func show(link: String?) {
-        guard let link, !link.isEmpty else { linkBar?.isHidden = true; return }
-        let bar = linkBar ?? LinkBar()
-        if linkBar == nil {
-            addSubview(bar)
-            linkBar = bar
+    private func show(link: (address: String, place: NSRect)?) {
+        guard let link, let preview, !link.address.isEmpty else { linkTip?.hide(); return }
+        let tip = linkTip ?? LinkTip()
+        if linkTip == nil {
+            addSubview(tip)
+            linkTip = tip
         }
-        bar.show(link, in: bounds.width)
+        tip.show(link.address, at: convert(link.place, from: preview), in: preview.frame)
     }
 
-    /// The address may no longer fit.
+    /// The link may be somewhere else now.
     override func resizeSubviews(withOldSize size: NSSize) {
-        linkBar?.isHidden = true
+        linkTip?.hide()
         super.resizeSubviews(withOldSize: size)
     }
 

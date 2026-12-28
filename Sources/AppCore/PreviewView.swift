@@ -15,8 +15,8 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     var onUserInput: () -> Void = {}
     /// The user clicked a task box. Returns false if that changed nothing.
     var onToggleTask: (_ note: String, _ block: Int, _ blockCount: Int) -> Bool = { _, _, _ in false }
-    /// The pointer is on a link with this address, or on none.
-    var onPointAtLink: (String?) -> Void = { _ in }
+    /// The pointer is on a link with this address, or on none. The place is in the view.
+    var onPointAtLink: ((address: String, place: NSRect)?) -> Void = { _ in }
     /// WebKit's process died, and the page with it.
     var onCrash: () -> Void = {}
     /// Whether any text in the page is selected.
@@ -34,7 +34,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         configuration.userContentController.addUserScript(
             WKUserScript(source: PreviewPage.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.world))
         super.init(frame: .zero, configuration: configuration)
-        for name in ["scrolled", "languages", LinkBar.messageName] {
+        for name in ["scrolled", "languages", LinkTip.messageName] {
             configuration.userContentController.add(Messages(self), contentWorld: Self.world, name: name)
         }
         configuration.userContentController.addScriptMessageHandler(TaskMessages(self), contentWorld: Self.world, name: "toggled")
@@ -155,8 +155,8 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
                 view?.evaluateJavaScript(CodeColors.script, in: nil, in: PreviewView.world)
                 return
             }
-            if message.name == LinkBar.messageName {
-                view.map { view in view.onPointAtLink((message.body as? String).map { LinkBar.readable($0, folder: view.files.folder) }) }
+            if message.name == LinkTip.messageName {
+                view.map { $0.onPointAtLink(LinkTip.read(message.body, zoom: $0.pageZoom, folder: $0.files.folder)) }
                 return
             }
             if let isSelected = message.body as? Bool {

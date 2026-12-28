@@ -1,17 +1,17 @@
 import AppKit
 
-/// Shows where the link under the pointer goes, at the bottom left of the preview.
+/// Shows where the link under the pointer goes, in a tooltip above it.
 ///
 /// It is not in the page, so that no document can draw one of its own over it, and it takes no clicks.
-final class LinkBar: NSView {
+final class LinkTip: NSView {
     nonisolated static let messageName = "pointed"
 
     /// Part of `PreviewPage.script`. Sends the address of a link when the pointer enters it, and null when it leaves.
     nonisolated static let script = """
     {
-      const closest = Element.prototype.closest, read = Element.prototype.getAttribute;
+      const closest = Element.prototype.closest, read = Element.prototype.getAttribute, rects = Element.prototype.getClientRects;
       let link = null, isShown = false;
-      function point(next) {
+      function point(next, event) {
         if (next === link) return;
         link = next;
         const written = link && (read.call(link, 'href') ?? read.call(link, 'xlink:href'));
@@ -19,47 +19,83 @@ final class LinkBar: NSView {
         let address = written;
         try { address = new URL(written, location.href).href; } catch { }
         isShown = true;
-        webkit.messageHandlers.\(messageName).postMessage(address.slice(0, 4000));
+        const { clientX: x, clientY: y } = event, all = [...rects.call(link)];
+        const line = all.find(r => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) ?? new DOMRect(x, y, 0, 0);
+        webkit.messageHandlers.\(messageName).postMessage([address.slice(0, 4000), x, line.top, line.right - x, line.height]);
       }
       function hide() {
         if (isShown) webkit.messageHandlers.\(messageName).postMessage(null);
         isShown = false;
       }
-      addEventListener('mouseover', e => point(closest.call(e.target, 'a, area')));
+      addEventListener('mouseover', e => point(closest.call(e.target, 'a, area'), e));
       addEventListener('mouseout', e => { if (!e.relatedTarget) point(null); });
       addEventListener('scroll', hide, { capture: true, passive: true });
     }
     """
 
-    private let label = NSTextField(labelWithString: "")
+    private let label = NSTextField(wrappingLabelWithString: "")
     var text: String { label.stringValue }
+    private var waiting: Task<Void, Never>?
+    private static let most = NSSize(width: 460, height: 3) // the height in lines
 
     init() {
         super.init(frame: .zero)
-        label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        label.textColor = .secondaryLabelColor
-        label.lineBreakMode = .byTruncatingMiddle
+        label.font = .toolTipsFont(ofSize: 12)
+        label.lineBreakMode = .byCharWrapping // an address has no spaces
+        label.isSelectable = false
         addSubview(label)
-        autoresizingMask = [.maxXMargin, .maxYMargin]
         isHidden = true
+        wantsLayer = true
+        shadow = NSShadow()
+        shadow!.shadowColor = .black.withAlphaComponent(0.25)
+        shadow!.shadowBlurRadius = 5
+        shadow!.shadowOffset = NSSize(width: 0, height: -1.5)
         setAccessibilityElement(false) // VoiceOver reads the address of a link itself
         label.setAccessibilityElement(false)
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
 
-    func show(_ text: String, in width: CGFloat) {
-        label.stringValue = Self.shortened(text) { ceil($0.size(withAttributes: [.font: self.label.font!]).width) + 20 <= max(width - 20, 0) }
-        let size = label.intrinsicContentSize
-        // The scroll bar stays free.
-        frame = NSRect(x: 0, y: 0, width: min(ceil(size.width) + 16, max(width - 20, 0)), height: size.height + 8)
-        label.frame = NSRect(x: 8, y: 4, width: max(bounds.width - 16, 0), height: size.height)
+    /// After a moment, so that nothing flashes while the pointer only passes. From link to link it moves at once.
+    func show(_ text: String, at link: NSRect, in room: NSRect) {
+        waiting?.cancel()
+        guard isHidden else { return place(text, at: link, in: room) }
+        waiting = Task { [weak self] in
+            guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+            self?.place(text, at: link, in: room)
+        }
+    }
+
+    func hide() {
+        waiting?.cancel()
+        isHidden = true
+    }
+
+    /// `link` is the part of the link right of the pointer, on the pointer's line. The tip goes above it, because the
+    /// pointer, and the page's own tooltip if the link has a title, are below.
+    func place(_ text: String, at link: NSRect, in room: NSRect) {
+        let width = min(Self.most.width, room.width - 32), font = label.font!
+        let height = ceil(NSLayoutManager().defaultLineHeight(for: font)) * Self.most.height + 2
+        label.stringValue = Self.shortened(text) { size(of: $0, in: width).height <= height }
+        let size = size(of: label.stringValue, in: width)
+        label.frame = NSRect(origin: NSPoint(x: 8, y: 5), size: size)
+        frame.size = NSSize(width: size.width + 16, height: size.height + 10)
+        let above = link.maxY + 5
+        frame.origin = NSPoint(x: max(min(link.minX - 8, room.maxX - 8 - frame.width), room.minX + 8),
+                               y: above + frame.height <= room.maxY ? above : max(link.minY - 24 - frame.height, room.minY)) // clear of the pointer
         isHidden = false
         needsDisplay = true
     }
 
-    /// The label cuts out the middle of a long text. In the address of a website that could be the end of the site's
-    /// name, which says whose it is. So this shortens the path instead, and then the start of the name.
+    private func size(of text: String, in width: CGFloat) -> NSSize {
+        let cell = label.cell!.copy() as! NSTextFieldCell
+        cell.stringValue = text
+        let size = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: 10_000))
+        return NSSize(width: ceil(size.width), height: ceil(size.height))
+    }
+
+    /// Of a website's address this shortens the path, and only then the start of the site's name. The end of the name
+    /// says whose it is.
     private static func shortened(_ text: String, fits: (String) -> Bool) -> String {
         guard !fits(text), let start = text.range(of: "://")?.upperBound, ["http", "https"].contains(text[..<start].dropLast(3)) else { return text }
         let end = text[start...].firstIndex { "/?#".contains($0) } ?? text.endIndex
@@ -77,9 +113,8 @@ final class LinkBar: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// Only the corner inside the pane is round.
     override func draw(_ dirtyRect: NSRect) {
-        let shape = NSBezierPath(roundedRect: NSRect(x: -10, y: -10, width: bounds.width + 9.5, height: bounds.height + 9.5), xRadius: 5, yRadius: 5)
+        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 5, yRadius: 5)
         NSColor.windowBackgroundColor.setFill()
         shape.fill()
         NSColor.separatorColor.setStroke()
@@ -87,7 +122,13 @@ final class LinkBar: NSView {
     }
 }
 
-extension LinkBar {
+extension LinkTip {
+    /// The address and its place, from the script's message.
+    static func read(_ message: Any, zoom: CGFloat, folder: URL?) -> (address: String, place: NSRect)? {
+        guard let parts = message as? [Any], parts.count == 5, let address = parts[0] as? String, let n = (Array(parts[1...]) as? [Double])?.map({ $0 * zoom }) else { return nil }
+        return (readable(address, folder: folder), NSRect(x: n[0], y: n[1], width: n[2], height: n[3]))
+    }
+
     /// An address as people read it, without a way to look like another one. `address` is as WebKit gives it: whole,
     /// with everything unusual in it encoded, and with letters from other alphabets in a site's name as "xn--".
     static func readable(_ address: String, folder: URL?) -> String {
