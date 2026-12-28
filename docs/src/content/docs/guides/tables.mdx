@@ -3,6 +3,8 @@ title: Tables
 description: Create tables, move between cells, and change rows and columns.
 ---
 
+import Clip from '../../../components/Clip.astro';
+
 You edit tables in the source pane. The preview shows the result but can't be edited.
 
 ## Create a table
@@ -11,6 +13,8 @@ You edit tables in the source pane. The preview shows the result but can't be ed
 2. Type the first column heading, then press **Tab** to go to the next cell.
 3. Keep going. **Tab** in the last cell adds a new row.
 4. To finish, press **Return** in the last row. If that row has text, press **Return** once more.
+
+<Clip name="typing-a-table" alt="Typing in a table. Tab adds a row and lines up the columns, then goes from cell to cell. Return adds one more row, and Return in that empty row removes it and ends the table." />
 
 You can also write a table by hand:
 
@@ -57,6 +61,8 @@ If your selection covers more than one line, **Tab** and **Return** replace the 
 
 Move the pointer over a table and square **+** buttons appear. The one below adds a row at the end, and the one on the right adds a column at the end. You can click them several times in a row.
 
+<Clip name="table-buttons" alt="With the pointer over a table, a plus button appears below it and another on its right. Clicking the first adds a row, clicking the second adds a column." />
+
 The buttons hide while you type or scroll. The row button appears only when the end of the table is in view, and it may stay hidden if there's text directly below the table.
 
 To stop showing them, turn off **Show + buttons at tables** in **Sting > Settings** (**⌘,**).
@@ -76,6 +82,8 @@ To change several rows or columns at once, select across them first, then right-
 ### The table bar
 
 Put the cursor in a table and a small bar floats above it. Its first three buttons align the column that the cursor is in, and the lit one shows the current alignment. The last button turns the table's header row off and on, whichever row you're in.
+
+<Clip name="table-bar" alt="A click in a table cell brings up the table bar above the table. Its align right button moves the text of that column to the right. Its header button turns the header row into an ordinary row." />
 
 - **At the top of a document** the bar goes below the table. In a table that fills the pane it stays at the edge, away from the row you're in.
 - **When you select text with the mouse,** the [formatting bar](/guides/formatting/#formatting-bar) takes its place.

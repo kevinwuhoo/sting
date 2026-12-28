@@ -317,6 +317,92 @@
 .sl-markdown-content th:not(:last-child, .not-content *) {
 	box-shadow: 1px 0 0 var(--code-bar);
 }
+
+/* ---------- Clips of the app (components/Clip.astro) ---------- */
+
+.clip {
+	margin: 1.25rem 0 1.5rem;
+}
+.clip .film,
+.clip.still > img {
+	position: relative;
+	overflow: hidden;
+	border: 1px solid var(--code-border);
+	border-radius: 0.625rem;
+	background: var(--window-bg);
+}
+.clip video {
+	display: block;
+	width: 100%;
+	height: auto;
+	cursor: pointer;
+}
+.clip.still > img {
+	max-width: 100%;
+	height: auto;
+}
+/* The settings window has its own edge and round corners. */
+.clip.still > img[src*='settings-'] {
+	border: 0;
+	border-radius: 0;
+	background: none;
+	filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.35)) drop-shadow(0 0.5rem 1rem rgb(0 0 0 / 0.18));
+}
+.clip figcaption {
+	margin-top: 0.5rem;
+	font-size: 0.875rem;
+	color: var(--sl-color-gray-3);
+}
+.clip button {
+	position: absolute;
+	right: 0.625rem;
+	bottom: 0.625rem;
+	width: 2.25rem;
+	height: 2.25rem;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: var(--sl-color-accent-low);
+	color: var(--sl-color-accent-high);
+	cursor: pointer;
+}
+.clip button[hidden] {
+	display: none;
+}
+.clip button svg {
+	display: block;
+	width: 1.25rem;
+	margin: auto;
+	fill: currentColor;
+}
+.clip .is-playing .play,
+.clip .film:not(.is-playing) .pause {
+	display: none;
+}
+@media (hover: hover) {
+	/* Out of the way while it plays, until someone reaches for it. */
+	.clip .is-playing button {
+		opacity: 0.45;
+	}
+	.clip .is-playing:hover button,
+	.clip .is-playing button:focus-visible {
+		opacity: 1;
+	}
+}
+.clip-pair {
+	display: grid;
+	gap: 1rem;
+	margin: 1.25rem 0 1.5rem;
+}
+.clip-pair .clip {
+	margin: 0;
+}
+@media print {
+	.clip button {
+		display: none;
+	}
+}
+
 /* ---------- Bar charts (components/BarChart.astro) ---------- */
 
 /* --bar-1 and --bar-2 can be told apart with colour blindness, in both themes. */

@@ -3,15 +3,12 @@ import AppKit
 /// Moves the pointer in the preview, without the real one. WebKit ignores moves in a window that is not in front, and
 /// tests never take the keyboard, so the window only claims to have it.
 extension Harness {
+    func pretendToBeInFront() async throws { try await controller.window!.pretendToBeInFront() }
+
     /// In the page's coordinates.
     func movePointer(to point: NSPoint, _ type: NSEvent.EventType = .mouseMoved) async throws {
         let window = controller.window!
-        if !NSWindow.front.contains(window) {
-            _ = NSWindow.canPretend
-            NSWindow.front.add(window)
-            NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
-            try await Task.sleep(for: .milliseconds(150)) // until the page knows
-        }
+        try await pretendToBeInFront()
         let place = preview.convert(point, to: nil), time = ProcessInfo.processInfo.systemUptime
         let event = type == .mouseExited
             ? NSEvent.enterExitEvent(with: type, location: place, modifierFlags: [], timestamp: time, windowNumber: window.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)!
@@ -22,6 +19,16 @@ extension Harness {
             owner.perform(selector, with: event)
             return
         }
+    }
+}
+
+extension NSWindow {
+    func pretendToBeInFront() async throws {
+        guard !NSWindow.front.contains(self) else { return }
+        _ = NSWindow.canPretend
+        NSWindow.front.add(self)
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: self)
+        try await Task.sleep(for: .milliseconds(150)) // until the page knows
     }
 }
 
