@@ -1,135 +1,98 @@
 import AppKit
 
-/// What the find bar searches for. Every finder shares these through the find pasteboard.
+/// What Find looks for. All windows, and other apps, share it through the find pasteboard.
 struct FindRules: Equatable, Sendable {
     enum Match: Int { case contains, startsWith, fullWord }
     var query: String
     var ignoresCase = true
     var match = Match.contains
 
-    /// Nil for a kind of search that can't be counted here.
-    static func current(query: String) -> FindRules? {
-        var rules = FindRules(query: query)
-        let options = NSPasteboard(name: .find).propertyList(forType: .textFinderOptions) as? [String: Any]
-        typealias Key = NSPasteboard.PasteboardType.TextFinderOptionKey
-        if let ignores = options?[Key.textFinderCaseInsensitiveKey.rawValue] as? Bool { rules.ignoresCase = ignores }
-        if let type = options?[Key.textFinderMatchingTypeKey.rawValue] as? Int {
-            guard let match = Match(rawValue: type) else { return nil }
-            rules.match = match
-        }
-        return rules
+    private static var pasteboard: NSPasteboard { NSPasteboard(name: .find) }
+    private typealias Key = NSPasteboard.PasteboardType.TextFinderOptionKey
+
+    static var sharedQuery: String { pasteboard.string(forType: .string) ?? "" }
+
+    /// With the shared options, whatever they were last used for.
+    init(query: String = Self.sharedQuery) {
+        self.query = query
+        let options = Self.pasteboard.propertyList(forType: .textFinderOptions) as? [String: Any]
+        if let ignores = options?[Key.textFinderCaseInsensitiveKey.rawValue] as? Bool { ignoresCase = ignores }
+        if let type = options?[Key.textFinderMatchingTypeKey.rawValue] as? Int { match = Match(rawValue: type) ?? .contains }
+    }
+
+    static let selectionWasShared = Notification.Name("StingFindSelectionWasShared")
+    static let optionsWereChosen = Notification.Name("StingFindOptionsWereChosen")
+
+    /// For Use Selection for Find. Bars that are open take it on.
+    static func share(selection: String) {
+        guard !selection.isEmpty else { return }
+        FindRules(query: selection).share()
+        NotificationCenter.default.post(name: selectionWasShared, object: nil)
+    }
+
+    func share() {
+        let pasteboard = Self.pasteboard
+        guard self != FindRules() else { return }
+        pasteboard.declareTypes([.string, .textFinderOptions], owner: nil)
+        pasteboard.setString(query, forType: .string)
+        pasteboard.setPropertyList([Key.textFinderCaseInsensitiveKey.rawValue: ignoresCase, Key.textFinderMatchingTypeKey.rawValue: match.rawValue], forType: .textFinderOptions)
     }
 }
 
-/// Says "3 of 17" beside a find bar. The standard bar shows only a total, only in the source, and only until Return.
-///
-/// It has room of its own rather than a place in the bar, whose insides are not ours to change.
-final class FindCount: NSTextField {
-    struct Found: Equatable {
-        /// The selected match, counted from 1. Nil if the selection is not a match, or one after the last counted.
-        var index: Int?
-        var total: Int
-    }
+/// Which match is selected, of how many.
+struct FindCount: Equatable, Sendable {
     /// Counting ends after this many.
-    nonisolated static let most = 1000
-    static let width = 96.0, narrowestPane = 360.0
+    static let most = 1000
+    /// Counted from 1. Nil if the selection is not a match, or one after the last counted.
+    var index: Int?
+    var total: Int
 
-    private let find: (FindRules) async -> Found?
-    /// The bar of a scroll view shows the total itself while the user types, and has a line below it.
-    private let isInScrollView: Bool
-    private let line = NSBox()
-    private weak var bar: NSView?
-    private var counting: Task<Void, Never>?
-
-    init(isInScrollView: Bool, find: @escaping (FindRules) async -> Found?) {
-        self.find = find
-        self.isInScrollView = isInScrollView
-        super.init(frame: .zero)
-        line.boxType = .separator
-        isEditable = false
-        isBordered = false
-        drawsBackground = false
-        alignment = .center
-        lineBreakMode = .byTruncatingTail
-        font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
-        textColor = .secondaryLabelColor
-        NotificationCenter.default.addObserver(self, selector: #selector(queryChanged), name: NSControl.textDidChangeNotification, object: nil)
+    var text: String {
+        if total == 0 { return "Not found" }
+        let all = min(total, Self.most).formatted() + (total > Self.most ? "+" : "")
+        if let index, index <= Self.most { return "\(index.formatted()) of \(all)" }
+        return "\(all) found"
     }
-
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
-
-    /// Call after the bar has its place in `pane`. Takes some of the bar's width, unless the pane is narrow.
-    func place(beside bar: NSView?, in pane: NSView) {
-        guard let bar, pane.bounds.width >= Self.narrowestPane else { return remove() }
-        bar.frame.size.width = pane.bounds.width - Self.width
-        let height = ceil(intrinsicContentSize.height)
-        // On the line of the search field, which is the upper one when there are two.
-        let middle = Self.field(in: bar).map { pane.convert(NSPoint(x: 0, y: $0.bounds.midY), from: $0).y } ?? bar.frame.midY
-        frame = NSRect(x: bar.frame.maxX, y: middle - height / 2, width: Self.width - 6, height: height)
-        line.frame = NSRect(x: bar.frame.maxX, y: pane.isFlipped ? bar.frame.maxY : bar.frame.minY - 1, width: Self.width, height: 1)
-        self.bar = bar
-        guard superview !== pane else { return }
-        pane.addSubview(self)
-        if isInScrollView { pane.addSubview(line) }
-        refresh()
-    }
-
-    func remove() {
-        counting?.cancel()
-        stringValue = ""
-        removeFromSuperview()
-        line.removeFromSuperview()
-    }
-
-    /// Counts again, off the main thread and once things are quiet. Costs next to nothing while there is no bar.
-    func refresh(after delay: Duration = .milliseconds(150)) {
-        guard superview != nil else { return }
-        counting?.cancel()
-        if delay > .zero { stringValue = "" } // it may be wrong by now
-        counting = Task { [weak self] in
-            try? await Task.sleep(for: delay)
-            guard !Task.isCancelled, let self, let bar, let query = Self.field(in: bar)?.stringValue else { return }
-            var found: Found?
-            if !query.isEmpty, let rules = FindRules.current(query: query) {
-                found = await find(rules)
-                // While WebKit goes to a match, the selection can be something else for a moment. This looks once more.
-                if let first = found, first.index == nil, first.total > 0, !Task.isCancelled {
-                    try? await Task.sleep(for: .milliseconds(100))
-                    if !Task.isCancelled { found = await find(rules) }
-                }
-            }
-            if !Task.isCancelled { stringValue = found.map(text) ?? "" }
-        }
-    }
-
-    private func text(for found: Found) -> String {
-        if found.total == 0 { return "Not found" }
-        let isMore = found.total > Self.most
-        let total = min(found.total, Self.most).formatted() + (isMore ? "+" : "")
-        if let index = found.index, index <= Self.most { return "\(index.formatted()) of \(total)" }
-        return !isInScrollView || isMore ? "\(total) found" : ""
-    }
-
-    @objc private func queryChanged(_ note: Notification) {
-        if let bar, let field = note.object as? NSView, field.isDescendant(of: bar) { refresh() }
-    }
-
-    private static func field(in view: NSView) -> NSSearchField? { view as? NSSearchField ?? view.subviews.lazy.compactMap(field).first }
 }
 
 // MARK: The source
 
-/// Finds what `NSTextFinder` finds in a text view. That can't be asked for its matches.
+/// Finds the same as `NSTextFinder` would.
 enum SourceMatches {
-    /// At most one more than `FindCount.most`. Stops early when cancelled.
-    @concurrent static func find(_ rules: FindRules, in text: String) async -> [NSRange] {
-        let text = text as NSString, length = text.length, piece = 1 << 20
+    /// Off the main thread. Stops early when cancelled.
+    @concurrent static func find(_ rules: FindRules, in text: String, most: Int = FindCount.most + 1) async -> [NSRange] {
+        find(rules, in: text as NSString, range: NSRange(location: 0, length: text.utf16.count), most: most)
+    }
+
+    @concurrent static func find(_ rules: FindRules, in text: String, range: NSRange, most: Int) async -> [NSRange] {
+        find(rules, in: text as NSString, range: range, most: most)
+    }
+
+    /// The last match that ends at `end` or before. Searches from the start of a line, so that in "aaaa" it finds the
+    /// same as a search from the start of the text.
+    @concurrent static func last(_ rules: FindRules, in text: String, before end: Int) async -> NSRange? {
+        let text = text as NSString
+        var end = end, length = 10_000
+        while end > 0, !Task.isCancelled {
+            let start = text.lineRange(for: NSRange(location: max(end - length, 0), length: 0)).location
+            let found = find(rules, in: text, range: NSRange(location: start, length: end - start), most: .max)
+            if let match = found.last(where: { $0.upperBound <= end }) { return match }
+            (end, length) = (start == 0 ? 0 : min(start + rules.query.utf16.count, end - 1), length * 2)
+        }
+        return nil
+    }
+
+    /// Matches that start in `range`. Gives up after looking at `tries` places.
+    static func find(_ rules: FindRules, in text: NSString, range: NSRange, most: Int, tries: Int = .max) -> [NSRange] {
+        let length = text.length, last = range.upperBound, piece = 1 << 20
         // A match can be longer than the query, as "ß" and "ss" are the same.
         let slack = 4 * rules.query.utf16.count + 16
-        var found: [NSRange] = [], start = 0
-        while start < length, !Task.isCancelled, found.count <= FindCount.most {
-            let end = min(start + piece, length)
-            while start < end, !Task.isCancelled, found.count <= FindCount.most {
+        var found: [NSRange] = [], start = range.location, tries = tries
+        while start < last, !Task.isCancelled, found.count < most {
+            let end = min(start + piece, last)
+            while start < end, !Task.isCancelled, found.count < most {
+                guard tries > 0 else { return found }
+                tries -= 1
                 let match = text.range(of: rules.query, options: rules.ignoresCase ? .caseInsensitive : [], range: NSRange(location: start, length: min(end + slack, length) - start))
                 guard match.length > 0, match.location < end else { start = end; break }
                 let fits = fits(match, rules.match, in: text)
@@ -142,6 +105,9 @@ enum SourceMatches {
 
     private static func fits(_ match: NSRange, _ rule: FindRules.Match, in text: NSString) -> Bool {
         if rule == .contains { return true }
+        let starts = isEdge(at: match.location, in: text), ends = rule == .startsWith ? true : isEdge(at: match.upperBound, in: text)
+        if starts == false || ends == false { return false }
+        if starts == true, ends == true { return true }
         let from = max(match.location - 200, 0), to = min(match.upperBound + 200, text.length)
         let around = text.substring(with: NSRange(location: from, length: to - from)) as CFString
         let words = CFStringTokenizerCreate(nil, around, CFRange(location: 0, length: to - from), kCFStringTokenizerUnitWordBoundary, nil)
@@ -149,10 +115,20 @@ enum SourceMatches {
             CFStringTokenizerGoToTokenAtIndex(words, location - from)
             return CFStringTokenizerGetCurrentTokenRange(words)
         }
-        guard word(at: match.location).location == match.location - from else { return false }
-        if rule == .startsWith { return true }
+        guard starts == true || word(at: match.location).location == match.location - from else { return false }
+        if ends == true { return true }
         let last = word(at: match.upperBound - 1)
         return last.location + last.length == match.upperBound - from
+    }
+
+    /// Whether a word begins or ends here. Nil where only a tokenizer can tell, which takes a thousand times as long.
+    static func isEdge(at location: Int, in text: NSString) -> Bool? {
+        guard location > 0, location < text.length else { return true }
+        func isLetter(_ c: unichar) -> Bool { (48...57).contains(c) || (65...90).contains(c) || (97...122).contains(c) }
+        func isGap(_ c: unichar) -> Bool { c == 32 || c == 10 || c == 9 }
+        let before = text.character(at: location - 1), after = text.character(at: location)
+        if isLetter(before), isLetter(after) { return false }
+        return isLetter(before) && isGap(after) || isGap(before) && isLetter(after) ? true : nil
     }
 }
 
@@ -224,16 +200,11 @@ enum PreviewMatches {
         return { text, insides, at };
       }
 
-      function starts({ text, insides }, query, match) {
+      function starts({ text, insides }, query) {
         const found = [];
-        let edges = null;
-        if (match && text.includes(query)) {
-          edges = new Set([text.length]);
-          for (const s of new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text)) edges.add(s.index);
-        }
         for (let i = text.indexOf(query); i >= 0;) {
           const end = i + query.length;
-          const fits = !insides.has(i) && !insides.has(end) && (!match || edges.has(i) && (match === 1 || edges.has(end)));
+          const fits = !insides.has(i) && !insides.has(end);
           if (fits) found.push(i);
           i = text.indexOf(query, fits ? end : i + 1);
         }
@@ -241,16 +212,16 @@ enum PreviewMatches {
       }
 
       // [the selected match or 0, how many], or null when something newer has made this pointless.
-      async function count(query, ignoresCase, match, most) {
+      async function count(query, ignoresCase, most) {
         const me = ++run, wanted = fold(query, ignoresCase);
         if (!wanted) return null;
-        const newKey = [wanted, ignoresCase, match].join();
+        const newKey = [wanted, ignoresCase].join();
         if (key !== newKey) { forget(); key = newKey; run = me; }
         const blocks = allBlocks();
         let end = performance.now() + 8;
         while (!isDone) {
           if (counts.length === blocks.length || total > most) { isDone = true; break; }
-          const n = starts(read(blocks[counts.length], ignoresCase), wanted, match).length;
+          const n = starts(read(blocks[counts.length], ignoresCase), wanted).length;
           counts.push(n);
           total += n;
           if (performance.now() < end) continue;
@@ -258,9 +229,9 @@ enum PreviewMatches {
           if (run !== me) return null;
           end = performance.now() + 8;
         }
-        return [selected(blocks, ignoresCase, wanted, match), total];
+        return [selected(blocks, ignoresCase, wanted), total];
       }
-      function selected(blocks, ignoresCase, wanted, match) {
+      function selected(blocks, ignoresCase, wanted) {
         const s = getSelection();
         if (!s.rangeCount || s.isCollapsed) return 0;
         const range = s.getRangeAt(0), bare = t => t.replace(/\\s+/g, '');
@@ -270,7 +241,7 @@ enum PreviewMatches {
         const i = blocks.indexOf(block);
         if (i < 0 || i >= counts.length) return 0;
         const here = read(block, ignoresCase, range.startContainer, range.startOffset);
-        const n = starts(here, wanted, match).findIndex(x => x >= here.at && !here.text.slice(here.at, x).trim());
+        const n = starts(here, wanted).findIndex(x => x >= here.at && !here.text.slice(here.at, x).trim());
         if (here.at < 0 || n < 0) return 0;
         let before = 0;
         for (let k = 0; k < i; k++) before += counts[k];

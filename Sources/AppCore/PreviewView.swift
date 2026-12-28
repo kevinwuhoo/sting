@@ -21,8 +21,6 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     var onCrash: () -> Void = {}
     /// Whether any text in the page is selected.
     private(set) var hasSelection = false
-    /// `NSTextFinder` asks for this, and offers to replace text without it.
-    public override var isEditable: Bool { false }
     var onOpenDocument: (URL) -> Void = { _ in }
 
     public init() {
@@ -120,18 +118,26 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         try await callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: Self.world)
     }
 
-    /// Selects the first match from the start of the selection on, so that a match stays while its text is typed.
-    func selectMatch(of text: String) async {
+    func selectFirstMatch(_ rules: FindRules?) async {
+        guard !Task.isCancelled else { return }
         _ = try? await call("if (getSelection().rangeCount) getSelection().collapseToStart()")
-        if !text.isEmpty { _ = try? await find(text) }
+        if let rules, !Task.isCancelled { await selectNextMatch(rules) }
+    }
+
+    /// Goes on at the other end.
+    func selectNextMatch(_ rules: FindRules, backwards: Bool = false) async {
+        let configuration = WKFindConfiguration()
+        configuration.caseSensitive = !rules.ignoresCase
+        configuration.backwards = backwards
+        _ = try? await find(rules.query, configuration: configuration)
     }
 
     /// Nil if the page changed meanwhile.
-    func countMatches(_ rules: FindRules) async -> FindCount.Found? {
-        let found = try? await call("return preview.countMatches(query, ignoresCase, match, most)",
-                                    ["query": rules.query, "ignoresCase": rules.ignoresCase, "match": rules.match.rawValue, "most": FindCount.most]) as? [Int]
+    func countMatches(_ rules: FindRules) async -> FindCount? {
+        let found = try? await call("return preview.countMatches(query, ignoresCase, most)",
+                                    ["query": rules.query, "ignoresCase": rules.ignoresCase, "most": FindCount.most]) as? [Int]
         guard let found, found.count == 2 else { return nil }
-        return FindCount.Found(index: found[0] > 0 ? found[0] : nil, total: found[1])
+        return FindCount(index: found[0] > 0 ? found[0] : nil, total: found[1])
     }
 
     func selectedText() async -> String? {

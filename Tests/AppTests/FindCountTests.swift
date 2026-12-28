@@ -13,7 +13,7 @@ import Testing
     enum Pane: CaseIterable { case source, preview }
 
     /// One pane's find bar, driven as a user would.
-    @MainActor private struct Finder {
+    @MainActor struct Finder {
         let h: Harness, pane: Pane
         init(_ h: Harness, _ pane: Pane) {
             (self.h, self.pane) = (h, pane)
@@ -24,13 +24,9 @@ import Testing
             item.tag = action.rawValue
             if pane == .source { h.editor.textView.performFindPanelAction(item) } else { h.controller.previewPane.performFindPanelAction(item) }
         }
-        var bar: NSView? { pane == .source ? h.editor.findBarView : h.controller.previewPane.findBarView }
-        var count: FindCount? { pane == .source ? h.editor.findCount : h.controller.previewPane.findCount }
-        var label: String { count?.stringValue ?? "" }
-        func field() throws -> NSSearchField {
-            func find(_ view: NSView) -> NSSearchField? { view as? NSSearchField ?? view.subviews.lazy.compactMap(find).first }
-            return try #require(bar.flatMap(find))
-        }
+        var bar: FindBar? { pane == .source ? h.editor.findBar : h.controller.previewPane.findBar }
+        var label: String { bar?.countLabel.stringValue ?? "" }
+        func field() throws -> NSSearchField { try #require(bar).field }
         func editor() throws -> NSTextView {
             if try field().currentEditor() == nil { h.controller.window!.makeFirstResponder(try field()) }
             return try #require(try field().currentEditor() as? NSTextView)
@@ -41,7 +37,6 @@ import Testing
             editor.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
         }
         func pressReturn() async throws {
-            if pane == .source { try await Task.sleep(for: .milliseconds(200)) } // the bar ignores Return while it searches
             try editor().doCommand(by: #selector(NSResponder.insertNewline(_:)))
         }
         /// Chooses from the menu in the search field.
@@ -49,7 +44,7 @@ import Testing
             func pick(_ item: NSMenuItem?) throws { let item = try #require(item); NSApp.sendAction(try #require(item.action), to: item.target, from: item) }
             let items = try #require(try field().searchMenuTemplate?.items)
             if (items[0].state == .on) != ignoresCase { try pick(items[0]) }
-            try pick(items.first { $0.title == match })
+            if pane == .source { try pick(items.first { $0.title == match }) }
         }
         /// Where the selection is.
         func place() async throws -> String {
@@ -69,19 +64,21 @@ import Testing
 
         /// Goes through all matches with Return, back to the first. The count must agree at every step.
         func goAround(_ step: String) async throws -> Int {
-            try await pressReturn()
-            try await Task.sleep(for: .milliseconds(60))
+            func go() async throws {
+                try await pressReturn()
+                await bar?.finish()
+                if pane == .preview { try await Task.sleep(for: .milliseconds(30)) } // the page tells of its selection a little later
+                await bar?.finish()
+            }
+            try await go()
             var places: [String] = [], labels: [String] = []
             for _ in 0..<200 {
                 let place = try await place()
                 if place.isEmpty || places.first == place { break }
-                try await h.until("a count at \(step), \(place), label '\(label)'") { label.contains(" of ") && label != labels.last }
+                if pane == .preview { try await h.until("a count at \(step), \(place), label '\(label)'") { label.contains(" of ") && label != labels.last } }
                 places.append(place)
                 labels.append(label)
-                try await pressReturn()
-                // The place changes, unless there is only one.
-                let deadline = ContinuousClock.now + .milliseconds(150)
-                while try await self.place() == place, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+                try await go()
             }
             #expect(places.count < 200)
             let n = places.count, first = labels.first.flatMap { Int($0.prefix { $0 != " " }) } ?? 1
@@ -97,7 +94,7 @@ import Testing
         defer { h.close() }
         let find = Finder(h, pane)
         for (ignoresCase, match, count) in [(true, "Contains", 17), (false, "Contains", 16), (true, "Starts With", 13), (true, "Full Word", 6), (false, "Full Word", 5), (true, "Contains", 17)] {
-            if pane == .preview, match == "Full Word" { continue } // the bar does not offer it there
+            if pane == .preview, match != "Contains" { continue } // the bar does not offer it there
             try find.choose(ignoresCase: ignoresCase, match)
             try find.type("foo")
             let found = try await find.goAround("\(match) \(ignoresCase)")
@@ -128,6 +125,20 @@ import Testing
         // Across the edges of the pieces that are searched.
         let long = String(repeating: "x", count: (1 << 20) - 3) + "needle" + String(repeating: "y", count: 1 << 20) + "needle"
         #expect(await SourceMatches.find(FindRules(query: "needle"), in: long).map(\.location) == [(1 << 20) - 3, (2 << 20) + 3])
+    }
+
+    /// Most places are decided without the system's tokenizer. Those must agree with it.
+    @Test func knowsTheEdgesOfWords() {
+        let words = (Self.words + " a.a a,a 1.a 1.1 a:a a;a a-a a/a a*a* `a` a_a _a_ a\u{a0}a a\ta\na aé éa a\u{301} \u{301}a a漢 漢a 漢 a a👍a a 👍 a@a a's a\u{2019}s 'a' \"a\" #a a1 1a \u{200d}a a\u{200d} a  a\n\n1 א\"א ") as NSString
+        let tokenizer = CFStringTokenizerCreate(nil, words, CFRange(location: 0, length: words.length), kCFStringTokenizerUnitWordBoundary, nil)
+        var decided = 0
+        for i in 0..<words.length {
+            guard let isEdge = SourceMatches.isEdge(at: i, in: words) else { continue }
+            decided += 1
+            CFStringTokenizerGoToTokenAtIndex(tokenizer, i)
+            #expect(isEdge == (CFStringTokenizerGetCurrentTokenRange(tokenizer).location == i), "\(i): \(words.substring(with: NSRange(location: max(i - 2, 0), length: min(4, words.length - max(i - 2, 0)))).debugDescription)")
+        }
+        #expect(decided > words.length / 2)
     }
 
     /// Text that is split, hidden, folded or spaced in all the ways that a page can have.
@@ -185,14 +196,9 @@ import Testing
         defer { h.close() }
         let find = Finder(h, pane)
         try find.type("needle")
-        try await find.shows(pane == .source ? "" : "1 of 3") // there the bar has the total, and nothing is selected yet
-        if pane == .source { try await find.pressReturn() }
-        // Return may already have gone on to the second.
-        try await h.until("one of three") { find.label.hasSuffix(" of 3") }
-        if pane == .source {
-            let before = (h.editor.text as NSString).substring(to: h.editor.textView.selectedRange().upperBound)
-            #expect(find.label == "\(before.components(separatedBy: "needle").count - 1) of 3")
-        }
+        try await find.shows("1 of 3")
+        try await find.pressReturn()
+        try await find.shows("2 of 3")
         try find.type("zebra")
         try await find.shows("Not found")
         try find.type("")
@@ -211,28 +217,30 @@ import Testing
         let h = try await Harness("One needle")
         defer { h.close() }
         let window = h.controller.window!
-        #expect(h.editor.findCount == nil && h.controller.previewPane.findCount == nil, "nothing is made before Find is used")
+        #expect(h.editor.findBar == nil && h.controller.previewPane.findBar == nil, "nothing is made before Find is used")
         for pane in Pane.allCases {
             let find = Finder(h, pane), view: NSView = pane == .source ? h.editor : h.controller.previewPane
             try find.type("needle")
-            try await find.pressReturn()
             try await find.shows("1 of 1")
-            for width in [1000.0, 1300, 1000] {
-                window.setContentSize(NSSize(width: width, height: 600))
-                window.layoutIfNeeded()
-                let bar = try #require(find.bar), count = try #require(find.count)
-                #expect(bar.frame.minX == 0 && count.frame.minX == bar.frame.maxX && count.frame.maxX <= view.bounds.width && count.frame.width > 80, "\(pane) \(width)")
-                #expect(abs(count.frame.midY - bar.frame.midY) < 2, "\(pane) \(width)")
+            let bar = try #require(find.bar)
+            for replaces in pane == .source ? [false, true] : [false] {
+                if replaces { find.perform(.showReplaceInterface) }
+                for width in [1000.0, 1300, 700, 500, 1000] {
+                    window.setContentSize(NSSize(width: width, height: 600))
+                    window.layoutIfNeeded()
+                    #expect(bar.isOpaque && bar.frame.minX == 0 && bar.frame.width == view.bounds.width, "\(pane) \(width)")
+                    let seen = bar.subviews.filter { !$0.isHidden }
+                    for (i, one) in seen.enumerated() {
+                        #expect(bar.bounds.contains(one.frame) && one.frame.width > 10, "\(pane) \(width) \(one)")
+                        for other in seen[(i + 1)...] { #expect(!one.frame.intersects(other.frame), "\(pane) \(width) \(one) \(other)") }
+                    }
+                    #expect(bar.countLabel.isHidden == (view.bounds.width < 380))
+                    if replaces { #expect(bar.replacement.frame.minX == bar.field.frame.minX && bar.replacement.frame.width == bar.field.frame.width) }
+                }
             }
-            window.setContentSize(NSSize(width: 600, height: 600))
-            window.layoutIfNeeded()
-            #expect(find.count?.superview == nil && find.bar?.frame.width == view.bounds.width, "\(pane): too narrow for both")
-            window.setContentSize(NSSize(width: 1000, height: 600))
-            window.layoutIfNeeded()
-            try await find.shows("1 of 1")
             find.perform(.hideFindInterface)
             window.layoutIfNeeded()
-            #expect(find.count?.superview == nil && find.label.isEmpty, "\(pane)")
+            #expect(!(pane == .source ? h.editor.isFindBarVisible : h.controller.previewPane.isFindBarVisible) && find.label.isEmpty, "\(pane)")
         }
     }
 
@@ -255,6 +263,99 @@ import Testing
             try find.type("zebra")
             try await find.pressReturn()
             try await h.until("the only one in \(pane), not \(find.label)") { find.label == "1 of 1" }
+        }
+    }
+
+    @Test func replacesOneAndAll() async throws {
+        let text = "a cat, a Cat\n\nconcat cat\n"
+        let h = try await Harness(text)
+        defer { h.close() }
+        let find = Finder(h, .source)
+        find.perform(.showReplaceInterface)
+        let bar = try #require(find.bar)
+        #expect(bar.isReplacing)
+        try find.type("cat")
+        try await find.shows("1 of 4")
+        bar.replacement.stringValue = "cat dog"
+        // performClick would stop the test process's run loop.
+        func press(_ title: String) throws {
+            let button = try #require(bar.subviews.compactMap { $0 as? NSButton }.first { $0.title == title })
+            #expect(button.isEnabled && !button.isHidden)
+            button.sendAction(button.action, to: button.target)
+        }
+        try press("Replace")
+        try await h.until("one replaced") { h.editor.text == "a cat dog, a Cat\n\nconcat cat\n" && find.label == "2 of 4" }
+        #expect(h.editor.textView.selectedRange() == NSRange(location: 13, length: 3), "the next one, not the new text")
+        h.document.undoManager!.undo()
+        #expect(h.editor.text == text)
+
+        bar.replacement.stringValue = "[x]("
+        try press("All")
+        try await find.shows("4 replaced")
+        #expect(h.editor.text == "a [x](, a [x](\n\ncon[x]( [x](\n")
+        try await h.settle()
+        #expect(try await h.pageMatchesText())
+        h.document.undoManager!.undo()
+        #expect(h.editor.text == text)
+        h.document.undoManager!.redo()
+        #expect(h.editor.text != text)
+    }
+
+    @Test func marksWhatIsInViewAndCleansUp() async throws {
+        let h = try await Harness(String(repeating: "a needle here\n", count: 3000))
+        defer { h.close() }
+        let find = Finder(h, .source), layout = h.editor.textView.layoutManager!
+        func isMarked(_ line: Int, _ offset: Int = 3) -> Bool { layout.temporaryAttribute(.backgroundColor, atCharacterIndex: line * 14 + offset, effectiveRange: nil) != nil }
+        try find.type("needle")
+        await find.bar!.finish()
+        try await h.until("marked") { h.editor.window!.displayIfNeeded(); return isMarked(0) && isMarked(5) }
+        #expect(!isMarked(5, 0) && !isMarked(2500))
+        // Drawn, because AppKit has its own idea of a selection without the keyboard.
+        func yellow(at location: Int) throws -> CGFloat {
+            let view = h.editor.textView, manager = view.layoutManager!
+            let glyphs = manager.glyphRange(forCharacterRange: NSRange(location: location, length: 1), actualCharacterRange: nil)
+            let rect = manager.boundingRect(forGlyphRange: glyphs, in: view.textContainer!).offsetBy(dx: view.textContainerOrigin.x, dy: view.textContainerOrigin.y)
+            let image = try #require(view.bitmapImageRepForCachingDisplay(in: rect))
+            view.cacheDisplay(in: rect, to: image)
+            let corner = try #require(image.colorAt(x: 1, y: 1)?.usingColorSpace(.sRGB))
+            return corner.greenComponent - corner.blueComponent
+        }
+        #expect(try yellow(at: 2) > 0.5 && yellow(at: 16) < 0.5 && yellow(at: 16) > 0.05)
+        #expect(h.editor.color(at: 3) == .black && h.editor.color(at: 14 + 3) != .black, "only the one it is at")
+        find.perform(.previousMatch)
+        try await find.shows("1,000+ found")
+        try await h.until("the last one") { h.editor.window!.displayIfNeeded(); return h.editor.textView.selectedRange().location == 2999 * 14 + 2 && isMarked(2995) }
+        #expect(h.editor.visibleLines().contains(2999))
+        find.perform(.nextMatch)
+        try await find.shows("1 of 1,000+")
+        #expect(h.editor.color(at: 0) == nil || isMarked(0), "syntax colours are another attribute")
+        // Escape gives the keyboard back, with the match selected.
+        try find.editor().doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+        #expect(!h.editor.isFindBarVisible && h.controller.window!.firstResponder === h.editor.textView && h.editor.textView.selectedRange().length == 6)
+        h.editor.window!.displayIfNeeded()
+        #expect(![0, 5, 2995].contains { isMarked($0) })
+        #expect(h.editor.textView.selectedTextAttributes[.backgroundColor] as? NSColor != .findHighlightColor)
+        #expect(h.editor.color(at: 3) != .black)
+    }
+
+    /// Through the menu's way: up from the field that has the keyboard.
+    @Test func menuCommandsWorkFromTheField() async throws {
+        let h = try await Harness("needle needle needle")
+        defer { h.close() }
+        for pane in Pane.allCases {
+            let find = Finder(h, pane)
+            try find.type("needle")
+            try await find.shows("1 of 3")
+            let editor = try find.editor()
+            #expect(h.controller.window!.firstResponder === editor)
+            func item(_ action: NSTextFinder.Action) -> NSMenuItem {
+                let item = NSMenuItem(title: "", action: #selector(NSTextView.performFindPanelAction(_:)), keyEquivalent: "")
+                item.tag = action.rawValue
+                return item
+            }
+            #expect(editor.validateMenuItem(item(.nextMatch)) && editor.validateMenuItem(item(.showReplaceInterface)) == (pane == .source))
+            editor.performFindPanelAction(item(.nextMatch))
+            try await find.shows("2 of 3")
         }
     }
 }

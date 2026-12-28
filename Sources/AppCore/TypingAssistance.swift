@@ -190,6 +190,7 @@ extension SourceTextView {
         case #selector(toggleTableButtons(_:)): item.state = Self.showsTableButtons ? .on : .off; return true
         case #selector(applyTableCommand(_:)): return validateTableItem(item)
         case #selector(applyFormat(_:)): return isEditable && !hasMarkedText()
+        case #selector(performFindPanelAction(_:)): return (enclosingScrollView as? EditorView)?.canPerformFind(item) == true
         default: return super.validateMenuItem(item)
         }
     }

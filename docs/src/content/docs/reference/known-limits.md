@@ -25,7 +25,7 @@ description: Where Sting slows down or behaves unexpectedly.
 - **LaTeX:** chemistry (`\ce`), links and images aren't supported in formulas. A command you define in one formula doesn't work in the others.
 - **Large diagrams and formulas:** a diagram with more than 500 connections or 50,000 characters, a very long formula, and anything that takes longer than 3 seconds to draw is shown as text.
 - **Math in HTML:** formulas inside HTML blocks are shown as text.
-- Find ignores accents, so `resume` also finds `résumé`. In the source it doesn't. The bar's options, such as Ignore Case, apply when you press Return, not while you type. The number of matches always follows the options.
+- Find ignores accents, so `resume` also finds `résumé`. In the source it doesn't. Only the source can look for full words or the starts of words, or mark every match.
 - Only the checkboxes of task lists can be changed there. To edit anything else, use the source.
 - A task right after another list marker, such as `- - [ ] a`, is shown as text instead of a checkbox.
 
