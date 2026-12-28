@@ -131,13 +131,98 @@ private func outline(_ text: String) -> String {
         ("> - a\n> - b|", "⇥", "> - a\n>   - b|", "ul(a ul(b))"),
         ("- a\n\t- b\n- c|", "⇥", "- a\n\t- b\n    - c|", "ul(a ul(b c))"),
         ("x|", "⇥", "x\t|", "x"),
-        ("```\n- a\n- b|\n```", "⇥", "```\n- a\n- b\t|\n```", nil),
+        ("```\n- a\n- b|\n```", "⇥", "```\n- a\n- b |\n```", nil),
     ] as [(String, String, String?, String?)])
     func tabKey(before: String, keys: String, after: String?, nesting: String?) {
         let e = Editor(before)
         e.type(keys)
         if let after { #expect(e.marked == after) }
         if let nesting { #expect(outline(e.view.text) == nesting) }
+    }
+
+    /// Tab must never replace several selected lines.
+    @Test(arguments: [
+        ("```\n‹a\nb›\n```", "⇥", "```\n‹    a\n    b›\n```"),
+        ("```\nx\n‹a\n\nb\n›```", "⇥⇥", "```\nx\n‹        a\n\n        b\n›```"),
+        ("```\nx ‹a› y\n```", "⇥", "```\n    x ‹a› y\n```"),
+        ("```\n    ‹a\n  b\nc›\n```", "⇤", "```\n  ‹a\nb\nc›\n```"),
+        ("‹```js\na\n```›", "⇥", "‹```js\n    a\n```›"),
+        ("```\na\n‹```\n\n~~~\n›b\n~~~", "⇥", "```\na\n‹```\n\n~~~\n›b\n~~~"),
+        // The block's own indentation
+        ("```\nif\n  a\n‹b\nc›\n```", "⇥", "```\nif\n  a\n‹  b\n  c›\n```"),
+        ("```\nif\n\ta\n‹\tb\n›c\n```", "⇥", "```\nif\n\ta\n‹\t\tb\n›c\n```"),
+        ("```\nif\n\ta\n‹\t\tb\nc›\n```", "⇤", "```\nif\n\ta\n‹\tb\nc›\n```"),
+        ("```\nif\n   a\n‹\tb›\n   c\n```", "⇤", "```\nif\n   a\n‹ b›\n   c\n```"),
+        // In quotes and lists, and indented code
+        ("> ```\n> ‹a\n> b›\n> ```", "⇥", "> ```\n> ‹    a\n>     b›\n> ```"),
+        ("> ```\n‹>   a\n> b\n›> ```", "⇤", "> ```\n‹> a\n> b\n›> ```"),
+        ("```\n‹> a\n> b›\n```", "⇥", "```\n‹    > a\n    > b›\n```"),
+        ("- ```\n‹    a\n  b\n›  ```", "⇤", "- ```\n‹  a\n  b\n›  ```"),
+        ("1. x\n   ```\n   ‹a\n   b›\n   ```", "⇥⇤⇤", "1. x\n   ```\n   ‹a\n   b›\n   ```"),
+        ("t\n\n‹    a\n\n      b›\n\nt", "⇥", "t\n\n‹      a\n\n        b›\n\nt"),
+        ("t\n\n‹    a\n     b›", "⇤", "t\n\n‹    a\n    b›"),
+        ("t\n\n‹\ta\n\tb›", "⇥", "t\n\n‹\t\ta\n\t\tb›"),
+        // Only a caret
+        ("```\n|a\n```", "⇥⇥⇤", "```\n    |a\n```"),
+        ("```\n  a|b\n```", "⇥", "```\n  a |b\n```"),
+        ("```\nif\n  a\n|\n```", "⇥x", "```\nif\n  a\n  x|\n```"),
+        ("```\n\ta\n|b\n```", "⇥", "```\n\ta\n\t|b\n```"),
+        ("- ```\n|\n  ```", "⇥⇥", "- ```\n      |\n  ```"),
+        ("> ```\n|> a\n> ```", "⇥", "> ```\n>     |a\n> ```"),
+        ("```\na\n|```", "⇥", "```\na\n|```"),
+        // Not code
+        ("a ‹b\nc› d", "⇥⇤", "a ‹b\nc› d"),
+        ("‹a\n›b", "⇥", "‹a\n›b"),
+        ("‹a\n\n```\nb\n```›", "⇥", "‹a\n\n```\nb\n```›"),
+        ("```\n‹b\n```\na›", "⇥", "```\n‹b\n```\na›"),
+        ("---\n‹a: 1\nb: 2›\n---\n", "⇥", "---\n‹a: 1\nb: 2›\n---\n"),
+        ("a ‹b› c", "⇥", "a \t| c"),
+    ])
+    func tabWithLinesSelected(before: String, keys: String, after: String) {
+        let e = Editor(before)
+        e.type(keys)
+        #expect(e.marked == after)
+    }
+
+    @Test func tabInALongCodeBlockIsFastAndExact() async throws {
+        let line = "if a {\n    b()\n}\n", text = "```\n" + String(repeating: line, count: 10_000) + "```\n"
+        let e = Editor(text)
+        e.text.setSelectedRange(NSRange(location: 4, length: text.utf16.count - 8))
+        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) // other suites run at the same time
+        e.type("⇥")
+        let took = Duration.nanoseconds(Int64(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start))
+        #expect(e.view.text == "```\n" + String(repeating: "    if a {\n        b()\n    }\n", count: 10_000) + "```\n")
+        #expect(took < .seconds(5), "\(took)")
+        try await e.nextEvent()
+        e.undo.undo()
+        #expect(e.view.text == text && !e.undo.canUndo)
+    }
+
+    @Test func tabKeepsCodeCodeAndLosesNothing() async {
+        var r = Corpus.Random(seed: 21), changed = 0
+        let starts = ["", "", "  ", "    ", "\t", "- ", "- a\n\n      ", "> ", ">     "]
+        for _ in 0..<1_500 {
+            await Task.yield()
+            let text = (0..<Int.random(in: 3...9, using: &r)).map { i in
+                switch Int.random(in: 0..<6, using: &r) {
+                case 0: ""
+                case 1...2: ["", "- ", "> "].randomElement(using: &r)! + "```" // the line index knows no others
+                default: starts.randomElement(using: &r)! + "w\(i)"
+                }
+            }.joined(separator: "\n")
+            let e = Editor(text), n = text.utf16.count, at = Int.random(in: 0..<n, using: &r)
+            let range = NSRange(location: at, length: Int.random(in: 0...(n - at), using: &r)), outward = Bool.random(using: &r)
+            func blocks(_ text: String) -> [String] {
+                let html = TextSnapshot(copying: text as NSString).withUTF8(GFMDialect().render).blocks.map(\.html).joined()
+                return html.matches(of: #/(?s)<pre.*?</pre>/#).map { String($0.output.replacing(#/\s/#, with: "")) }
+            }
+            guard let change = Draft(text as NSString, e.view.index, selections: [range]).indentedCode(outward: outward) else { continue }
+            e.text.setSelectedRange(range)
+            e.view.textView.edit { _ in change }
+            if e.view.text != text { changed += 1 }
+            #expect(blocks(e.view.text) == blocks(text) && shown(e.view.text) == shown(text), "\(outward) \(range): \(text)\n->\n\(e.view.text)")
+        }
+        #expect(changed > 300, "\(changed)")
     }
 
     @Test func listsMadeByTypingNestAsShown() {
@@ -213,13 +298,13 @@ private func outline(_ text: String) -> String {
         ("a **|**", "*", "a ***|**"),
         ("a **b|**", "**", "a **b**|"),
         // Code that only GFM recognises
-        ("> ```\n> - a|", " (⇥⏎", "> ```\n> - a (\t\n|"),
-        ("- ```\n  - a|", " (⇥⏎", "- ```\n  - a (\t\n|"),
+        ("> ```\n> - a|", " (⇥⏎", "> ```\n> - a (   \n|"),
+        ("- ```\n  - a|", " (⇥⏎", "- ```\n  - a (   \n|"),
         ("- ```|", "⏎", "- ```\n|"),
         ("> ```\n> |", "(\"", "> ```\n> (\"|"),
         ("a\n\n    |", "(b)", "a\n\n    (b)|"),
-        ("a\n\n    - code|", " (⇥⏎", "a\n\n    - code (\t\n|"),
-        ("- a\n\n      - code|", "⇥", "- a\n\n      - code\t|"),
+        ("a\n\n    - code|", " (⇥⏎", "a\n\n    - code (    \n|"),
+        ("- a\n\n      - code|", "⇥", "- a\n\n      - code  |"),
         ("> ```\n> x\n> ```\n> - a|", "⏎(", "> ```\n> x\n> ```\n> - a\n> - (|)"),
         ("- ```\n  x\n- a|", "⏎(", "- ```\n  x\n- a\n- (|)"),
         ("- a\n  - b\n    - c|", "⏎(", "- a\n  - b\n    - c\n    - (|)"),
@@ -351,9 +436,7 @@ private func outline(_ text: String) -> String {
         SourceTextView.completes = false
         e.type("⏎(")
         #expect(e.marked == "- a\n(|")
-        let item = NSMenuItem(title: "", action: #selector(SourceTextView.toggleCompletion(_:)), keyEquivalent: "")
-        #expect(e.view.textView.validateMenuItem(item) && item.state == .off)
-        e.view.textView.toggleCompletion(nil)
+        SourceTextView.completes = true
         e.type("⌫- (")
         #expect(e.marked == "- a\n- (|)")
     }
@@ -419,7 +502,7 @@ private func outline(_ text: String) -> String {
     }
 
     @Test func eachActionIsOneUndoStep() async throws {
-        for (before, keys) in [("a |", "("), ("‹a›", "*"), ("- a|", "⏎"), ("- a\n- |", "⏎"), ("- a\n‹- b\n- c›", "⇥"), ("(|)", "⌫"), ("a (|)", "⏎"), ("‹a› b\n‹c›", "`")] {
+        for (before, keys) in [("a |", "("), ("‹a›", "*"), ("- a|", "⏎"), ("- a\n- |", "⏎"), ("- a\n‹- b\n- c›", "⇥"), ("```\n‹a\nb›\n```", "⇥"), ("(|)", "⌫"), ("a (|)", "⏎"), ("‹a› b\n‹c›", "`")] {
             let e = Editor(before), text = e.view.text
             e.type(keys)
             let after = e.view.text

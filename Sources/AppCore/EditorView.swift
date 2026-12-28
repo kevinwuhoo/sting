@@ -466,6 +466,8 @@ public final class SourceTextView: NSTextView {
     /// Where the typing help keeps its settings. Tests replace it, because their processes run side by side.
     static var defaults = UserDefaults.standard
     fileprivate var onUserInput: () -> Void = {}
+    /// Whether Escape closed something outside the source.
+    var onEscape: () -> Bool = { false }
     fileprivate var beforeDrawing: () -> Void = {}
     var formatBar: FormatBar?
     var isBarDue = false
@@ -502,6 +504,7 @@ public final class SourceTextView: NSTextView {
     public override func doCommand(by selector: Selector) {
         if insertMenuHandles(selector) { return }
         if selector == #selector(cancelOperation(_:)), isBarVisible || isBarDue { return hideBar() }
+        if selector == #selector(cancelOperation(_:)), onEscape() { return }
         super.doCommand(by: selector)
     }
 

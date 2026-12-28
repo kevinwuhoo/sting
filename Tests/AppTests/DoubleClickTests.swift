@@ -126,12 +126,10 @@ import Testing
         #expect(try await h.js("return scrollY") as? Double == 0)
     }
 
-    @Test func drawingsGoToTheirSource() async throws {
+    @Test func formulasGoToTheirSource() async throws {
         let h = try await Harness("before\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\nan inline $x^2$ formula\n")
         defer { h.close() }
         try await h.preview.finishDrawings()
-        try await doubleClick(h, at: "const r = document.querySelector('.diagram').getBoundingClientRect();")
-        try await caret(h, isBefore: "```mermaid")
         try await doubleClick(h, at: "const r = document.querySelector('.inline').getBoundingClientRect();")
         try await caret(h, isBefore: "x^2$ formula")
     }

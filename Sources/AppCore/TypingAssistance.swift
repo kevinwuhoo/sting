@@ -8,7 +8,6 @@ extension SourceTextView {
         set { Preference.completion.isOn = newValue }
     }
 
-    @objc func toggleCompletion(_ sender: Any?) { Self.completes.toggle() }
     @objc func applyFormat(_ sender: NSMenuItem) { if let format = Format(rawValue: sender.tag) { apply(format) } }
 
     func apply(_ format: Format) { applyKeepingBar { $0.toggling(format) } }
@@ -36,17 +35,14 @@ extension SourceTextView {
     }
 
     public override func insertNewline(_ sender: Any?) { if !complete({ $0.cellBelow() ?? $0.newline() }) { super.insertNewline(sender) } }
-    public override func insertTab(_ sender: Any?) { if !complete({ $0.nextCell(backward: false) ?? $0.indented(outward: false) }) { super.insertTab(sender) } }
-    public override func insertBacktab(_ sender: Any?) { if !complete({ $0.nextCell(backward: true) ?? $0.indented(outward: true) }) { super.insertBacktab(sender) } }
+    public override func insertTab(_ sender: Any?) { if !complete({ $0.nextCell(backward: false) ?? $0.indented(outward: false) ?? $0.indentedCode(outward: false) }) { super.insertTab(sender) } }
+    public override func insertBacktab(_ sender: Any?) { if !complete({ $0.nextCell(backward: true) ?? $0.indented(outward: true) ?? $0.indentedCode(outward: true) }) { super.insertBacktab(sender) } }
     public override func deleteBackward(_ sender: Any?) { if !complete({ $0.deletingPair() }) { super.deleteBackward(sender) } }
 
     public override func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
-        case #selector(toggleCompletion(_:)): item.state = Self.completes ? .on : .off; return true
-        case #selector(toggleBar(_:)): item.state = Self.showsBar ? .on : .off; return true
-        case #selector(toggleInsertMenu(_:)): item.state = Self.showsInsertMenu ? .on : .off; return true
-        case #selector(toggleTableButtons(_:)): item.state = Self.showsTableButtons ? .on : .off; return true
         case #selector(applyTableCommand(_:)): return validateTableItem(item)
+        case #selector(moveLineUp(_:)), #selector(moveLineDown(_:)): return canMoveLines(down: item.action == #selector(moveLineDown(_:)))
         case #selector(applyFormat(_:)): return isEditable && !hasMarkedText()
         default: return super.validateMenuItem(item)
         }

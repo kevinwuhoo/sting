@@ -22,10 +22,14 @@ import AppKit
     }
 
     static let completion = Preference("Complete lists and pairs while typing", offKey: "typesWithoutCompletion")
-    static let formatBar = Preference("Show formatting bar on selection", offKey: "hidesFormatBar")
-    static let insertMenu = Preference("Show insert menu after typing /", offKey: "hidesInsertMenu")
-    static let tableButtons = Preference("Show + buttons at tables", offKey: "hidesTableButtons")
+    static let formatBar = Preference("Show formatting bar on selection", offKey: "hidesFormatBar", onChange: { eachEditor { $0.hideBar() } })
+    static let insertMenu = Preference("Show insert menu after typing /", offKey: "hidesInsertMenu", onChange: { eachEditor { $0.closeInsertMenu() } })
+    static let tableButtons = Preference("Show + buttons at tables", offKey: "hidesTableButtons", onChange: { eachEditor { $0.hideTableButtons() } })
     static let doubleClick = Preference("Double-click the preview to edit that place", offKey: "ignoresDoubleClick")
+
+    private static func eachEditor(_ change: (SourceTextView) -> Void) {
+        for window in NSApplication.shared.windows { (window.windowController as? DocumentWindowController).map { change($0.editor.textView) } }
+    }
 
     /// What the Settings window shows, in order.
     static let groups: [(title: String, preferences: [Preference])] = [
@@ -34,8 +38,8 @@ import AppKit
     ]
 }
 
-/// A checkbox for every preference. Made when it is first opened.
-final class SettingsWindow: NSWindow, NSWindowDelegate {
+/// A checkbox for every preference, and a button that opens the guide. Made when it is first opened.
+final class SettingsWindow: NSWindow {
     private(set) static var shared: SettingsWindow?
 
     static func show() {
@@ -44,6 +48,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
+    let help = NSButton()
     private(set) var checkboxes: [(button: NSButton, preference: Preference)] = []
 
     init() {
@@ -52,7 +57,6 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         isReleasedWhenClosed = false
         isRestorable = false
         tabbingMode = .disallowed
-        delegate = self
 
         let grid = NSGridView(numberOfColumns: 2, rows: 0)
         grid.rowSpacing = 8
@@ -60,6 +64,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         for (i, group) in Preference.groups.enumerated() {
             for (j, preference) in group.preferences.enumerated() {
                 let button = NSButton(checkboxWithTitle: preference.title, target: self, action: #selector(toggle))
+                button.state = preference.isOn ? .on : .off
                 checkboxes.append((button, preference))
                 let row = grid.addRow(with: [j == 0 ? NSTextField(labelWithString: group.title + ":") : NSGridCell.emptyContentView, button])
                 if i > 0, j == 0 { row.topPadding = 12 }
@@ -81,26 +86,29 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         let content = NSView()
         grid.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(grid)
+        help.bezelStyle = .helpButton
+        help.title = ""
+        help.action = #selector(AppDelegate.openSettingsGuide) // without a target it goes to the delegate
+        help.toolTip = "Read what each setting does"
+        help.setAccessibilityLabel("Help")
+        help.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(help)
         NSLayoutConstraint.activate([
             grid.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
-            grid.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
             grid.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 30),
             grid.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -30),
+            help.topAnchor.constraint(equalTo: grid.bottomAnchor, constant: 12),
+            help.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            help.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
         ])
         contentView = content
         setContentSize(content.fittingSize)
-        readPreferences()
         center()
     }
 
     @objc private func toggle(_ button: NSButton) {
         checkboxes.first { $0.button === button }?.preference.isOn = button.state == .on
     }
-
-    private func readPreferences() { for (button, preference) in checkboxes { button.state = preference.isOn ? .on : .off } }
-
-    /// The Format menu has some of these too.
-    func windowDidBecomeKey(_ notification: Notification) { readPreferences() }
 
     override func cancelOperation(_ sender: Any?) { close() }
 }
