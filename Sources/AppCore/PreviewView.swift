@@ -15,6 +15,8 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     var onUserInput: () -> Void = {}
     /// The user clicked a task box. Returns false if that changed nothing.
     var onToggleTask: (_ note: String, _ block: Int, _ blockCount: Int) -> Bool = { _, _, _ in false }
+    /// Where the button at a code block copies to. Tests use their own.
+    var pasteboard = NSPasteboard.general
     /// WebKit's process died, and the page with it.
     var onCrash: () -> Void = {}
     /// Whether any text in the page is selected.
@@ -37,6 +39,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         }
         configuration.userContentController.addScriptMessageHandler(TaskMessages(self), contentWorld: Self.world, name: "toggled")
         configuration.userContentController.addScriptMessageHandler(DrawingMessages(), contentWorld: Self.world, name: DrawingMessages.name)
+        configuration.userContentController.addScriptMessageHandler(CopyButton.Messages(), contentWorld: Self.world, name: CopyButton.messageName)
         navigationDelegate = self
         underPageBackgroundColor = .textBackgroundColor
         setAccessibilityLabel("Preview")

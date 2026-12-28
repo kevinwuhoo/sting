@@ -5,7 +5,7 @@ enum PreviewPage {
     static func html(nonce: String, extraStyle: String) -> String {
         """
         <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">
-        <style nonce="\(nonce)">\(css)\(scrollingCSS)\(extraStyle)</style></head><body><main></main></body></html>
+        <style nonce="\(nonce)">\(css)\(scrollingCSS)\(CopyButton.css)\(extraStyle)</style></head><body><main></main></body></html>
         """
     }
 
@@ -512,6 +512,8 @@ enum PreviewPage {
         const r = getSelection().getRangeAt(0).getBoundingClientRect();
         if (r.height > 0 && (r.bottom <= 0 || r.top >= innerHeight)) scrollBy(0, r.top - innerHeight / 2);
       }
+
+      \(CopyButton.script)
 
       const asWritten = b => sources.get(b) ?? b.innerHTML; // before anything was drawn
       return {
