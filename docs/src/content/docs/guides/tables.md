@@ -62,7 +62,7 @@ Right-click a cell, or put the cursor in it and use **Format > Table**, to:
 
 To change several rows or columns at once, select across them first, then right-click inside the selection. The menu shows how many it will delete, such as **Delete 3 Rows**.
 
-- **Moving:** the same cells stay selected, so you can choose the command again to move them further.
+- **Moving:** the same cells stay selected, so you can choose the command again to move them further. For rows, you can also press **⌃⌘↑** and **⌃⌘↓**.
 - **Aligning:** this changes the whole column. A tick shows the current alignment, and choosing it again removes it.
 - **Header row:** it always stays first. You can't move or delete it, or add a row above it, even as part of a larger selection. To remove it, use **Delete Table**.
 - **Last remaining column:** you can't delete it. Use **Delete Table** instead.

@@ -66,6 +66,9 @@ import SourceEditing
             item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
             .separator(),
+            item("Move Line Up", #selector(SourceTextView.moveLineUp(_:)), "\u{F700}", [.command, .control]), // the arrow keys
+            item("Move Line Down", #selector(SourceTextView.moveLineDown(_:)), "\u{F701}", [.command, .control]),
+            .separator(),
             findMenu,
             item("Check Spelling While Typing", #selector(NSTextView.toggleContinuousSpellChecking(_:))),
         ])

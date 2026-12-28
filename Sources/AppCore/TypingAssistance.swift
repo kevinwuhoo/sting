@@ -48,6 +48,7 @@ extension SourceTextView {
         case #selector(toggleInsertMenu(_:)): item.state = Self.showsInsertMenu ? .on : .off; return true
         case #selector(toggleTableButtons(_:)): item.state = Self.showsTableButtons ? .on : .off; return true
         case #selector(applyTableCommand(_:)): return validateTableItem(item)
+        case #selector(moveLineUp(_:)), #selector(moveLineDown(_:)): return canMoveLines(down: item.action == #selector(moveLineDown(_:)))
         case #selector(applyFormat(_:)): return isEditable && !hasMarkedText()
         default: return super.validateMenuItem(item)
         }

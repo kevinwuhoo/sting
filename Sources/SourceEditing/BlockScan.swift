@@ -88,6 +88,29 @@ extension Draft {
         let end = units(last)[head(last, depth: 0).indent...], run = end.prefix { $0 == mark.first }
         return Fence(open: open, last: last, isClosed: last > open && run.count >= count && end[run.endIndex...].allSatisfy(\.isBlank))
     }
+
+    /// The code block that the line is in, and its lines without the fences. An indented block has none and always ends.
+    func codeLines(around line: Int) -> (all: ClosedRange<Int>, content: Range<Int>, isClosed: Bool)? {
+        if let fence = fence(around: line) {
+            return (fence.open...fence.last, fence.open + 1..<max(fence.open + 1, fence.isClosed ? fence.last : fence.last + 1), fence.isClosed)
+        }
+        guard line >= index.frontmatterLineCount, index.isProse(line), isInnerCode(line) else { return nil }
+        let depth = head(line).depth
+        var span = 200
+        while true {
+            let from = max(index.frontmatterLineCount, line - span), to = min(index.count - 1, line + span), code = innerCode(from...to)
+            func goesOn(_ l: Int) -> Bool { (from...to).contains(l) && head(l).depth == depth && (code.contains(l) || (head(l).isBlank && index.isProse(l))) }
+            var first = line, last = line
+            while goesOn(first - 1) { first -= 1 }
+            while goesOn(last + 1) { last += 1 }
+            if (first > from || from == index.frontmatterLineCount) && (last < to || to == index.count - 1) {
+                while first < line, head(first).isBlank { first += 1 }
+                while last > line, head(last).isBlank { last -= 1 }
+                return (first...last, first..<last + 1, true)
+            }
+            span *= 4
+        }
+    }
 }
 
 // MARK: - Lines that are not plain text
