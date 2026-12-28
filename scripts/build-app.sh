@@ -1,26 +1,35 @@
 #!/bin/bash
 # Builds "build/Sting.app", signed for use on this Mac only.
+# With --release, signs it for other Macs and adds Sparkle, which keeps it up to date. scripts/release.sh does the rest.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+version="${STING_VERSION:-$(git describe --tags --abbrev=0 2>/dev/null || echo 0)}" # the last tag
+build="$(git rev-list --count HEAD 2>/dev/null || echo 1)" # updates go by this number, so it has to grow
+identity="Developer ID Application: Kevin Wu (Z5QWFA7YF8)"
+feed="https://github.com/kevinwuhoo/sting/releases/latest/download/appcast.xml"
+update_key="SMmO9McfSaYhMIrbGWXInn2wFRw0gcsG6vfb0xfCAPY=" # public half of the key that signs updates; `generate_keys --account sting -p` prints it
+release=false
+if [[ "${1:-}" == --release ]]; then release=true; elif [[ $# -gt 0 ]]; then echo "usage: $0 [--release]" >&2; exit 2; fi
 swift build -c release -q --product Sting
 app="build/Sting.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/Sting.icns "$app/Contents/Resources/Sting.icns"
 cp -R Sources/AppCore/Resources/Drawing "$app/Contents/Resources/Drawing"
+cp .build/checkouts/swift-cmark/COPYING "$app/Contents/Resources/swift-cmark-LICENSE.txt"
 cp "$(swift build -c release --show-bin-path)/Sting" "$app/Contents/MacOS/Sting"
 strip -x "$app/Contents/MacOS/Sting"
-cat > "$app/Contents/Info.plist" <<'PLIST'
+cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleName</key><string>Sting</string>
-  <key>CFBundleIdentifier</key><string>local.sting</string>
+  <key>CFBundleIdentifier</key><string>com.kevinformatics.sting</string>
   <key>CFBundleExecutable</key><string>Sting</string>
   <key>CFBundleIconFile</key><string>Sting</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$build</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
@@ -51,5 +60,22 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
   </dict></array>
 </dict></plist>
 PLIST
-codesign --force --sign - "$app" 2>/dev/null
+if $release; then
+  sparkle="$(scripts/sparkle.sh)"
+  framework="$app/Contents/Frameworks/Sparkle.framework"
+  mkdir -p "$app/Contents/Frameworks"
+  ditto "$sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$framework"
+  cp "$sparkle/LICENSE" "$app/Contents/Resources/Sparkle-LICENSE.txt"
+  rm -rf "$framework/XPCServices" "$framework/Versions/B/XPCServices" # only sandboxed apps need them
+  plutil -insert SUFeedURL -string "$feed" "$app/Contents/Info.plist"
+  plutil -insert SUPublicEDKey -string "$update_key" "$app/Contents/Info.plist"
+  plutil -insert SUEnableAutomaticChecks -bool true "$app/Contents/Info.plist"
+  # From the inside out: each signature covers the ones within.
+  for part in "$framework/Versions/B/Autoupdate" "$framework/Versions/B/Updater.app" "$framework" "$app"; do
+    codesign --force --options runtime --timestamp --sign "$identity" "$part"
+  done
+  codesign --verify --deep --strict "$app"
+else
+  codesign --force --sign - "$app" 2>/dev/null
+fi
 echo "$PWD/$app ($(du -sh "$app" | cut -f1 | tr -d ' '))"
