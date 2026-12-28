@@ -15,6 +15,8 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     var onUserInput: () -> Void = {}
     /// The user clicked a task box. Returns false if that changed nothing.
     var onToggleTask: (_ note: String, _ block: Int, _ blockCount: Int) -> Bool = { _, _, _ in false }
+    /// The pointer is on a link with this address, or on none. The place is in the view.
+    var onPointAtLink: ((address: String, place: NSRect)?) -> Void = { _ in }
     var onDoubleClick: (DoubleClick) -> Void = { _ in }
     /// The page has left out at least one image that it would show if remote images were allowed. Once per page.
     var onBlockedImage: () -> Void = {}
@@ -40,7 +42,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         configuration.userContentController.addUserScript(
             WKUserScript(source: PreviewPage.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.world))
         super.init(frame: .zero, configuration: configuration)
-        for name in ["scrolled", "languages", DoubleClick.messageName, "blocked", DiagramZoom.messageName] {
+        for name in ["scrolled", "languages", LinkTip.messageName, DoubleClick.messageName, "blocked", DiagramZoom.messageName] {
             configuration.userContentController.add(Messages(self), contentWorld: Self.world, name: name)
         }
         configuration.userContentController.addScriptMessageHandler(TaskMessages(self), contentWorld: Self.world, name: "toggled")
@@ -63,6 +65,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         files.folder = folder
         files.allowsRemoteImages = allowsRemoteImages
         hasSelection = false
+        onPointAtLink(nil)
         isZoomed = false
         files.extraStyle = extraStyle
         pageLoad?.resume(throwing: CancellationError())
@@ -102,6 +105,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
             removed = 0
             sent += chunk.count
         } while sent < splice.inserted.count
+        onPointAtLink(nil) // the link may be gone
         if let opening {
             _ = await scroll(to: opening, blockCount: count)
             try await call("await preview.drawn(); await preview.drawn()") // the second one starts after the first is on screen
@@ -166,6 +170,10 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
             if message.name == "languages" {
                 guard (message.body as? [String])?.contains(where: { CodeTokenizer.language(named: $0) != nil }) == true else { return }
                 view?.evaluateJavaScript(CodeColors.script, in: nil, in: PreviewView.world)
+                return
+            }
+            if message.name == LinkTip.messageName {
+                view.map { $0.onPointAtLink(LinkTip.read(message.body, zoom: $0.pageZoom, folder: $0.files.folder)) }
                 return
             }
             if message.name == DoubleClick.messageName {
