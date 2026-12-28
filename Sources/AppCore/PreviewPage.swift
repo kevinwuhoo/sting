@@ -491,6 +491,7 @@ enum PreviewPage {
         else if (distance) scrollBy(0, distance);
       }
 
+      \(LinkTip.script)
 
       let queued = false;
       function report() {

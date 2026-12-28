@@ -13,6 +13,26 @@ final class PreviewPane: NSView, NSMenuItemValidation, FindHost {
         preview.frame = bounds
         preview.autoresizingMask = [.width, .height]
         addSubview(preview)
+        preview.onPointAtLink = { [weak self] in self?.show(link: $0) }
+    }
+
+    /// Made when the pointer is first on a link.
+    private(set) var linkTip: LinkTip?
+
+    private func show(link: (address: String, place: NSRect)?) {
+        guard let link, let preview, !link.address.isEmpty else { linkTip?.hide(); return }
+        let tip = linkTip ?? LinkTip()
+        if linkTip == nil {
+            addSubview(tip)
+            linkTip = tip
+        }
+        tip.show(link.address, at: convert(link.place, from: preview), in: preview.frame)
+    }
+
+    /// The link may be somewhere else now.
+    override func resizeSubviews(withOldSize size: NSSize) {
+        linkTip?.hide()
+        super.resizeSubviews(withOldSize: size)
     }
 
     // MARK: Find
