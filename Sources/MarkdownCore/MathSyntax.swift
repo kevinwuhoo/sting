@@ -6,7 +6,7 @@ import Foundation
 ///
 /// A formula becomes `<span class="math"><code>a</code></span>`, or `class="math display"`; see `PreviewPage`.
 /// ```` ```math ```` needs nothing here, as it is an ordinary code block.
-enum MathSyntax {
+public enum MathSyntax {
     // Process-wide and immutable once made.
     nonisolated(unsafe) static let cmarkExtension: UnsafeMutablePointer<cmark_syntax_extension> = {
         let ext = cmark_syntax_extension_new("math")!
@@ -90,6 +90,23 @@ enum MathSyntax {
             (beforePrevious, previous) = (previous, c)
         }
         return false
+    }
+
+    /// Whether the place between the two texts, which are one paragraph, is in a formula.
+    public static func holds(_ before: String, before after: String) -> Bool {
+        let caret = before.utf8.count
+        var text = before + after
+        return text.withUTF8 { b in
+            var i = 0
+            while i < caret {
+                if b[i] == backslash { i += 2; continue }
+                guard b[i] == dollar else { i += 1; continue }
+                guard let formula = formula(in: b, at: i) else { while i < caret, b[i] == dollar { i += 1 }; continue }
+                if caret < formula.end { return true }
+                i = formula.end
+            }
+            return false
+        }
     }
 
     private static func isSpace(_ c: UInt8) -> Bool { c == 32 || (9...13).contains(c) }

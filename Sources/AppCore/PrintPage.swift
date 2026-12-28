@@ -84,7 +84,7 @@ import WebKit
     const keep = new Map();
     // Beyond 10,000 rows, handling each by itself would take WebKit too long.
     const long = tables.filter(t => t.rows.length <= 10000 && !short.has(t) && !t.querySelector('[rowspan], [colspan], table') && [...t.rows].every(r => rect(r).height < page))
-      .map(t => [t, rect(t).width / room(t), [...t.rows[0].cells].map(c => rect(c).width), [...t.rows].slice(0, 2).reduce((sum, r) => sum + rect(r).height, 0)]);
+      .map(t => [t, rect(t).width / room(t), [...([...t.rows].find(r => rect(r).height) ?? t.rows[0]).cells].map(c => rect(c).width), [...t.rows].slice(0, 2).reduce((sum, r) => sum + rect(r).height, 0)]);
     for (const [t, width, columns, top] of long) { // 2 px more, or rounding could break a word that just fitted
       t.classList.add('rows');
       t.style.width = `min(100%, ${width * 100}% + ${2 * columns.length}px)`;

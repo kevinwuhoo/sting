@@ -574,6 +574,8 @@ enum PreviewPage {
     blockquote > :last-child, li > :last-child { margin-bottom: 0; }
     table { display: block; width: max-content; max-width: 100%; overflow: auto; border-collapse: collapse; }
     th, td { padding: 6px 13px; border: 1px solid var(--line); } th { font-weight: 600; }
+    /* Markdown has no table without a header, so an empty one stands for none. */
+    table:has(tbody td:not(:empty)) > thead:not(:has(:is(th, td):not(:empty), [width])) { display: none; }
     tr:nth-child(2n) { background: var(--soft); }
     .frontmatter { font-size: .85em; color: var(--muted); border-bottom: 1px solid var(--line); }
     table.frontmatter { width: auto; padding-bottom: 12px; }
