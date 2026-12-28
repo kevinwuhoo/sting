@@ -5,7 +5,7 @@ public enum LineEnding: String, Sendable, CaseIterable {
     public var name: String { switch self { case .lf: "LF"; case .crlf: "CRLF"; case .cr: "CR" } }
 }
 
-public enum TextEncoding: Sendable, CaseIterable {
+public enum TextEncoding: Sendable {
     case utf8, utf16LittleEndian, utf16BigEndian, windows1252, latin1
 
     var foundation: String.Encoding {

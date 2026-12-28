@@ -1,12 +1,17 @@
 import AppKit
+import SourceEditing
 
 @MainActor enum MainMenu {
-    static func make(recents: any NSMenuDelegate) -> NSMenu {
+    static func make(recents: any NSMenuDelegate, updater: Updater? = nil) -> NSMenu {
         let name = "Sting"
         let main = NSMenu()
 
-        add(to: main, name, [
-            item("About \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+        let updates = updater == nil ? [] : [
+            item("Check for Updates…", #selector(Updater.checkForUpdates(_:))),
+            item("Check for Updates Automatically", #selector(Updater.toggleAutomaticChecks(_:))),
+        ]
+        for update in updates { update.target = updater }
+        add(to: main, name, [item("About \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))] + updates + [
             .separator(),
             item("Hide \(name)", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
