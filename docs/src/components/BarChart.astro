@@ -1,0 +1,54 @@
+---
+// A grouped bar chart with error bars: one row for each editor, one bar for each series. Shorter is better.
+// Every value is also text, so it needs no script and no separate table.
+interface Props {
+	title: string;
+	unit: string;
+	digits?: number;
+	series: [string, string];
+	/** Median, then the low and high end of its 95% confidence interval. Or words that say why there is no bar. */
+	rows: { name: string; version: string; values: ([number, number, number] | string)[] }[];
+}
+const { title, unit, digits = 0, series, rows } = Astro.props;
+const max = Math.max(...rows.flatMap((row) => row.values.map((value) => (typeof value === 'string' ? 0 : value[2]))));
+const show = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const share = (value: number) => (value / max).toFixed(4);
+---
+
+<figure class="bar-chart not-content">
+	<figcaption>
+		<span class="title">{title}</span>
+		<span class="legend" aria-hidden="true">{series.map((name) => <span class="key">{name}</span>)}</span>
+	</figcaption>
+	<ul role="list">
+		{rows.map((row) => (
+			<li>
+				<span class="name">{row.name} <span class="version">{row.version}</span></span>
+				<div class="bars">
+					{row.values.map((value, i) => {
+						if (typeof value === 'string') {
+							return (
+								<div class="line">
+									<span class="sr-only">{series[i]}: </span>
+									<span class="value none">{value}</span>
+								</div>
+							);
+						}
+						const [median, low, high] = value;
+						const interval = `${show(low)}–${show(high)} ${unit}`;
+						return (
+							<div class="line" style={`--value: ${share(median)}; --low: ${share(low)}; --high: ${share(high)}`} title={`95% interval: ${interval}`}>
+								<span class="bar" />
+								<span class="error" />
+								<span class="sr-only">{series[i]}: </span>
+								<span class="value">{show(median)} {unit}</span>
+								<span class="sr-only">, 95% interval {interval}</span>
+							</div>
+						);
+					})}
+				</div>
+			</li>
+		))}
+	</ul>
+	<div class="note"><slot /></div>
+</figure>

@@ -153,6 +153,16 @@ class Profiles(Folder):
         vault = json.loads((e.state / "user/obsidian.json").read_text())["vaults"]
         self.assertEqual([v["path"] for v in vault.values()], [str(e.doc.parent)])
 
+    def test_marktext_keeps_to_its_own_folder(self):
+        e = c.MarkText(self.work)
+        c.seed(e)
+        self.assertFalse(json.loads((e.state / "user/preferences.json").read_text())["restoreEditors"])
+        self.assertIn(f"--user-data-dir={e.state / 'user'}", e.command())
+
+    def test_every_editor_may_be_a_download_that_is_not_installed(self):
+        with mock.patch.object(c, "ROOT", self.work), mock.patch.object(c.Obsidian, "app", "/Applications/Not Installed.app"):
+            self.assertEqual(c.Obsidian(self.work).source, self.work / "build/compare/apps/Not Installed.app")
+
     def test_each_run_starts_from_the_template(self):
         e = c.Zed(self.work)
         c.seed(e)

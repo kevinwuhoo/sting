@@ -79,6 +79,8 @@ class Editor:
 
     def __init__(self, work):
         self.source = Path(self.app)
+        if not self.source.exists():
+            self.source = ROOT / "build/compare/apps" / self.source.name  # downloads that you do not want to install
         self.home = work / self.key
         self.state, self.template = self.home / "state", self.home / "template"
         self.program_app = self.home / self.source.name if self.copied else self.source
@@ -224,15 +226,23 @@ class Obsidian(Editor):
         return None if '"mode": "source"' in saved and '"mode": "preview"' in saved else "its preview is not open beside the text"
 
 
+class MarkText(Editor):
+    """Text is formatted where it is typed, so its one pane is both the source and the preview."""
+    key, name, binary, app, single = "marktext", "MarkText", "marktext", "/Applications/MarkText.app", True
+    type_steps = "focus,cmd+126"  # it opens without a caret
+
+    def seed(self):
+        write_json(self.state / "user/preferences.json", {
+            "startUpAction": "blank", "restoreLayoutState": False, "restoreEditors": False})
+
+    def command(self, priming=False):
+        return [self.program, f"--user-data-dir={self.state / 'user'}", "--use-mock-keychain", "--disable-spellcheck", str(self.doc)]
+
+
 class OpenSource(Editor):
     """A native open source editor. It runs as a copy with a home folder of its own, because some write into ~/Documents."""
     copied = True
     settings = {}
-
-    def __init__(self, work):
-        super().__init__(work)
-        if not self.source.exists():
-            self.source = ROOT / "build/compare/apps" / self.source.name  # downloads that you do not want to install
 
     @property
     def environment(self):
@@ -293,7 +303,7 @@ class MiaoYan(OpenSource):
                 "storageUrl": str(self.doc.parent)}
 
 
-EDITORS = {e.key: e for e in (Ours, Zed, VSCode, Obsidian, TextEdit, Clearly, ClearlyPreview, MarkEdit, MiaoYan)}
+EDITORS = {e.key: e for e in (Ours, Zed, VSCode, Obsidian, MarkText, TextEdit, Clearly, ClearlyPreview, MarkEdit, MiaoYan)}
 
 
 def write_json(path, value):
