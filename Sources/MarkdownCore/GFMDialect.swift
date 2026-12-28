@@ -184,7 +184,7 @@ public struct GFMDialect: Dialect {
                 if type == CMARK_NODE_HEADING {
                     let (title, shown) = Self.plainText(node)
                     heading = part == nil ? slugs.heading(titled: title) : part!.heading(titled: title)
-                    if !shown.isEmpty { outline.append(OutlineHeading(level: Int(cmark_node_get_heading_level(node)), title: shown, line: start)) }
+                    if !shown.isEmpty { outline.append(OutlineHeading(level: Int(cmark_node_get_heading_level(node)), title: shown, line: start, anchor: heading?.id)) }
                     if let heading { text = HeadingSlugs.addID(heading.id, to: text) }
                 } else if type == CMARK_NODE_BLOCK_QUOTE {
                     text = Alert.convert(text)

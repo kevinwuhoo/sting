@@ -121,7 +121,7 @@ import Testing
         defer { h.close() }
         for name in names { try Data("x".utf8).write(to: file.deletingLastPathComponent().appending(path: name)) }
         var opened: [String] = []
-        h.preview.onOpenDocument = { opened.append($0.lastPathComponent) }
+        h.preview.onOpenDocument = { file, _ in opened.append(file.lastPathComponent) }
         for (i, name) in names.enumerated() {
             _ = try await h.js("document.links[\(i)].click()")
             try await h.until("opening \(name)") { opened.last == name }

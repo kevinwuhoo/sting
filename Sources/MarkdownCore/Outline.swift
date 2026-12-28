@@ -5,8 +5,10 @@ public struct OutlineHeading: Sendable, Equatable {
     public var title: String
     /// Zero-based source line.
     public var line: Int
+    /// What a link to it needs after the `#`. Nil if its text has nothing to make one from.
+    public var anchor: String?
 
-    public init(level: Int, title: String, line: Int) { self.level = level; self.title = title; self.line = line }
+    public init(level: Int, title: String, line: Int, anchor: String? = nil) { (self.level, self.title, self.line, self.anchor) = (level, title, line, anchor) }
 
     func matches(_ other: OutlineHeading) -> Bool { level == other.level && title == other.title }
 }

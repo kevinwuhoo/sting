@@ -11,7 +11,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     public let textView: SourceTextView
     private let storage = NSTextStorage()
     private let layoutManager = SourceLayoutManager()
-    private let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
+    private let container = SourceContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
 
     private(set) var index = LineIndex()
     /// Whether each line's colours are current.
@@ -37,8 +37,10 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         storage.addLayoutManager(layoutManager)
         container.widthTracksTextView = true
         layoutManager.addTextContainer(container)
+        container.lineUpListItems = Preference.listIndent.isOn
         textView = SourceTextView(frame: .zero, textContainer: container)
         super.init(frame: NSRect(x: 0, y: 0, width: 500, height: 700))
+        container.lineStart = { [weak self] location in self.map { $0.index.start(of: $0.index.line(at: location)) } ?? location }
 
         textView.isRichText = false
         textView.allowsUndo = true
@@ -86,6 +88,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
     public var text: String { storage.mutableString.copy() as! String }
     var utf16Count: Int { storage.length }
+    func text(in range: NSRange) -> String { storage.mutableString.substring(with: range) }
 
     /// Nil while an input method is composing, because that text is not final.
     func snapshot() -> TextSnapshot? {
@@ -177,6 +180,17 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         if scrolls { scroll(toSyncLine: line) }
         placeOverlays()
         DispatchQueue.main.async { [weak self] in self?.finishCheckingFonts() }
+    }
+
+    /// Takes on the setting, with the same line at the sync point.
+    func applyListIndent() {
+        guard container.lineUpListItems != Preference.listIndent.isOn else { return }
+        let line = heldLine ?? syncLine, scrolls = maxScroll > 0
+        container.lineUpListItems.toggle()
+        textView.hideTableButtons()
+        layoutManager.invalidateLayout(forCharacterRange: NSRange(location: 0, length: storage.length), actualCharacterRange: nil)
+        if scrolls { scroll(toSyncLine: line) }
+        placeOverlays()
     }
 
     /// Undo puts text back with the font it had, which may be of another size by now.
@@ -321,6 +335,11 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         layoutManager.temporaryAttribute(.foregroundColor, atCharacterIndex: location, effectiveRange: nil) as? NSColor
     }
 
+    // AppKit would put back the old offsets when it reopens the windows, whatever is in the file by now. See
+    // ResumePosition.swift.
+    public override func encodeRestorableState(with coder: NSCoder) {}
+    public override func restoreState(with coder: NSCoder) {}
+
     // MARK: Scrolling by source line
 
     @objc private func didScroll() {
@@ -457,6 +476,17 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
     func offset(ofLine line: Int) -> CGFloat { y(ofLine: Double(line)) - contentView.bounds.minY }
 
+    /// Scrolls only if the caret is out of view.
+    func revealCaret() {
+        guard storage.length > 0 else { return }
+        let location = textView.selectedRange().location // at the very end, the last letter tells
+        let row = layoutManager.lineFragmentRect(forGlyphAt: layoutManager.glyphIndexForCharacter(at: min(location, storage.length - 1)), effectiveRange: nil)
+        let top = row.minY + textView.textContainerOrigin.y, view = textView.visibleRect
+        guard top < view.minY || top + row.height > view.maxY else { return }
+        scroll(toSyncLine: Double(index.line(at: location)))
+        textView.scrollRangeToVisible(textView.selectedRange()) // a long line, or one at the edge
+    }
+
     /// The caret's line, unless the user has scrolled it out of view.
     var visibleCaretLine: Int? {
         let line = index.line(at: textView.selectedRange().location)
@@ -504,12 +534,17 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 public final class SourceTextView: NSTextView {
     /// Where the typing help keeps its settings. Tests replace it, because their processes run side by side.
     static var defaults = UserDefaults.standard
+    public override func encodeRestorableState(with coder: NSCoder) {} // see EditorView
+    public override func restoreState(with coder: NSCoder) {}
     fileprivate var onUserInput: () -> Void = {}
+    /// Whether Escape closed something outside the source.
+    var onEscape: () -> Bool = { false }
     fileprivate var beforeDrawing: () -> Void = {}
     var formatBar: FormatBar?
     var isBarDue = false
     var insertMenu: InsertMenu?
     var slash: Slash?
+    var typedLink: TypedLink?
     var tableButtons: [TableButton] = []
     var hovered: HoveredTable?
     var tableState: TableState?
@@ -541,6 +576,7 @@ public final class SourceTextView: NSTextView {
     public override func doCommand(by selector: Selector) {
         if insertMenuHandles(selector) { return }
         if selector == #selector(cancelOperation(_:)), isBarVisible || isBarDue { return hideBar() }
+        if selector == #selector(cancelOperation(_:)), onEscape() { return }
         super.doCommand(by: selector)
     }
 

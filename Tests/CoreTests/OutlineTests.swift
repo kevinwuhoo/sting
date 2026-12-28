@@ -17,7 +17,14 @@ private func outline(_ s: String) -> [OutlineHeading] { TextSnapshot(copying: s 
 
     @Test func findsOnlyHeadings() {
         let text = "---\ntitle: x\n# no\n---\n\n# A\n\nB\n---\n\n```\n# no\n```\n\n    # no\n\n#no\n\n#\n\n<details>\n\n### C\n\n</details>\n\n> # quoted\n\nend[^1]\n\n[^1]: note\n\n    # no\n\n###### D"
-        #expect(outline(text) == [.init(level: 1, title: "A", line: 5), .init(level: 2, title: "B", line: 7), .init(level: 3, title: "C", line: 22), .init(level: 6, title: "D", line: 34)])
+        #expect(outline(text) == [.init(level: 1, title: "A", line: 5, anchor: "a"), .init(level: 2, title: "B", line: 7, anchor: "b"), .init(level: 3, title: "C", line: 22, anchor: "c"), .init(level: 6, title: "D", line: 34, anchor: "d")])
+    }
+
+    @Test func anchorsAreThoseOfThePreview() {
+        let text = "# What's new?\n\n## Setup\n\n## Setup\n\n## Setup 1\n\n# 🎉\n\n# Café ![Logo](a.png)\n\n# Setup"
+        let document = TextSnapshot(copying: text as NSString).withUTF8(GFMDialect().render), html = document.blocks.map(\.html).joined()
+        #expect(document.outline.map(\.anchor) == ["whats-new", "setup", "setup-1", "setup-1-1", nil, "café-", "setup-2"])
+        for anchor in document.outline.compactMap(\.anchor) { #expect(html.contains(" id=\"\(anchor)\"")) }
     }
 
     @Test func changesAreFoundRegardlessOfLines() {

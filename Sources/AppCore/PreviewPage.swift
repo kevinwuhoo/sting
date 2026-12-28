@@ -5,7 +5,7 @@ enum PreviewPage {
     static func html(nonce: String, extraStyle: String) -> String {
         """
         <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">
-        <style nonce="\(nonce)">\(css)\(scrollingCSS)\(extraStyle)</style></head><body><main></main></body></html>
+        <style nonce="\(nonce)">\(css)\(scrollingCSS)\(CopyButton.css)\(DiagramZoom.css)\(extraStyle)</style></head><body><main></main></body></html>
         """
     }
 
@@ -74,6 +74,8 @@ enum PreviewPage {
         box.checked = box.hasAttribute('checked');
         waiting.delete(box);
       }, true);
+
+      \(DoubleClick.script)
 
       // See CodeColors.swift. That script is sent only when a document first names a language it knows.
       let colors = null, unknown = [];
@@ -209,6 +211,7 @@ enum PreviewPage {
         }
         if (removed === 1 && added.length === 1) blocks[start] = added[0];
         else blocks = blocks.slice(0, start).concat(added, blocks.slice(start + removed));
+        diagramZoom.check();
         matches.forget();
         root.offsetHeight; // lay out now, so that the reply means the change is ready to show
         if (added.length) loosen([added[0].parentNode]); // its size may be the same as before
@@ -319,6 +322,13 @@ enum PreviewPage {
       // Images change the height after layout. Hold the synced position until the user scrolls here.
       const unpinIfScrolled = () => { if (Math.abs(scrollY - pinnedY) > 1) pinned = null; };
       const realign = () => { if (pinned && !glide) finishGlide(); };
+      // Only what the user could allow. WebKit reports these while it loads the images, so nothing has to look for them.
+      let toldOfBlocked = false;
+      document.addEventListener('securitypolicyviolation', e => {
+        if (toldOfBlocked || !e.isTrusted || e.effectiveDirective !== 'img-src' || !e.blockedURI.startsWith('https:')) return;
+        toldOfBlocked = true;
+        webkit.messageHandlers.blocked.postMessage(null);
+      });
       root.addEventListener('load', e => { remeasure([...root.children].filter(g => g.contains(e.target))); realign(); }, true);
       root.addEventListener('toggle', e => {
         remeasure([...root.children].filter(g => g.contains(e.target)));
@@ -332,6 +342,7 @@ enum PreviewPage {
       // Diagrams and formulas. The app draws them after the text is on screen (see Drawings.swift), nearest first, and
       // only once typing pauses. Until then, one that is being edited shows its last drawing. A place for one is
       // { kind, source, plain, box, shown, failed, isDone }: `plain` is the source as an element, `shown` the drawing.
+      const diagramZoom = (\(DiagramZoom.script))(root, createElement);
       let undrawn = [], drawTimer = 0, drawing = null, quietUntil = 0;
       const places = new WeakMap(), sources = new WeakMap(); // by block; only for blocks that have any
       const isDark = matchMedia('(prefers-color-scheme: dark)');
@@ -406,6 +417,7 @@ enum PreviewPage {
             p.isDone = true;
             fill(p);
           }));
+          diagramZoom.check();
           matches.forget();
           remeasure([...root.children].filter(g => some.some(p => g.contains(p.box))));
         }
@@ -439,6 +451,7 @@ enum PreviewPage {
             image.height = Math.ceil(made.height);
             image.src = 'data:image/svg+xml,' + encodeURIComponent(made.svg);
             await image.decode();
+            diagramZoom.add(image);
             return [image, null];
           }
           if (made.math) return [copyMath(new DOMParser().parseFromString(made.math, 'text/xml').documentElement), null];
@@ -478,6 +491,7 @@ enum PreviewPage {
         else if (distance) scrollBy(0, distance);
       }
 
+
       let queued = false;
       function report() {
         if (queued) return;
@@ -515,10 +529,12 @@ enum PreviewPage {
         if (r.height > 0 && (r.bottom <= 0 || r.top >= innerHeight)) scrollBy(0, r.top - innerHeight / 2);
       }
 
+      \(CopyButton.script)
+
       const matches = (\(PreviewMatches.script))(() => blocks);
       const asWritten = b => sources.get(b) ?? b.innerHTML; // before anything was drawn
       return {
-        splice, drawn, countMatches: matches.count, scrollToBlock, position, allDrawn, html: () => blocks.map(asWritten), clean: h => asWritten(make(h)),
+        splice, drawn, countMatches: matches.count, scrollToBlock, position, allDrawn, closeZoom: diagramZoom.close, html: () => blocks.map(asWritten), clean: h => asWritten(make(h)),
         startColors: start => { if (!colors) { colors = start({ createElement, createFragment, rect, coded, blocksInView }); colors.look(); } },
         colorAll: () => colors?.all(blocks), // for paper
       };
@@ -562,6 +578,8 @@ enum PreviewPage {
     blockquote > :last-child, li > :last-child { margin-bottom: 0; }
     table { display: block; width: max-content; max-width: 100%; overflow: auto; border-collapse: collapse; }
     th, td { padding: 6px 13px; border: 1px solid var(--line); } th { font-weight: 600; }
+    /* Markdown has no table without a header, so an empty one stands for none. */
+    table:has(tbody td:not(:empty)) > thead:not(:has(:is(th, td):not(:empty), [width])) { display: none; }
     tr:nth-child(2n) { background: var(--soft); }
     .frontmatter { font-size: .85em; color: var(--muted); border-bottom: 1px solid var(--line); }
     table.frontmatter { width: auto; padding-bottom: 12px; }
