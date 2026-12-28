@@ -2,11 +2,13 @@
 
 A small, fast, native macOS editor for GitHub Flavored Markdown: highlighted source on the left, live preview on the right, scrolling together.
 
-**Why it exists:** now that AI writes the code, most of the work left is reading and editing Markdown. Sting aims to be the fastest editor for that, so speed is a feature: every change has to stay within the budgets that `scripts/bench.sh` checks. The [speed comparison](docs/src/content/docs/reference/speed.mdx) shows how it compares with Zed, VS Code, Obsidian and others.
+![Sting with Markdown source on the left and its preview on the right](docs/src/assets/app-light.png)
 
-The user guide is in [docs/](docs/README.md).
+**Why it exists:** now that AI writes the code, most of the work left is reading and editing Markdown. Sting aims to be the fastest editor for that, so speed is a feature: every change has to stay within the budgets that `scripts/bench.sh` checks. The [speed comparison](https://sting.kevinformatics.com/reference/speed/) shows how it compares with Zed, VS Code, Obsidian and others.
 
-Built for macOS 26 or later, but tested only on macOS 27 so far. Building needs Xcode 27. The only package it depends on is [swift-cmark](https://github.com/swiftlang/swift-cmark), GitHub's own parser. [Mermaid](https://mermaid.js.org) and [Temml](https://temml.org), which draw diagrams and formulas, are included as files in `Sources/AppCore/Resources/Drawing`; `VERSIONS.txt` there says where they come from.
+The [user guide](https://sting.kevinformatics.com) is built from [docs/](docs/README.md).
+
+Built for macOS 26 or later, but tested only on macOS 27 so far. Building needs Xcode 27. The only package it depends on is [swift-cmark](https://github.com/swiftlang/swift-cmark), the Swift project's copy of GitHub's parser. [Mermaid](https://mermaid.js.org) and [Temml](https://temml.org), which draw diagrams and formulas, are included as files in `Sources/AppCore/Resources/Drawing`; `VERSIONS.txt` there says where they come from.
 
 ```bash
 scripts/build-app.sh   # builds "build/Sting.app"
@@ -32,42 +34,20 @@ One full render runs at a time, always from the newest text, so slow documents r
 | `MarkdownCore` | Text to HTML blocks with source lines. New dialects conform to `Dialect`. |
 | `SourceHighlighting` | Incremental line index and tokenizer for the source pane |
 | `DocumentIO` | Reads and writes files without changing encoding, BOM or line endings |
+| `SourceEditing` | Typing help, formatting and table commands, as pure functions on the text |
 | `AppCore` | Windows, editor, preview, scroll sync, documents |
+| `Sting` | The app itself, which only starts `AppCore` |
+| `TestCorpus` | Makes the documents that tests and benchmarks use |
 | `bench` | Benchmarks and their budgets |
-
-## Typing help
-
-- **Return** continues a list, task list or quote. On an empty item it moves out one level or ends the list, adding a blank line because GFM would otherwise read the next text as part of the last item.
-- **Tab and Shift-Tab** nest list items and everything inside them. An item takes on the marker and number of the list it joins.
-- **`*` `_` `` ` `` `~` `[` `(` `"`** wrap a selection. Without one, brackets, backticks and quotes also insert their closing half. `*`, `_` and `~` do not, because before a word they are often meant literally: `~5`, `*.md`, `_id`, `**kwargs`.
-- **Links:** `[` over selected text gives `[text](|)` with the caret where the address goes, and pasting a web or mail address over selected text links it. A mail address gets the `mailto:` it needs. In code or inside another link, both do the ordinary thing, and pasting an address over an address replaces it.
-- **The Format menu** toggles bold, links, headings, lists, quotes, GitHub's callouts and code blocks. GFM rejects marks between a word and punctuation, so there the formatting grows to the whole word. Task items cannot hold headings, so a heading and a task box replace each other.
-- **A formatting bar** appears over text selected with the mouse. Text and the six headings are in its menu, everything else is a button, and pressing a lit button takes the format off. It takes two rows where the pane is narrow. Format > Show Formatting Bar on Selection turns it off. Escape, typing or scrolling away hides it. It is a subview of the text view, so it cannot take the keyboard.
-- **`/`** at the start of an empty line, list item or quote opens a menu of what can go there: headings, lists, tables, code blocks, quotes, callouts, dividers, images and collapsible sections. Typing filters it, the arrow keys, Return, Tab and the mouse choose, and Escape leaves the slash as text. Empty lines are added where GFM would otherwise mix the new block with the text around it. After other text a slash is just a slash. Format > Show Insert Menu After Typing / turns it off.
-- **Tables:** Tab and Shift-Tab move between cells, and Return moves down. Both add a row at the end; Return in an empty last row removes it and leaves the table. Every move lines the columns up, unless the table is wider than 120 characters or longer than 2,000 rows. Right-click a cell, or use Format > Table, to insert, move, delete and align rows and columns. The + buttons that appear over a table add a row or column at its end; Format > Show + Buttons at Tables turns them off.
-
-None of this applies in code blocks or frontmatter. Format > Complete Lists and Pairs While Typing turns off all but the menus and the bar. Numbers below a new item are not updated: GFM only looks at a list's first number, and leaving them alone keeps edits small.
-
-The text changes are pure functions in `MarkdownEdits.swift`, `TypingAssistance.swift`, `InsertMenu.swift` and `TableEdits.swift`.
-
-## Frontmatter
-
-YAML between two `---` lines at the top of a file is shown above the text: as a table if it has only simple keys, values and lists, otherwise as it is written. To change it, edit the source.
-
-`---` also draws a line across the page, so the first line below it must be a key such as `title:`, after any comments. Otherwise everything is rendered as Markdown. The block may end with `...` instead. An empty block is just two lines, and TOML between `+++` is ordinary text. `FrontmatterRule.swift` holds the rule for the preview, the source colours and the typing help.
-
-## Table of contents
-
-View > Table of Contents (⌃⌘S) lists the headings beside the text. Picking one takes both panes and the caret there; the keyboard stays with the text. The highlight follows the pane being scrolled. Folding a section moves nothing but the list: while the heading being read is folded away, the one above it is highlighted instead.
-
-The parser notes each heading as it renders, so the list needs no parsing of its own and updates with the edited block. In the Editor layout nothing is rendered, so there an open list renders the text in the background when typing pauses. Headings inside quotes, lists and raw HTML tags are not listed.
-
-## Text size
-
-View > Make Text Bigger (⌘+), Make Text Smaller (⌘-) and Actual Size (⌘0) change the source font and the zoom of the preview together, in all windows. `TextSize.swift` has the steps. It is not an edit, but undo keeps old text with its old font, so `EditorView` gives restored text the current one.
 
 ## Choices worth knowing
 
+What the app does for its users is in the [user guide](https://sting.kevinformatics.com). These are the choices behind it.
+
+- **Typing help is pure functions.** Return, Tab, the Format menu, the formatting bar, the menu behind `/` and the table tools all go through `Draft` in `SourceEditing`, which knows nothing about views: text, line index and selections in, edits for one undo step out. Numbers below a new list item are not updated, because GFM only looks at a list's first number, and leaving them alone keeps edits small. The bar and the menu are subviews of the text view, so they cannot take the keyboard.
+- **One rule decides what frontmatter is.** `FrontmatterRule.swift` holds it for the preview, the source colours and the typing help.
+- **The table of contents needs no parsing of its own.** The parser notes each heading as it renders, so the list updates with the edited block. In the Editor layout nothing is rendered, so there an open list renders the text in the background when typing pauses. Folding a section moves nothing but the list: while the heading being read is folded away, the one above it is highlighted instead.
+- **Text size is not an edit.** The source font and the zoom of the preview change together, in all windows, and `TextSize.swift` has the steps. Undo keeps old text with its old font, so `EditorView` gives restored text the current one.
 - **The full parse is the authority.** Parsing only the edited blocks is what makes the preview quick, and `LocalEdit.swift` holds the rules for when that is safe. A test makes random edits and compares both results.
 - **TextKit 1, not 2.** TextKit 2 estimates off-screen heights, which made scroll sync land on the wrong line.
 - **Task boxes in the preview can be clicked.** The parser notes where each box is in the source, under an attribute name that a document cannot guess, so raw HTML cannot pass for a task. A click changes one character, and only if the page shows the current text and the box is still there. The page ticks the box itself, so nothing is rendered or replaced.
@@ -133,4 +113,4 @@ The guide lists only the limits that people are likely to meet. This is the long
 
 ## License
 
-Sting is under the [MIT license](LICENSE). The copies of Mermaid and Temml in `Sources/AppCore/Resources/Drawing` keep their own licenses, which are in the same folder.
+Sting is under the [MIT license](LICENSE). The copies of Mermaid and Temml in `Sources/AppCore/Resources/Drawing` keep their own licenses, which are in the same folder. swift-cmark keeps its own too, in the `COPYING` file of its repository; `scripts/build-app.sh` puts a copy into the app.

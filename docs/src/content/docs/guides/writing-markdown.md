@@ -36,7 +36,7 @@ print("Hello")
 
 Name the language after the first backticks, as here, and the preview colors the code. The usual short names, such as `js`, `py` and `sh`, work too.
 
-Sting colors Swift, JavaScript, TypeScript, JSX, Python, Go, Rust, C, C++, Objective-C, C#, Java, Kotlin, Ruby, PHP, shell scripts, SQL, JSON, YAML, TOML, HTML, XML, CSS, diffs, Dockerfiles and Markdown. Code in any other language, or without a name, stays plain. In a `console` block, only the lines that start with a prompt such as `$` are colored.
+Sting colors Swift, JavaScript, TypeScript, JSX, Python, Go, Rust, C, C++, Objective-C, C#, Java, Kotlin, Ruby, PHP, shell scripts, SQL, JSON, YAML, TOML, HTML, XML, CSS, diffs, Dockerfiles and Markdown. Close relatives get the colors of the language they resemble: SCSS and Less as CSS, Vue, Svelte and SVG as HTML, and INI as TOML. Code in any other language, or without a name, stays plain. In a `console` block, only the lines that start with a prompt such as `$` are colored.
 
 ## Task lists
 
@@ -87,7 +87,7 @@ tags: [draft, notes]
 ---
 ```
 
-The line after the first `---` must be a key such as `title:`, or a comment followed by one. Otherwise Sting treats the lines as ordinary Markdown. If a document starts with a divider and its text is taken for frontmatter, put an empty line after the first `---`. TOML between `+++` lines isn't supported. To change frontmatter, edit the source.
+The line after the first `---` must be a key such as `title:`, or a comment followed by one. Otherwise Sting treats the lines as ordinary Markdown. If a document starts with a divider and its text is taken for frontmatter, put an empty line after the first `---`. The block can also end with a line of three dots, `...`. TOML between `+++` lines isn't supported. To change frontmatter, edit the source.
 
 ## HTML
 

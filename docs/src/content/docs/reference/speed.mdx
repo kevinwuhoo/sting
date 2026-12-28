@@ -99,7 +99,7 @@ Opening the 10 MB file and keeping it open:
 These are ties, because the error bars overlap:
 
 - **Obsidian** and **Zed** show the preview as soon as Sting does after launch, with both the 20 KB and the 1 MB file.
-- **MarkText** shows typed text in a 20 KB file as quickly as Sting's preview does.
+- **MarkText** shows a 20 KB file after launch as soon as Sting shows its preview, and shows typed text in it as quickly as Sting's preview does.
 - **MiaoYan** puts typed text in the source of a 20 KB file as quickly as Sting does.
 
 In an earlier comparison, on 24 December, TextEdit also put typed text in the source just as quickly, and it used less memory.
@@ -111,12 +111,12 @@ Everything in the charts was measured in real windows on the afternoon of 27 Dec
 - **Runs:** for each file size, each editor was launched 6 times and had 6 typing sessions of 10 timed keys.
 - **Order:** the runs were made in six rounds. Each round had every editor and file size once, in a random order, so that a busy moment on the Mac doesn't count against one editor.
 - **Bars** are medians. Keys within a session aren't independent, so each session counts once, as its own median.
-- **Error bars** are 95% confidence intervals for the median, taken from the ranks of the runs. Where two of them overlap, treat the result as a tie. They can be uneven, because a few runs were much slower or faster than the rest. The shortest ones are drawn slightly wider than they are, so that you can see them. Point at a bar for its exact interval.
+- **Error bars** are 95% confidence intervals for the median, taken from the ranks of the runs. With six runs, that is the range from the fastest to the slowest. Where two of them overlap, treat the result as a tie. They can be uneven, because a few runs were much slower or faster than the rest. The shortest ones are drawn slightly wider than they are, so that you can see them. Point at a bar for its exact interval.
 - **Memory** was read 12 seconds after launch, or 30 seconds with the 10 MB file.
 - **Launches are warm:** the files were already in memory from an earlier launch.
-- **Versions** are in the charts. VS Code and Obsidian had no added extensions, and every editor started with new settings.
+- **Versions** are in the charts. VS Code and Obsidian had no added extensions, and every editor started with new settings. Checks for updates and usage reports were turned off in Zed and VS Code, and the spelling checker in MarkText.
 - **The charts show the best-known free editors.** Clearly and TextEdit were measured on 24 December. Both were slower than Sting to open the 20 KB file.
 - **Paid editors,** such as Typora, iA Writer and Bear, aren't included.
 - **Not compared:** opening a file for the first time after a restart, scrolling, and battery use.
 
-You can repeat the comparison with `scripts/compare/compare.py`. It takes over the keyboard while it runs, so leave the Mac alone until it finishes. The project's README explains how it works.
+You can repeat the comparison with `scripts/compare/compare.py --sizes 20KB,1MB,10MB --rounds 6 --keys 10`. It takes over the keyboard while it runs, so leave the Mac alone until it finishes. The project's README explains how it works.
