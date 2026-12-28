@@ -52,6 +52,9 @@ public struct RenderedDocument: Sendable, Equatable {
         self.lineCount = lineCount
     }
 
+    /// Where the heading with this anchor starts.
+    public func line(ofHeading anchor: String) -> Int? { blocks.first { $0.headings.contains { $0.id == anchor } }?.startLine }
+
     public static let empty = RenderedDocument(blocks: [], lineCount: 0)
 }
 

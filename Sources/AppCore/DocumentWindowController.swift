@@ -94,8 +94,10 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     /// Starting WebKit and laying out the toolbar's control each take tens of milliseconds, so draw the text first.
     public override func showWindow(_ sender: Any?) {
+        if preview == nil { keepOpeningLine() }
         super.showWindow(sender)
         guard preview == nil else { return }
+        keepOpeningLine() // it may have become a tab of another window, and taken on its size
         window?.displayIfNeeded()
         CATransaction.flush()
         LaunchTrace.windowWasDrawn()
@@ -106,6 +108,9 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         }
     }
 
+    /// For a document that opens further down, whatever size its window has by now.
+    private func keepOpeningLine() { if let line = editor.heldLine { editor.scroll(toSyncLine: line) } }
+
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
 
     private var isStopped = false
@@ -115,9 +120,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         let preview = PreviewView()
         preview.alphaValue = 0 // until there is something to show, to avoid a white flash in dark mode
         previewPane.attach(preview)
-        preview.onOpenDocument = { NSDocumentController.shared.openDocument(withContentsOf: $0, display: true) { _, _, error in
-            if let error { NSApp.presentError(error) }
-        } }
+        preview.onOpenDocument = { MarkdownDocument.open($0, atHeading: $1) }
 
         let pipeline = RenderPipeline(preview: preview, editor: editor)
         let sync = ScrollSync(editor: editor, preview: preview, shown: { [weak pipeline] in pipeline?.shown ?? .empty })
@@ -307,11 +310,19 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         updateOutline()
     }
 
-    private func jump(toLine line: Int) {
+    func jump(toLine line: Int) {
         // Typing goes on from there. While an input method is composing, that would end it.
         if !editor.isComposing { editor.textView.setSelectedRange(NSRange(location: editor.index.start(of: line), length: 0)) }
         preview?.closeZoom()
-        sync?.jump(to: line)
+        if let sync { sync.jump(to: line) } else { editor.scroll(toSyncLine: Double(line)) } // the preview will follow
+    }
+
+    /// Renders the text for this, because the preview may be hidden, behind, or not there yet. False without the heading.
+    func jump(toHeading anchor: String) async -> Bool {
+        guard let text = editor.snapshot(), let line = await Renderer().render(text, as: GFMDialect()).line(ofHeading: anchor),
+              !isStopped else { return false }
+        jump(toLine: line)
+        return true
     }
 
     /// The preview's document has the headings already. Without a preview nothing is rendered, so then this renders the
