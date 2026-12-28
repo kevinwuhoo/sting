@@ -55,6 +55,7 @@ To stop showing them, turn off **Format > Show + Buttons at Tables**.
 
 Right-click a cell, or put the cursor in it and use **Format > Table**, to:
 
+- turn the header row on or off
 - insert a row above or below, or a column to the left or right
 - move a row up or down, or a column left or right
 - align a column left, center or right
@@ -64,7 +65,8 @@ To change several rows or columns at once, select across them first, then right-
 
 - **Moving:** the same cells stay selected, so you can choose the command again to move them further.
 - **Aligning:** this changes the whole column. A tick shows the current alignment, and choosing it again removes it.
-- **Header row:** it always stays first. You can't move or delete it, or add a row above it, even as part of a larger selection. To remove it, use **Delete Table**.
+- **Header row:** if your first row isn't a header, untick **Header Row**. The row moves down and becomes an ordinary one. An empty row stays in its place, because Markdown tables always have a header row. Tick it again to turn the first row back into the header.
+- **Moving and deleting the header:** it always stays first. You can't move or delete it, or add a row above it, even as part of a larger selection.
 - **Last remaining column:** you can't delete it. Use **Delete Table** instead.
 
 ## How columns line up

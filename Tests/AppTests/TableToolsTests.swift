@@ -47,6 +47,25 @@ import Testing
         #expect(try await h.pageMatchesText())
     }
 
+    @Test func headerRowIsFirstInTheMenuWithATick() async throws {
+        let h = try await Harness(Self.text), view = h.editor.textView
+        defer { h.close() }
+        func item() -> NSMenuItem { let item = menu(at: "Rome", h).items[0]; #expect(item.title == "Header Row" && view.validateMenuItem(item)); return item }
+        #expect(item().state == .on)
+        choose("Header Row", menu(at: "Rome", h), h)
+        #expect(h.editor.text.contains("|     |       |\n| --- | ----- |\n| Day | Place |\n| Mon | Oslo  |\n| Tue | Rome  |\n\nMore"))
+        #expect(item().state == .off)
+        try await h.settle()
+        #expect(try await h.pageMatchesText())
+let rows = try await h.js("return [...document.querySelectorAll('tbody tr')].map(r => [...r.cells].map(c => c.textContent).join(' ')).join()") as? String
+        #expect(rows == "Day Place,Mon Oslo,Tue Rome")
+        choose("Header Row", menu(at: "Rome", h), h)
+        #expect(h.editor.text == Self.text)
+        // With only an empty head there is nothing to make a header of.
+        h.editor.textView.selectAll(nil); h.type("|  |\n|---|"); h.select(2)
+        #expect(!view.validateMenuItem(TableCommand.menuItems()[0]))
+    }
+
     @Test func rightClickOffersTheCommandsForTheCell() async throws {
         let h = try await Harness(Self.text), view = h.editor.textView
         defer { h.close() }

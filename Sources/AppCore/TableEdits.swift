@@ -2,6 +2,7 @@ import Foundation
 import SourceHighlighting
 
 enum TableCommand: Int, CaseIterable {
+    case headerRow
     case insertRowAbove, insertRowBelow, insertColumnLeft, insertColumnRight
     case moveRowUp, moveRowDown, moveColumnLeft, moveColumnRight
     case alignLeft, alignCenter, alignRight
@@ -73,6 +74,10 @@ private struct Table {
 
 /// Rows and columns that a selection touches. A nil row is the line of dashes.
 private struct TablePlace { var rows: ClosedRange<Int>?, columns: ClosedRange<Int> }
+
+extension Table {
+    fileprivate var hasHeader: Bool { rows[0].cells.contains { !$0.isEmpty } }
+}
 
 extension Draft {
     /// The lines of the table that the line is in, from its head to its last row.
@@ -242,6 +247,7 @@ extension Draft {
         let rows = place.rows ?? 0...0, columns = place.columns
         if rows.lowerBound == 0 { commands.subtract([.insertRowAbove, .deleteRow, .moveRowUp, .moveRowDown]) }
         if rows.lowerBound == 1 { commands.remove(.moveRowUp) }
+        if !table.hasHeader, table.rows.count == 1 { commands.remove(.headerRow) }
         if rows.upperBound == table.rows.count - 1 { commands.remove(.moveRowDown) }
         if columns.count == table.alignments.count { commands.remove(.deleteColumn) }
         if columns.lowerBound == 0 { commands.remove(.moveColumnLeft) }
@@ -273,6 +279,19 @@ extension Draft {
         }
 
         switch command {
+        case .headerRow:
+            // Every table has a line for its head, so without a header that line is empty.
+            var cells = table.rows.map(\.cells)
+            if table.hasHeader {
+                cells.insert(Array(repeating: [], count: count), at: 0)
+                table.rows.append(.init(cells: []))
+                row += 1
+            } else {
+                cells.removeFirst()
+                table.rows.removeLast()
+                row = max(row - 1, 0)
+            }
+            for i in cells.indices { (table.rows[i].cells, table.rows[i].isChanged) = (cells[i], true) }
         case .insertRowAbove, .insertRowBelow:
             row = command == .insertRowAbove ? row : rows.upperBound + 1
             table.rows.insert(.init(cells: Array(repeating: [], count: count)), at: row)
@@ -312,6 +331,9 @@ extension Draft {
             return draft.change()
         }
         switch command {
+        case .headerRow:
+            let last = min(row + rows.count, table.rows.count) - 1, isOne = rows.count == 1 && columns.count == 1
+            return writing(table, row: row, column: column, to: (last, columns.upperBound), part: isOne && place.rows != nil && (found.hasHeader || rows.lowerBound > 0) ? selectedPart(column) : nil)
         case .moveRowUp, .moveRowDown, .moveColumnLeft, .moveColumnRight, .alignLeft, .alignCenter, .alignRight:
             // The same cells stay selected, so that the command can be repeated, and the caret stays in its text.
             let isOne = rows.count == 1 && columns.count == 1
@@ -328,6 +350,9 @@ extension Draft {
         func offset(_ p: Point) -> Int { min(max(p.offset, cells[column].lowerBound), cells[column].upperBound) - cells[column].lowerBound }
         return offset(a)..<offset(b)
     }
+
+    /// Whether the table around the selection has anything in its head.
+    func tableHasHeader() -> Bool { selectedTable()?.table.hasHeader == true }
 
     /// Which alignment command the selected columns already follow.
     func activeAlignment() -> TableCommand? {

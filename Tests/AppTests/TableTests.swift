@@ -106,6 +106,11 @@ private struct Page {
         ("| a |\n|---|\n| ‹b |\n| c› |\n| d |", .deleteRow, "| a   |\n| --- |\n| ‹d›   |"), ("| a |\n|---|\n‹| b |\n›| c |", .deleteRow, "| a   |\n| --- |\n| ‹c›   |"),
         ("| a |\n|---|\n| b |\n‹| c |\n›", .deleteRow, "| a   |\n| --- |\n| ‹b›   |\n"), ("| ‹a | b› | c |\n|---|---|---|", .deleteColumn, "| ‹c›   |\n| --- |"), ("| a | b |\n|---|---|\n| c^ |", .deleteRow, "| ‹a›   | b   |\n| --- | --- |"),
         ("| a^ |\n|:-:|", .alignCenter, "| a^   |\n| --- |"), ("- | a^ |\n  |---|\nb", .insertRowBelow, "- | a   |\n  | --- |\n  | ^    |\nb"),
+        // The first row stops being the header, and becomes it again.
+        ("| a^ | b |\n|---|:-:|\n| c |", .headerRow, "|     |     |\n| --- | :-: |\n| a^   |  b  |\n| c   |     |"),
+        ("|     |     |\n| --- | :-: |\n| a^   |  b  |\n| c   |     |", .headerRow, "| a^   |  b  |\n| --- | :-: |\n| c   |     |"),
+        ("| a |\n|---|\n| ‹b |\n| c› |", .headerRow, "|     |\n| --- |\n| a   |\n| ‹b   |\n| c›   |"), ("| ^ |\n|---|\n| b |", .headerRow, "| ‹b›   |\n| --- |"),
+        ("> - | a^ |\n>   |---|\ny", .headerRow, "> - |     |\n>   | --- |\n>   | a^   |\ny"), ("|  |\n|---|\n| b^ |\n\ny", .headerRow, "| b^   |\n| --- |\n\ny"),
     ]) func commandsOnSelectionsAndEdges(from: String, command: TableCommand, want: String) {
         var page = Page(from)
         page.edit { $0.applying(command) }
@@ -159,6 +164,8 @@ private struct Page {
                 let command = TableCommand.allCases.filter { $0 != .deleteTable }.randomElement(using: &random)!, before = page.marked
                 guard page.edit({ $0.applying(command) }) else { continue }
                 switch command {
+                case .headerRow:
+                    if cells[0].contains(where: { !$0.isEmpty }) { cells.insert(Array(repeating: "", count: columns), at: 0); r += 1 } else { cells.removeFirst(); r = max(r - 1, 0) }
                 case .insertRowAbove: cells.insert(Array(repeating: "", count: columns), at: r)
                 case .insertRowBelow: r += 1; cells.insert(Array(repeating: "", count: columns), at: r)
                 case .insertColumnLeft, .insertColumnRight:

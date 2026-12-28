@@ -6,6 +6,7 @@ import SourceHighlighting
 extension TableCommand {
     var title: String {
         switch self {
+        case .headerRow: "Header Row"
         case .insertRowAbove: "Insert Row Above"
         case .insertRowBelow: "Insert Row Below"
         case .insertColumnLeft: "Insert Column Left"
@@ -26,6 +27,7 @@ extension TableCommand {
     /// Without a target they go to the text with the keyboard.
     @MainActor static func menuItems(target: AnyObject? = nil) -> [NSMenuItem] {
         let groups: [[TableCommand]] = [
+            [.headerRow],
             [.insertRowAbove, .insertRowBelow, .insertColumnLeft, .insertColumnRight], [.moveRowUp, .moveRowDown, .moveColumnLeft, .moveColumnRight],
             [.alignLeft, .alignCenter, .alignRight], [.deleteRow, .deleteColumn, .deleteTable],
         ]
@@ -42,12 +44,12 @@ extension TableCommand {
 
 extension SourceTextView {
     /// What the menus need to know, kept until the text or selection changes, because they ask once for every item.
-    struct TableState { var edit: Int, selection: [NSValue], found: (commands: Set<TableCommand>, rows: Int, columns: Int)?, alignment: TableCommand? }
+    struct TableState { var edit: Int, selection: [NSValue], found: (commands: Set<TableCommand>, rows: Int, columns: Int)?, alignment: TableCommand?, hasHeader: Bool }
 
     private var currentTable: TableState {
         let edit = (delegate as? EditorView)?.editCount ?? 0
         if let tableState, tableState.edit == edit, tableState.selection == selectedRanges { return tableState }
-        let draft = draft, state = TableState(edit: edit, selection: selectedRanges, found: draft?.tableCommands(), alignment: draft?.activeAlignment())
+        let draft = draft, state = TableState(edit: edit, selection: selectedRanges, found: draft?.tableCommands(), alignment: draft?.activeAlignment(), hasHeader: draft?.tableHasHeader() == true)
         tableState = state
         return state
     }
@@ -61,7 +63,7 @@ extension SourceTextView {
     func validateTableItem(_ item: NSMenuItem) -> Bool {
         guard let command = TableCommand(rawValue: item.tag), isEditable, !hasMarkedText() else { return false }
         let state = currentTable
-        item.state = command == state.alignment ? .on : .off
+        item.state = command == state.alignment || command == .headerRow && state.hasHeader ? .on : .off
         let count = command == .deleteRow ? state.found?.rows ?? 1 : command == .deleteColumn ? state.found?.columns ?? 1 : 1
         item.title = count > 1 ? "Delete \(count) \(command == .deleteRow ? "Rows" : "Columns")" : command.title
         return state.found?.commands.contains(command) == true
