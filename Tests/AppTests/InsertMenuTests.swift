@@ -3,6 +3,7 @@ import MarkdownCore
 import SourceHighlighting
 import Testing
 @testable import AppCore
+@testable import SourceEditing
 
 @MainActor @Suite(.serialized) struct InsertMenuTests {
     init() {
