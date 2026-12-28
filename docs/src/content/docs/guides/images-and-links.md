@@ -23,6 +23,8 @@ The setting applies only to the document you're in, also when you print it, and 
 
 ## Links
 
+Sting suggests [headings and files](#pick-a-heading-or-file) while you type the address of a link.
+
 Clicking a link in the preview does one of these:
 
 | Link to | What happens |
@@ -34,7 +36,24 @@ Clicking a link in the preview does one of these:
 
 Links to other files work once you've saved the document.
 
-### Link to a heading
+### Pick a heading or file
+
+Type a link up to its address, and a list appears:
+
+| Type | To choose from |
+|---|---|
+| `[text](#` | The headings in this document |
+| `[text](` | The Markdown and text files next to this document, and folders |
+| `![description](` | The images next to this document, and folders |
+| `[text](notes.md#` | The headings in `notes.md` |
+
+Keep typing to narrow the list: every word of a name counts, so `#new` finds "What's new?". Choose with **↑** and **↓**, then press **Return** or **Tab**, or click. Sting writes the address so that it also works on GitHub, for example with `%20` for a space, and moves the cursor past the link. Choosing a folder shows what's in it. To go up a folder, type `../`.
+
+**Escape** closes the list. It also goes away when you type a web address. Files are listed once you've saved the document, and hidden files are left out.
+
+You can turn this off in **Sting > Settings**.
+
+### Link to a heading by hand
 
 Use the heading's text in lowercase, with hyphens for spaces and without punctuation: `[What's new?](#whats-new)`. For a heading in another file, put it after the file's name: `[Setup](guide.md#setup)`. Both panes go to it, also if that file is already open.
 

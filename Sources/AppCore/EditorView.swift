@@ -473,6 +473,7 @@ public final class SourceTextView: NSTextView {
     var isBarDue = false
     var insertMenu: InsertMenu?
     var slash: Slash?
+    var typedLink: TypedLink?
     var tableButtons: [TableButton] = []
     var hovered: HoveredTable?
     var tableState: TableState?

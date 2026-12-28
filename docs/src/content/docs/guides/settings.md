@@ -31,6 +31,12 @@ Type `/` on an empty line to choose [what to insert](/guides/formatting/#the--me
 
 **When it's off,** a slash is just a slash.
 
+### Suggest headings and files while typing a link
+
+Type a link up to its address, such as `[text](`, and Sting lists [the headings and files](/guides/images-and-links/#pick-a-heading-or-file) it could go to.
+
+**When it's off,** type the address yourself.
+
 ### Show + buttons at tables
 
 Point at a table, and [**+** buttons](/guides/tables/#add-rows-and-columns-quickly) appear that add a row or a column at its end.

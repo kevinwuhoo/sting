@@ -2,12 +2,16 @@ import AppKit
 import SourceEditing
 import SourceHighlighting
 
-/// The list below a slash. Like `FormatBar` it is a subview of the text view, so it cannot take the keyboard: the text view
+/// What a row of the menu shows.
+protocol MenuRow { var title: String { get }; var symbol: String { get }; var hint: String { get } }
+extension Insertion: MenuRow {}
+
+/// The list below a slash or the address of a link. Like `FormatBar` it is a subview of the text view, so it cannot take the keyboard: the text view
 /// passes on the few keys that it needs.
 final class InsertMenu: NSView {
-    private static let rowHeight = 28.0, padding = 5.0, width = 264.0
+    private static let rowHeight = 28.0, padding = 5.0, width = 264.0, maxRows = 13
 
-    private(set) var items: [Insertion] = []
+    private(set) var items: [any MenuRow] = []
     private(set) var selected = 0
     /// The first row in view, and how many there are.
     private(set) var top = 0
@@ -16,7 +20,7 @@ final class InsertMenu: NSView {
     private var scrolled = 0.0
     /// Decided when the menu opens. It would jump if it changed while the list gets shorter.
     private var isAbove: Bool?
-    /// Where the slash is.
+    /// Where the slash or address is.
     private(set) var line = NSRect.zero
     private weak var textView: SourceTextView?
 
@@ -30,14 +34,13 @@ final class InsertMenu: NSView {
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self))
         setAccessibilityElement(true)
         setAccessibilityRole(.list)
-        setAccessibilityLabel("Insert")
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
 
     override var isFlipped: Bool { true }
 
-    func show(_ items: [Insertion], isNew: Bool) {
+    func show(_ items: [any MenuRow], isNew: Bool) {
         self.items = items
         (selected, top) = (0, 0)
         if isNew { isAbove = nil }
@@ -50,9 +53,9 @@ final class InsertMenu: NSView {
         self.line = line
         func height(_ rows: Int) -> CGFloat { CGFloat(rows) * Self.rowHeight + Self.padding * 2 }
         let below = visible.maxY - line.maxY - 10, above = line.minY - visible.minY - 10
-        let isAbove = self.isAbove ?? (below < height(items.count) && above > below)
+        let isAbove = self.isAbove ?? (below < height(min(items.count, Self.maxRows)) && above > below)
         self.isAbove = isAbove
-        rows = min(items.count, max(1, Int(((isAbove ? above : below) - Self.padding * 2) / Self.rowHeight)))
+        rows = min(items.count, Self.maxRows, max(1, Int(((isAbove ? above : below) - Self.padding * 2) / Self.rowHeight)))
         keepSelectionInView()
         let size = NSSize(width: min(Self.width, visible.width - 16), height: height(rows))
         let x = max(visible.minX + 8, min(line.minX - 8, visible.maxX - size.width - 8))
@@ -168,8 +171,10 @@ extension SourceTextView {
 
     /// Runs on every key and does nothing unless a slash is open, like the other functions here.
     @objc func closeInsertMenu() {
-        guard slash != nil else { return }
+        guard slash != nil || typedLink != nil else { return }
         slash = nil
+        typedLink?.loading?.cancel()
+        typedLink = nil
         insertMenu?.isHidden = true
     }
 
@@ -184,16 +189,21 @@ extension SourceTextView {
     }
 
     /// Call when the caret has moved. The text may be in the middle of a change, so this must not look at the layout.
-    func checkSlash() { if slash != nil, slashQuery == nil { closeInsertMenu() } }
+    func checkSlash() { if (slash != nil && slashQuery == nil) || (typedLink != nil && !isInTypedLink) { closeInsertMenu() } }
 
     /// Call when the text has changed.
     func updateInsertMenu(isNew: Bool = false) {
-        guard let slash else { return }
+        guard let slash else { return updateLinkMenu() }
         guard let query = slashQuery else { return closeInsertMenu() }
         let items = Insertion.matching(query, in: slash.items)
         // It returns when the typo is deleted, or when the input method has finished.
         guard !items.isEmpty, !hasMarkedText() else { insertMenu?.isHidden = true; return }
+        showMenu(items, named: "Insert", isNew: isNew)
+    }
+
+    func showMenu(_ items: [any MenuRow], named name: String, isNew: Bool) {
         let menu = insertMenu ?? makeInsertMenu()
+        menu.setAccessibilityLabel(name)
         menu.show(items, isNew: isNew)
         menu.isHidden = false
         placeInsertMenu()
@@ -209,13 +219,13 @@ extension SourceTextView {
 
     /// Call when the layout has changed.
     func placeInsertMenu() {
-        guard isInsertMenuVisible, let insertMenu, let slash, let layoutManager, let textContainer, slash.location < textStorage?.length ?? 0 else { return }
+        guard isInsertMenuVisible, let insertMenu, let start = slash?.location ?? typedLink?.paren, let layoutManager, let textContainer, start < textStorage?.length ?? 0 else { return }
         func rect(_ length: Int) -> NSRect {
-            let glyphs = layoutManager.glyphRange(forCharacterRange: NSRange(location: slash.location, length: length), actualCharacterRange: nil)
+            let glyphs = layoutManager.glyphRange(forCharacterRange: NSRange(location: start, length: length), actualCharacterRange: nil)
             return layoutManager.boundingRect(forGlyphRange: glyphs, in: textContainer).offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
         }
         var row = rect(1)
-        row.size.height = rect(max(1, selectedRange().location - slash.location)).maxY - row.minY // the text can wrap
+        row.size.height = rect(max(1, selectedRange().location - start)).maxY - row.minY // the text can wrap
         guard row.intersects(visibleRect) else { return closeInsertMenu() }
         insertMenu.place(at: row, in: visibleRect)
     }
@@ -236,8 +246,10 @@ extension SourceTextView {
     }
 
     func insertSelected() {
-        guard isInsertMenuVisible, !hasMarkedText(), let insertMenu, let slash, insertMenu.items.indices.contains(insertMenu.selected), let editor = delegate as? EditorView else { return }
-        let kind = insertMenu.items[insertMenu.selected].kind
+        guard isInsertMenuVisible, !hasMarkedText(), let insertMenu, insertMenu.items.indices.contains(insertMenu.selected), let editor = delegate as? EditorView else { return }
+        let item = insertMenu.items[insertMenu.selected]
+        if let target = item as? LinkTarget { return insert(target) }
+        guard let slash, let kind = (item as? Insertion)?.kind else { return }
         let start = slash.location - editor.index.start(of: editor.index.line(at: slash.location))
         closeInsertMenu()
         edit { $0.inserting(kind, from: start) }

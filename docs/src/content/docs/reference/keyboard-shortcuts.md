@@ -104,6 +104,16 @@ These work in the source pane, but not in frontmatter. In code blocks, only the 
 | Return or Tab | Inserts it |
 | Escape | Closes the menu and keeps the slash |
 
+### Link suggestions
+
+| Key | What it does |
+|---|---|
+| `#` in the address of a link | Lists the headings in the document, or in the file before the `#` |
+| `(` after `[text]` or `![description]`, or `/` in the address | Lists files and folders |
+| ↑ and ↓ | Choose an item |
+| Return or Tab | Inserts it |
+| Escape | Closes the list |
+
 ## View
 
 With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout, and ⌘0 turns a heading back into body text.

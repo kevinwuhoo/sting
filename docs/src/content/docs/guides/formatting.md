@@ -104,6 +104,8 @@ There are two other ways, both starting with selected text:
 - Paste an address over it. It can be a web address that starts with `https://` or `http://`, or an email address, with or without `mailto:`. It must be the only thing you copied. The text must be on one line, and not in code or another link.
 - Type `[`, then type the address where the cursor lands.
 
+While you type the address, Sting [suggests headings and files](/guides/images-and-links/#pick-a-heading-or-file).
+
 ## Turn off what you don't want
 
-The bar, the `/` menu and the help while typing can each be turned off in **Sting > Settings** (**⌘,**). See [what each setting does](/guides/settings/).
+The bar, the `/` menu, link suggestions and the help while typing can each be turned off in **Sting > Settings** (**⌘,**). See [what each setting does](/guides/settings/).
