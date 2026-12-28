@@ -85,6 +85,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         editor.documentUndoManager = undoManager
         editor.load(text)
         window.initialFirstResponder = editor.textView
+        editor.textView.onEscape = { [weak self] in self?.closeZoom() == true }
         editor.onEdit = { [weak self] in
             self?.pipeline?.textChanged(byUser: $0)
             if self?.layout == .editor { self?.updateOutline(afterPause: true) }
@@ -192,6 +193,13 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     /// Reached when neither pane has the focus, but the table of contents, for example.
     @objc func performFindPanelAction(_ sender: Any?) {
         if layout == .preview { previewPane.performFindPanelAction(sender) }
+    }
+
+    /// For Escape in the source. In the preview the enlarged diagram takes it itself.
+    private func closeZoom() -> Bool {
+        guard let preview, preview.isZoomed else { return false }
+        preview.closeZoom()
+        return true
     }
 
     public func validateMenuItem(_ item: NSMenuItem) -> Bool {

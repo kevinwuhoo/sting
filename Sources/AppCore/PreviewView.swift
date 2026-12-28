@@ -19,6 +19,8 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     var onCrash: () -> Void = {}
     /// Whether any text in the page is selected.
     private(set) var hasSelection = false
+    /// Whether a diagram is enlarged.
+    private(set) var isZoomed = false
     /// `NSTextFinder` asks for this, and offers to replace text without it.
     public override var isEditable: Bool { false }
     var onOpenDocument: (URL) -> Void = { _ in }
@@ -32,7 +34,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         configuration.userContentController.addUserScript(
             WKUserScript(source: PreviewPage.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.world))
         super.init(frame: .zero, configuration: configuration)
-        for name in ["scrolled", "languages"] {
+        for name in ["scrolled", "languages", DiagramZoom.messageName] {
             configuration.userContentController.add(Messages(self), contentWorld: Self.world, name: name)
         }
         configuration.userContentController.addScriptMessageHandler(TaskMessages(self), contentWorld: Self.world, name: "toggled")
@@ -54,6 +56,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         files.folder = folder
         files.allowsRemoteImages = allowsRemoteImages
         hasSelection = false
+        isZoomed = false
         files.extraStyle = extraStyle
         pageLoad?.resume(throwing: CancellationError())
         try await withCheckedThrowingContinuation { continuation in
@@ -152,6 +155,10 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
             if message.name == "languages" {
                 guard (message.body as? [String])?.contains(where: { CodeTokenizer.language(named: $0) != nil }) == true else { return }
                 view?.evaluateJavaScript(CodeColors.script, in: nil, in: PreviewView.world)
+                return
+            }
+            if message.name == DiagramZoom.messageName {
+                view?.isZoomed = message.body as? Bool == true
                 return
             }
             if let isSelected = message.body as? Bool {

@@ -154,6 +154,26 @@ import Testing
         try await closed(h, "its removal")
     }
 
+    @Test func escapeClosesItFromTheSourceToo() async throws {
+        let h = try await document()
+        defer { h.close() }
+        func escape() { h.editor.textView.doCommand(by: #selector(NSResponder.cancelOperation(_:))) }
+        try await open(h)
+        h.controller.window!.makeFirstResponder(h.editor.textView)
+        escape()
+        try await closed(h, "Escape in the source")
+        #expect(h.controller.window!.firstResponder === h.editor.textView)
+
+        // Nor does an edit take the keyboard away.
+        try await open(h)
+        h.controller.window!.makeFirstResponder(h.editor.textView)
+        h.select((h.editor.text as NSString).range(of: "End]").location)
+        h.type("The ")
+        try await closed(h, "a new drawing")
+        try await h.settle()
+        #expect(h.controller.window!.firstResponder === h.editor.textView)
+    }
+
     @Test func aDoubleClickOpensItToo() async throws {
         let h = try await Harness(Self.diagram + "\n\n" + String(repeating: "More\n\n", count: 100))
         defer { h.close() }

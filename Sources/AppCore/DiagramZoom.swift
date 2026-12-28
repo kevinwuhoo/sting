@@ -1,11 +1,14 @@
 /// Shows one diagram enlarged over the preview. Part of the preview's page, but not of an exported or printed one.
 enum DiagramZoom {
+    /// Sent with whether a diagram is enlarged now.
+    static let messageName = "zoomed"
+
     /// The dialog is made when it is needed and lies outside the document, so it changes no heights and moves nothing.
     /// It holds a copy of the diagram's image, which stays an image.
     static let script = """
     (root, createElement) => {
       const diagrams = new WeakSet();
-      let open = null; // { image, dialog }, where `image` is the one in the document
+      let open = null; // { image, end }, where `image` is the one in the document
 
       // Images in the document can look the same, so only those that were drawn here count.
       function add(image) {
@@ -15,7 +18,7 @@ enum DiagramZoom {
         image.title = 'Click to enlarge';
       }
       // Closes when the diagram is redrawn or removed.
-      function check() { if (open && !open.image.isConnected) open.dialog.close(); }
+      function check() { if (open && !open.image.isConnected) open.end(); }
 
       root.addEventListener('click', e => { if (e.isTrusted && diagrams.has(e.target)) { e.preventDefault(); show(e.target); } });
       root.addEventListener('keydown', e => {
@@ -36,7 +39,6 @@ enum DiagramZoom {
         button.addEventListener('click', () => dialog.close());
         dialog.append(copy, button);
         root.parentNode.append(dialog);
-        open = { image, dialog };
 
         // The size, and how far the middle of the diagram is from the middle of the window.
         let scale = 1, x = 0, y = 0, isFitted = true;
@@ -114,15 +116,20 @@ enum DiagramZoom {
           e.preventDefault();
         }));
         addEventListener('resize', () => isFitted ? fit() : place(), { signal: during.signal });
-        dialog.addEventListener('close', () => {
+        // Without close(), which gives the focus back to the page and so takes the keyboard from the source.
+        const end = () => {
           during.abort();
           dialog.remove();
           open = null;
-        });
+          webkit.messageHandlers.\(messageName).postMessage(false);
+        };
+        dialog.addEventListener('close', end);
+        open = { image, end };
         dialog.showModal();
+        webkit.messageHandlers.\(messageName).postMessage(true);
         fit();
       }
-      return { add, check, close: () => open?.dialog.close() };
+      return { add, check, close: () => open?.end() };
     }
     """
 
