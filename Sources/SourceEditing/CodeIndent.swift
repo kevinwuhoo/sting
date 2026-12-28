@@ -11,7 +11,7 @@ extension Draft {
     /// Indents the selected code, or moves the caret to the next step. Nil when the key should do what it always does.
     ///
     /// Several selected lines of anything else stay as they are: a tab would replace them, and indenting would make them code.
-    func indentedCode(outward: Bool) -> TextChange? {
+    public func indentedCode(outward: Bool) -> TextChange? {
         var draft = self
         if selections.count == 1, selections[0].isCaret {
             let line = selections[0].start.line

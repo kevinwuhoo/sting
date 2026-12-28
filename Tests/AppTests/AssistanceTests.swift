@@ -3,6 +3,7 @@ import MarkdownCore
 import TestCorpus
 import Testing
 @testable import AppCore
+@testable import SourceEditing
 
 /// An editor without a window. In these tests `|` is the caret and `‹›` a selection.
 @MainActor private final class Editor {
