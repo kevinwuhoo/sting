@@ -187,6 +187,7 @@ extension SourceTextView {
         case #selector(toggleCompletion(_:)): item.state = Self.completes ? .on : .off; return true
         case #selector(toggleBar(_:)): item.state = Self.showsBar ? .on : .off; return true
         case #selector(toggleInsertMenu(_:)): item.state = Self.showsInsertMenu ? .on : .off; return true
+        case #selector(toggleTableBar(_:)): item.state = Self.showsTableBar ? .on : .off; return true
         case #selector(toggleTableButtons(_:)): item.state = Self.showsTableButtons ? .on : .off; return true
         case #selector(applyTableCommand(_:)): return validateTableItem(item)
         case #selector(applyFormat(_:)): return isEditable && !hasMarkedText()

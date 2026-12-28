@@ -102,6 +102,7 @@ import AppKit
             item("Complete Lists and Pairs While Typing", #selector(SourceTextView.toggleCompletion(_:))),
             item("Show Formatting Bar on Selection", #selector(SourceTextView.toggleBar(_:))),
             item("Show Insert Menu After Typing /", #selector(SourceTextView.toggleInsertMenu(_:))),
+            item("Show Table Bar", #selector(SourceTextView.toggleTableBar(_:))),
             item("Show + Buttons at Tables", #selector(SourceTextView.toggleTableButtons(_:))),
         ])
 
