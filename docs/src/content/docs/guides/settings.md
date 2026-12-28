@@ -1,0 +1,37 @@
+---
+title: Settings
+description: What each setting does, and what changes when you turn it off.
+---
+
+Open the settings with **Sting > Settings** (**⌘,**). Everything is on at first. A change applies at once, in every window, and Sting remembers it. Some of the settings are also at the bottom of the **Format** menu.
+
+## Editing
+
+### Complete lists and pairs while typing
+
+Sting helps with the Markdown you type:
+
+- **Return** starts the next [list item or line of a quote](/guides/formatting/#lists-and-quotes), and **Tab** nests list items.
+- [Brackets, quotes and marks](/guides/formatting/#brackets-quotes-and-marks) get their closing half, or wrap the text you've selected.
+- Pasting an address over selected text makes it [a link](/guides/formatting/#links).
+- **Tab** and **Return** move between the cells of [a table](/guides/tables/).
+
+**When it's off,** these keys do only what they do in any text editor. The **Format** menu and its shortcuts still work.
+
+### Show formatting bar on selection
+
+Select text with the mouse, and a [bar with formats](/guides/formatting/#formatting-bar) appears over it.
+
+**When it's off,** use the **Format** menu or [the shortcuts](/reference/keyboard-shortcuts/) instead.
+
+### Show insert menu after typing /
+
+Type `/` on an empty line to choose [what to insert](/guides/formatting/#the--menu), such as a heading, a table or a code block.
+
+**When it's off,** a slash is just a slash.
+
+### Show + buttons at tables
+
+Point at a table, and [**+** buttons](/guides/tables/#add-rows-and-columns-quickly) appear that add a row or a column at its end.
+
+**When it's off,** right-click a cell or use **Format > Table** instead.

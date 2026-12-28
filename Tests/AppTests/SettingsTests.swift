@@ -42,6 +42,10 @@ import Testing
         menu.performActionForItem(at: index)
         let window = try #require(SettingsWindow.shared)
         #expect(window.isVisible && window.frame.width > 200 && window.frame.height > 100)
+        var opened: URL?
+        delegate.openInBrowser = { opened = $0 }
+        #expect(window.help.sendAction(window.help.action, to: window.help.target))
+        #expect(opened?.path() == "/guides/settings/" && window.contentView?.bounds.contains(window.help.frame) == true)
         if let path = ProcessInfo.processInfo.environment["STING_SHOTS"], let view = window.contentView, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
             view.cacheDisplay(in: view.bounds, to: image)
             try image.representation(using: .png, properties: [:])!.write(to: URL(filePath: path + "/settings.png"))

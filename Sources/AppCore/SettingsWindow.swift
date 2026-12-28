@@ -32,7 +32,7 @@ import AppKit
     ]
 }
 
-/// A checkbox for every preference. Made when it is first opened.
+/// A checkbox for every preference, and a button that opens the guide. Made when it is first opened.
 final class SettingsWindow: NSWindow, NSWindowDelegate {
     private(set) static var shared: SettingsWindow?
 
@@ -42,6 +42,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         window.makeKeyAndOrderFront(nil)
     }
 
+    let help = NSButton()
     private(set) var checkboxes: [(button: NSButton, preference: Preference)] = []
 
     init() {
@@ -79,11 +80,20 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         let content = NSView()
         grid.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(grid)
+        help.bezelStyle = .helpButton
+        help.title = ""
+        help.action = #selector(AppDelegate.openSettingsGuide) // without a target it goes to the delegate
+        help.toolTip = "Read what each setting does"
+        help.setAccessibilityLabel("Help")
+        help.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(help)
         NSLayoutConstraint.activate([
             grid.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
-            grid.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
             grid.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 30),
             grid.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -30),
+            help.topAnchor.constraint(equalTo: grid.bottomAnchor, constant: 12),
+            help.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            help.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
         ])
         contentView = content
         setContentSize(content.fittingSize)
