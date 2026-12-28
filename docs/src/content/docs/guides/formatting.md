@@ -73,6 +73,8 @@ See [all keyboard shortcuts](/reference/keyboard-shortcuts/).
 
 If you add an item in the middle of a numbered list, the numbers below it stay the same in the source. The preview still counts correctly.
 
+When a list item is too long for one row, its other rows start under its words. This is only how the source looks: nothing is added to the file. To start them at the left edge instead, turn off **Line up wrapped list items** in **Sting > Settings** (**⌘,**).
+
 ## Code blocks
 
 In a code block, **Tab** moves the cursor to the next indentation step. With text selected, it indents every line the selection touches. **Shift-Tab** moves the line, or all selected lines, back one step.

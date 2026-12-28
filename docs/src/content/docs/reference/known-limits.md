@@ -11,3 +11,4 @@ description: Where Sting slows down or behaves unexpectedly.
 - **Moving lines:** HTML blocks are not kept together, so a line can end up inside one. A code block that starts on the same line as its list marker may not move along with its item.
 - **Double-clicking in the preview:** text that is written differently in the source, such as the title of a callout, takes you to about the right line, not to the word.
 - **Link suggestions:** in a folder with more than 5,000 items some may be missing, and headings are not listed for files over 5 MB.
+- **Wrapped list items:** an item that starts right after another list marker, such as `- - a`, lines up with the second marker.

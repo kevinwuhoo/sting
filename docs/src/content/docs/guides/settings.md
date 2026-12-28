@@ -43,6 +43,12 @@ Point at a table, and [**+** buttons](/guides/tables/#add-rows-and-columns-quick
 
 **When it's off,** right-click a cell or use **Format > Table** instead.
 
+### Line up wrapped list items
+
+When a [list item](/guides/formatting/#lists-and-quotes) is too long for one row in the source, its other rows start under its words. Nothing is added to the file.
+
+**When it's off,** they start at the left edge.
+
 ## Preview
 
 ### Double-click the preview to edit that place
