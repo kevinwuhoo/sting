@@ -105,6 +105,55 @@ import Testing
         }
     }
 
+    @Test(.enabled(if: folder != nil), arguments: looks) func tableBar(isDark: Bool) async throws {
+        try await film("table-bar", "## Ferry times\n\nBoats go all year.\n\n| From    | Leaves |\n| ------- | ------ |\n| Harbour | 9:05   |\n| Island  | 12:00  |\n\n", isDark, 760, 290) { f in
+            let view = f.h.editor.textView
+            try await f.start()
+            try await f.pause(0.4)
+            let cell = f.location(of: "9:05", end: true)
+            try await f.movePointer(to: f.place(of: cell), .iBeam, over: 0.8)
+            try await f.click()
+            f.h.select(cell)
+            try await f.h.until("bar") { view.isTableBarVisible }
+            try await f.pause(1)
+            try f.poster()
+            for command in [TableCommand.alignRight, .headerRow] {
+                let (control, segment) = try #require(view.tableBar).button(command), width = control.bounds.width / CGFloat(control.segmentCount)
+                try await f.movePointer(to: f.center(of: NSRect(x: width * CGFloat(segment), y: 0, width: width, height: control.bounds.height), in: control), over: 0.7)
+                try await f.pause(0.2)
+                try await f.click()
+                view.applyFromTableBar(command, keepsPlace: true)
+                try await f.pause(1.4)
+            }
+            try await f.pause(1)
+            try await f.stop()
+        }
+    }
+
+    @Test(.enabled(if: folder != nil), arguments: looks) func pasting(isDark: Bool) async throws {
+        let board = NSPasteboard.withUniqueName() // the real one belongs to the user
+        defer { board.releaseGlobally() }
+        try await film("pasting", "", isDark, 760, 330) { f in
+            let view = f.h.editor.textView
+            @MainActor func paste(_ html: String, from place: String) async throws {
+                f.say("Copied from \(place)")
+                try await f.pause(1.3)
+                board.clearContents()
+                board.setString(html, forType: .html)
+                try await f.press("⌘V") { #expect(view.pasteMarkdown(from: board)) }
+                try await f.pause(1.6)
+            }
+            try await f.start()
+            try await f.pause(0.4)
+            try await paste("<h2>Before you go</h2><ul><li>Book the <b>early</b> ferry</li><li>See the <a href='https://example.com/map'>map</a></li></ul>", from: "a web page")
+            for _ in 0..<3 { try await f.press("Return", #selector(NSResponder.insertNewline(_:))) }
+            try await paste("<table><tr><td>From</td><td>Leaves</td></tr><tr><td>Harbour</td><td align=right>9:05</td></tr><tr><td>Island</td><td align=right>12:00</td></tr></table>", from: "a spreadsheet")
+            try f.poster()
+            try await f.pause(1.2)
+            try await f.stop()
+        }
+    }
+
     @Test(.enabled(if: folder != nil), arguments: looks) func tableButtons(isDark: Bool) async throws {
         try await film("table-buttons", "## Ferry times\n\n| From    | Leaves |\n| ------- | ------ |\n| Harbour | 9:05   |\n| Island  | 12:00  |\n\n", isDark, 760, 250) { f in
             let view = f.h.editor.textView
