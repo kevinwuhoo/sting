@@ -51,8 +51,10 @@ final class MarkdownWriter {
         return lines
     }
 
+    func cell(_ runs: [Run]) -> String { text(runs, in: .cell) }
+
     private func table(_ rows: [[[Run]]], _ alignments: [Table.Alignment]) -> [String] {
-        let table = Table(top: 0, rows: rows.map { .init(cells: $0.map { Array(text($0, in: .cell).utf16) }) }, alignments: alignments)
+        let table = Table(top: 0, rows: rows.map { .init(cells: $0.map { Array(cell($0).utf16) }) }, alignments: alignments)
         let widths = table.widths()
         var lines = table.rows.map { String(decoding: table.written($0.cells, widths).text, as: UTF16.self) }
         lines.insert(String(decoding: table.rule(widths), as: UTF16.self), at: 1)

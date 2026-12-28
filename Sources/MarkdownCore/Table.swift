@@ -1,6 +1,6 @@
 /// A table's cells, apart from how they are written. Row 0 is the head. The line of dashes is not a row.
 public struct Table {
-    public enum Alignment { case none, left, center, right }
+    public enum Alignment: Sendable { case none, left, center, right }
     public struct Row {
         public var cells: [[UInt16]]
         /// Nil for a new row.

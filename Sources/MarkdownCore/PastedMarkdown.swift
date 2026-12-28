@@ -11,6 +11,7 @@ public struct PastedMarkdown: Equatable, Sendable {
     public let first: Edge, last: Edge
     /// A piece of a paragraph, not a block of its own.
     public let isInline: Bool
+    private let parts: [Part]
 
     /// More than this would keep the app waiting. It is pasted as plain text.
     private static let maxBytes = 2_000_000
@@ -43,7 +44,11 @@ public struct PastedMarkdown: Equatable, Sendable {
         if writer.isTooLarge { return nil }
         (self.first, self.last) = (first.edge, last.edge)
         isInline = parts.count == 1 && first.edge == .text
+        self.parts = parts
     }
+
+    /// For the cell of a table, which is a single line.
+    public var cell: String { MarkdownWriter().cell(Part.lines(parts)) }
 
     /// A cell with a tab, a newline or a quote in it stands in quotes, where a quote is doubled.
     private static func rows(_ text: String) -> [[String]]? {
@@ -165,8 +170,8 @@ struct Run: Equatable {
     }
 }
 
-indirect enum Part: Equatable {
-    struct Item: Equatable { var isTicked: Bool?; var parts: [Part] }
+indirect enum Part: Equatable, Sendable {
+    struct Item: Equatable, Sendable { var isTicked: Bool?; var parts: [Part] }
 
     case paragraph([Run])
     case heading(Int, [Run])
@@ -185,12 +190,15 @@ indirect enum Part: Equatable {
         switch self {
         case .paragraph(let runs), .heading(_, let runs): runs
         case .code(let text, _): text.split(separator: "\n").flatMap { [Run(text: String($0), isCode: true), .lineBreak] }
-        case .quote(let parts): parts.flatMap { $0.runs + [.lineBreak] }
-        case .list(_, let items): items.flatMap { $0.parts.flatMap { $0.runs + [.lineBreak] } }
+        case .quote(let parts): Self.lines(parts)
+        case .list(_, let items): Self.lines(items.flatMap(\.parts))
         case .table(let rows, _): rows.flatMap { $0.flatMap { $0 + [Run(text: " ")] } + [.lineBreak] }
         case .rule: []
         }
     }
+
+    /// Each on a line of its own, without empty ones.
+    static func lines(_ parts: [Part]) -> [Run] { Run.tidy(parts.flatMap { part in let runs = Run.tidy(part.runs); return runs.isEmpty ? [] : runs + [.lineBreak] }) }
 }
 
 // MARK: - From HTML
@@ -466,8 +474,7 @@ struct HTMLReader {
             for cell in line {
                 skipTaken()
                 func span(_ name: String) -> Int { min(max(cell.attributes[name].flatMap(Int.init) ?? 1, 1), 1_000) }
-                let inner = read(cell.children, Self.context(of: cell, in: context)).parts.flatMap { $0.runs + [.lineBreak] }
-                let runs = Run.tidy(inner)
+                let runs = Part.lines(read(cell.children, Self.context(of: cell, in: context)).parts)
                 for j in 0..<span("colspan") {
                     if span("rowspan") > 1 { below[row.count] = span("rowspan") - 1 }
                     row.append(j > 0 ? [] : i == 0 ? Run.withoutBold(runs) : runs)

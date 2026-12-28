@@ -11,6 +11,12 @@ extension SourceTextView {
         return edit { $0.pasting(pasted) }
     }
 
+    /// Plain text of several lines would end the table it is pasted into.
+    func pasteInCell(from board: NSPasteboard) -> Bool {
+        guard Preference.markdownPaste.isOn, selectedRanges.count == 1, let text = board.string(forType: .string) else { return false }
+        return edit { $0.pastingInCell(text) }
+    }
+
     private static func markdown(from board: NSPasteboard) -> PastedMarkdown? {
         let types = board.types ?? []
         guard !types.contains(.multipleTextSelection) else { return nil }

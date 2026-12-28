@@ -156,6 +156,10 @@ private func markdown(_ html: String) -> String? { PastedMarkdown(html: html)?.t
             """)
     }
 
+    @Test func nestedListInACell() {
+        #expect(markdown("<table><tr><th>A<th>B<tr><td>1<td><ul><li>x<ul><li>y</ul><li>z</ul></table>") == "| A   | B           |\n| --- | ----------- |\n| 1   | x<br>y<br>z |")
+    }
+
     @Test func tablesThatOnlyArrangeThings() {
         #expect(markdown("<table><tr><td><h1>Logo</h1><td>Menu<tr><td><p>Dear <b>you</b><td></table>") == "# Logo\n\nMenu\n\nDear **you**")
         // One cell, row or column of a spreadsheet

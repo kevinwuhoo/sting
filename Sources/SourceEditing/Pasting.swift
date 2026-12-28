@@ -14,6 +14,7 @@ extension Draft {
         for span in InlineSpan.find(in: u, from: h.body) where span.all.lowerBound < s.start.offset && s.start.offset < span.all.upperBound {
             if span.kind == .code || (span.kind == .link || span.kind == .image) && span.close.contains(s.start.offset - 1) { return nil }
         }
+        if isInCell { return replacing(with: pasted.cell) }
         if tableLines(around: s.start.line) != nil, !pasted.isInline || pasted.text.utf16.contains(where: { $0 == 10 || $0 == 124 }) { return nil }
 
         var from = s.start.offset, first = pasted.first
@@ -48,6 +49,19 @@ extension Draft {
         let text = lines[0] + written(Array(lines.dropFirst())), tail = after == 2 ? "\n" + bare + "\n" + prefix : after == 1 ? "\n" + bare : ""
         let start = index.start(of: s.start.line) + from, range = NSRange(location: start, length: index.start(of: s.end.line) + s.end.offset - start)
         return TextChange(edits: [.init(range: range, text: text + tail)], selections: [NSRange(location: start + text.utf16.count, length: 0)])
+    }
+
+    /// Text of several lines in a table cell, where a new line would end the table. Nil anywhere else, and for whole rows.
+    public func pastingInCell(_ text: String) -> TextChange? {
+        guard text.contains(where: \.isNewline), isInCell else { return nil }
+        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if lines.isEmpty || lines.allSatisfy({ $0.hasPrefix("|") }) { return nil }
+        return replacing(with: lines.joined(separator: "<br>").replacing(/\\.|\|/) { $0.output == "|" ? "\\|" : $0.output })
+    }
+
+    private func replacing(with text: String) -> TextChange {
+        let s = selections[0], start = index.start(of: s.start.line) + s.start.offset
+        return TextChange(edits: [.init(range: NSRange(location: start, length: index.start(of: s.end.line) + s.end.offset - start), text: text)], selections: [NSRange(location: start + text.utf16.count, length: 0)])
     }
 
     /// Between dollar signs, on one line or several.

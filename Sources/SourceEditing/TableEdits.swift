@@ -79,6 +79,12 @@ extension Draft {
         return min(cells.firstIndex { p.offset <= $0.upperBound } ?? cells.count, count - 1)
     }
 
+    /// Whether all of the selection is in one cell. The line of dashes has none.
+    var isInCell: Bool {
+        guard selections.count == 1, let s = selections.first, s.start.line == s.end.line, let lines = tableLines(around: s.start.line), s.start.line != lines.lowerBound + 1 else { return false }
+        return cells(s.start.line, trimmed: false).contains { $0.lowerBound <= s.start.offset && s.end.offset <= $0.upperBound }
+    }
+
     /// The table that holds the whole selection.
     private func selectedTable() -> (table: Table, place: TablePlace)? {
         guard let a = selections.first?.start, let b = selections.last?.end, let lines = tableLines(around: a.line) else { return nil }

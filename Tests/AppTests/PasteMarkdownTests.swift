@@ -77,15 +77,44 @@ private let bold = "a <b>b</b>", list = "<ul><li>x<ul><li>y</ul><li>z</ul>", tab
         #expect(marked(e) == before.replacing("|", with: "p\tq\n1\t2|"))
     }
 
-    @Test func tableCellsTakeNoBlocks() {
+    /// Pastes over "c", and what comes after it stays where it is.
+    @Test(arguments: [
+        (table, "p", "A B<br>1 2"), (two, "p", "x<br>**y**"), ("<b>a|b</b>", "p", "**a\\|b**"), (list, "p", "x<br>y<br>z"), ("a<br><b>b</b>", "p", "a<br>**b**"), ("<h2>T</h2><pre>a|b\nc</pre>", "p", "T<br>`a\\|b`<br>`c`"),
+        (nil, "x\n\n  y\r\n", "x<br>y"), ("<p>x</p><p>y</p>", "x\n\ny", "x<br>y"), ("<pre>a || b\nc</pre>", "a || b\nc", "a \\|\\| b<br>c"), (nil, "a \\| b\nc", "a \\| b<br>c"), (nil, "A\tB\n1\t2", "A B<br>1 2"), (nil, "x\n", "x"),
+        // One line, and whole rows, are pasted as they are.
+        (nil, "x|y", "x|y"), (nil, "| 1 | 2 |\n| 3 | 4 |", "| 1 | 2 |\n| 3 | 4 |"), (nil, "\n", "\n"),
+    ] as [(String?, String, String)])
+    func tableCellsStayOneLine(html: String?, plain: String, cell: String) {
+        let text = "| a | b |\n|---|---|\n| c | d |", e = EditorView()
+        e.load(text)
+        e.textView.setSelectedRange(NSRange(location: 22, length: 1))
+        copy(html: html, plain)
+        e.textView.paste(nil)
+        #expect(e.text == text.replacing("c", with: cell))
+        #expect(e.textView.selectedRange() == NSRange(location: 22 + cell.utf16.count, length: 0))
+    }
+
+    @Test func besideTheCellsTextIsPastedAsItIs() {
         let text = "| a | b |\n|---|---|\n| c | d |"
-        for html in [table, two, "<b>a|b</b>"] {
+        // Before the first bar, in the dashes, after the last bar, and over two cells
+        for range in [NSRange(location: 20, length: 0), NSRange(location: 13, length: 0), NSRange(location: 29, length: 0), NSRange(location: 22, length: 5)] {
+            let e = EditorView()
+            e.load(text)
+            e.textView.setSelectedRange(range)
+            copy("x\ny")
+            e.textView.paste(nil)
+            #expect(e.text == (text as NSString).replacingCharacters(in: range, with: "x\ny"))
+        }
+        // The command for plain text and the setting leave everything alone, too.
+        for isCommand in [true, false] {
             let e = EditorView()
             e.load(text)
             e.textView.setSelectedRange(NSRange(location: 22, length: 1))
-            copy(html: html, "p")
-            e.textView.paste(nil)
-            #expect(e.text == text.replacing("c", with: "p"))
+            copy(html: two, "x\ny")
+            Preference.markdownPaste.isOn = isCommand
+            defer { Preference.markdownPaste.isOn = true }
+            if isCommand { e.textView.pasteAsPlainText(nil) } else { e.textView.paste(nil) }
+            #expect(e.text == text.replacing("c", with: "x\ny"))
         }
     }
 

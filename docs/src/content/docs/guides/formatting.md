@@ -119,7 +119,6 @@ Characters such as `*` get a backslash only where they would otherwise be read a
 The plain text is pasted instead when:
 
 - the cursor is in code, a formula, HTML or frontmatter
-- the cursor is in a table, and the text has more than one line or contains a `|`
 - you copied code from an editor, or just one code block
 - you copied text without formatting, or only an address
 - you have more than one selection

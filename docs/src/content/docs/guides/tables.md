@@ -33,6 +33,8 @@ A line break inside a cell becomes `<br>`. Merged cells are split, with the text
 
 To paste the plain text instead, press **⌥⇧⌘V**.
 
+When you paste several lines into a cell, they stay in that cell, with `<br>` between them.
+
 ## Move between cells
 
 | Key | What it does |
