@@ -29,8 +29,8 @@ Clicking a link in the preview does one of these:
 |---|---|
 | A heading in the same document | The preview jumps to it |
 | A website or email address | Opens in your browser or mail app |
-| A `.md`, `.markdown`, `.mdown`, `.mkd` or `.txt` file | Opens in Sting, at the top |
-| Any other file, including `.mdx` | Is shown in Finder, not opened |
+| A `.md`, `.markdown`, `.mdown`, `.mkd`, `.mdx` or `.txt` file | Opens in Sting, at the top |
+| Any other file | Is shown in Finder, not opened |
 
 Links to other files work once you've saved the document.
 

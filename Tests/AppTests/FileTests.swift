@@ -114,6 +114,21 @@ import Testing
         #expect(try onDisk(file) == "xone")
     }
 
+    /// Other files are only shown in Finder, which a test should not make happen.
+    @Test func linksToMarkdownAndTextFilesOpenInSting() async throws {
+        let names = ["b.md", "c.markdown", "d.mdown", "e.mkd", "f.mdx", "G.MDX", "h.txt"]
+        let (h, file) = try await document("a.md", names.map { "[\($0)](\($0))" }.joined(separator: " "))
+        defer { h.close() }
+        for name in names { try Data("x".utf8).write(to: file.deletingLastPathComponent().appending(path: name)) }
+        var opened: [String] = []
+        h.preview.onOpenDocument = { opened.append($0.lastPathComponent) }
+        for (i, name) in names.enumerated() {
+            _ = try await h.js("document.links[\(i)].click()")
+            try await h.until("opening \(name)") { opened.last == name }
+        }
+        #expect(opened == names)
+    }
+
     @Test func filesOpenedThroughALinkCanBeSaved() async throws {
         let folder = try temporaryFolder()
         let target = folder.appending(path: "AGENTS.md"), link = folder.appending(path: "CLAUDE.md")

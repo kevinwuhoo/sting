@@ -3,6 +3,7 @@ import MarkdownCore
 import SourceHighlighting
 import Testing
 @testable import AppCore
+@testable import SourceEditing
 
 /// Text without a view. `‹›` is a selection and `|` cannot be the caret here, so that is `^`, unless there is a selection.
 private struct Page {

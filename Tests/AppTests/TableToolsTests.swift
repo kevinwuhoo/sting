@@ -1,6 +1,7 @@
 import AppKit
 import Testing
 @testable import AppCore
+@testable import SourceEditing
 
 @MainActor @Suite(.serialized) struct TableToolsTests {
     private static let text = "# Trip\n\nSome words.\n\n| Day | Place |\n| --- | ----- |\n| Mon | Oslo  |\n| Tue | Rome  |\n\nMore words.\n"

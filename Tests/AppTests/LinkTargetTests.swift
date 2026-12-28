@@ -3,6 +3,7 @@ import MarkdownCore
 import SourceHighlighting
 import Testing
 @testable import AppCore
+@testable import SourceEditing
 
 @MainActor @Suite(.serialized) struct LinkTargetTests {
     init() { useOwnSettings() }
@@ -89,7 +90,7 @@ import Testing
         ("[a](n|ot.md \"T\") b", "[a](n.md \"T\")| b"), ("[a](my no|)", "[a](n.md)|"), ("([a](no|))", "([a](n.md)|)"), ("[a](x (1|))", "[a](n.md)|"), ("[a](n.md|)", "[a](n.md)|"),
     ]) func replacesOnlyTheAddress(marked: String, want: String) throws {
         let marked = marked.contains("|") ? marked : marked + "|"
-        let draft = draft(marked), change = try #require(draft.linking(to: LinkTarget(.file, "n.md", address: "n.md")))
+        let draft = draft(marked), change = try #require(draft.linking(to: "n.md", isFolder: false))
         let text = NSMutableString(string: marked.replacing("|", with: "", maxReplacements: 1))
         for edit in change.edits.reversed() { text.replaceCharacters(in: edit.range, with: edit.text) }
         text.insert("|", at: change.selections[0].location)

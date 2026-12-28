@@ -1,0 +1,122 @@
+---
+title: Speed comparison
+description: How fast Sting opens files and updates the preview, and how much memory it uses, compared with other editors.
+---
+
+import BarChart from '../../../components/BarChart.astro';
+import TypingChart from '../../../components/TypingChart.astro';
+
+## Typing
+
+The preview is where the difference shows. This is the time from pressing a key to seeing the change in the live preview:
+
+<TypingChart />
+
+MarkEdit isn't in this chart because it has no preview unless you add an extension.
+
+## Opening a file
+
+This is how long a 20 KB file takes to appear after launching each app:
+
+<BarChart
+	title="From launch to visible (shorter is better)"
+	unit="s"
+	digits={2}
+	series={['Text', 'Preview']}
+	rows={[
+		{ name: 'Sting', version: '1.0.0', values: [[0.2679, 0.219, 0.3958], [0.5766, 0.503, 0.7539]] },
+		{ name: 'Obsidian', version: '1.16.2', values: [[0.5702, 0.4939, 0.6888], [0.5702, 0.4939, 0.6888]] },
+		{ name: 'Zed', version: '1.33.0', values: [[0.579, 0.3987, 0.6731], [0.5513, 0.3987, 0.6119]] },
+		{ name: 'MarkEdit', version: '1.38.0', values: [[0.7855, 0.6802, 0.8129], 'No preview'] },
+		{ name: 'MarkText', version: '0.24.0', values: [[0.7889, 0.6551, 0.7977], [0.7889, 0.6551, 0.7977]] },
+		{ name: 'MiaoYan', version: '4.18.0', values: [[0.8057, 0.7668, 0.8468], [1.0548, 1.0161, 1.0879]] },
+		{ name: 'VS Code', version: '1.151.1', values: [[1.06, 1.0473, 1.1017], [3.4703, 3.2299, 3.8607]] },
+	]}
+>
+	Bars are medians and lines are 95% confidence intervals. Each bar is 6 launches. MarkText has one pane, so its two bars are the same.
+</BarChart>
+
+With a 1 MB file, Sting takes 0.28 s to show the text and 0.59 s to show the preview.
+
+## Memory
+
+This is how much memory each app uses after opening a file, including its helper processes:
+
+<BarChart
+	title="Memory with one file open (shorter is better)"
+	unit="MB"
+	series={['20 KB file', '1 MB file']}
+	rows={[
+		{ name: 'Sting', version: '1.0.0', values: [[155.6, 153.6, 160.3], [221.2, 206.3, 227.1]] },
+		{ name: 'Zed', version: '1.33.0', values: [[183.4, 182.8, 198.7], [531.9, 527.0, 535.1]] },
+		{ name: 'MiaoYan', version: '4.18.0', values: [[210.6, 210.2, 213.7], [496.5, 438.3, 503.9]] },
+		{ name: 'MarkText', version: '0.24.0', values: [[258.4, 257.2, 259.7], [1317.9, 1305.4, 1320.7]] },
+		{ name: 'Obsidian', version: '1.16.2', values: [[268.9, 268.3, 276.6], [555.0, 547.9, 561.7]] },
+		{ name: 'MarkEdit', version: '1.38.0', values: [[293.8, 292.7, 295.9], [308.6, 302.9, 310.1]] },
+		{ name: 'VS Code', version: '1.151.1', values: [[1448.0, 1279.1, 1468.2], [2095.2, 1971.8, 2169.0]] },
+	]}
+>
+	Bars are medians and lines are 95% confidence intervals. Each bar is 6 launches, read 12 seconds after launch.
+</BarChart>
+
+## Very large files
+
+A 10 MB Markdown file is about 1.5 million words, far more than most people ever open. It shows how each editor copes at the extreme. This is the time from pressing a key to seeing the change, in the text and in the preview:
+
+<BarChart
+	title="From key press to screen, 10 MB file (shorter is better)"
+	unit="ms"
+	series={['Text', 'Preview']}
+	rows={[
+		{ name: 'Sting', version: '1.0.0', values: [[11.5, 10.0, 13.7], [21.0, 18.6, 22.4]] },
+		{ name: 'Obsidian', version: '1.16.2', values: [[17.4, 15.4, 19.7], [332.3, 322.9, 340.3]] },
+		{ name: 'MarkEdit', version: '1.38.0', values: [[21.3, 20.0, 22.2], 'No preview'] },
+		{ name: 'VS Code', version: '1.151.1', values: [[148.5, 58.7, 296.4], [2288.9, 2121.8, 2594.3]] },
+		{ name: 'Zed', version: '1.33.0', values: [[3157.1, 2961.5, 3224.4], [5476.3, 5022.5, 5801.6]] },
+		{ name: 'MiaoYan', version: '4.18.0', values: [[20.0, 18.0, 21.4], 'Not within 15 seconds'] },
+		{ name: 'MarkText', version: '0.24.0', values: ['File not open after 30 seconds', 'File not open after 30 seconds'] },
+	]}
+>
+	Bars are medians and lines are 95% confidence intervals. Each bar is 6 typing sessions of 10 keys.
+</BarChart>
+
+Opening the 10 MB file and keeping it open:
+
+| Editor | Text appears | Preview appears | Memory |
+| --- | --- | --- | --- |
+| Sting | 0.31 s | 0.77 s | 667 MB |
+| Obsidian | 0.54 s | 1.14 s | 2,148 MB |
+| MarkEdit | 0.90 s | No preview | 368 MB |
+| VS Code | 1.21 s | 7.79 s | 5,960 MB |
+| MiaoYan | 3.82 s | 16.85 s | 2,440 MB |
+| Zed | 4.23 s | 3.28 s | 4,177 MB |
+| MarkText | Not after 30 s | Not after 30 s | Not measured |
+
+## Where Sting isn't ahead
+
+- **MarkEdit** uses less memory with a 10 MB file: 368 MB, against 667 MB for Sting. It has no preview to keep in memory.
+
+These are ties, because the error bars overlap:
+
+- **Obsidian** and **Zed** show the preview as soon as Sting does after launch, with both the 20 KB and the 1 MB file.
+- **MarkText** shows a 20 KB file after launch as soon as Sting shows its preview, and shows typed text in it as quickly as Sting's preview does.
+- **MiaoYan** puts typed text in the source of a 20 KB file as quickly as Sting does.
+
+In an earlier comparison, on 24 December, TextEdit also put typed text in the source just as quickly, and it used less memory.
+
+## How this was measured
+
+Everything in the charts was measured in real windows on the afternoon of 27 December 2026. The Mac was an Apple M5 Pro with macOS 27.2.1.
+
+- **Runs:** for each file size, each editor was launched 6 times and had 6 typing sessions of 10 timed keys.
+- **Order:** the runs were made in six rounds. Each round had every editor and file size once, in a random order, so that a busy moment on the Mac doesn't count against one editor.
+- **Bars** are medians. Keys within a session aren't independent, so each session counts once, as its own median.
+- **Error bars** are 95% confidence intervals for the median, taken from the ranks of the runs. With six runs, that is the range from the fastest to the slowest. Where two of them overlap, treat the result as a tie. They can be uneven, because a few runs were much slower or faster than the rest. The shortest ones are drawn slightly wider than they are, so that you can see them. Point at a bar for its exact interval.
+- **Memory** was read 12 seconds after launch, or 30 seconds with the 10 MB file.
+- **Launches are warm:** the files were already in memory from an earlier launch.
+- **Versions** are in the charts. VS Code and Obsidian had no added extensions, and every editor started with new settings. Checks for updates and usage reports were turned off in Zed and VS Code, and the spelling checker in MarkText.
+- **The charts show the best-known free editors.** Clearly and TextEdit were measured on 24 December. Both were slower than Sting to open the 20 KB file.
+- **Paid editors,** such as Typora, iA Writer and Bear, aren't included.
+- **Not compared:** opening a file for the first time after a restart, scrolling, and battery use.
+
+You can repeat the comparison with `scripts/compare/compare.py --sizes 20KB,1MB,10MB --rounds 6 --keys 10`. It takes over the keyboard while it runs, so leave the Mac alone until it finishes. The project's README explains how it works.
