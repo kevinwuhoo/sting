@@ -103,8 +103,7 @@ private struct Page {
     }
 
     @Test(arguments: [
-        ("| a^ |\n|---|\n| b |", TableCommand.deleteTable, "^"), ("x\n\n- | a |\n  |---|\n  | b^ |\n\ny", .deleteTable, "x\n\n- ^\n\ny"), ("> | a^ |\n> |---|\ny", .deleteTable, "> ^\ny"),
-        ("| a |\n|---|\n| ‹b |\n| c› |\n| d |", .deleteRow, "| a   |\n| --- |\n| ‹d›   |"), ("| a |\n|---|\n‹| b |\n›| c |", .deleteRow, "| a   |\n| --- |\n| ‹c›   |"),
+        ("| a |\n|---|\n| ‹b |\n| c› |\n| d |", TableCommand.deleteRow, "| a   |\n| --- |\n| ‹d›   |"), ("| a |\n|---|\n‹| b |\n›| c |", .deleteRow, "| a   |\n| --- |\n| ‹c›   |"),
         ("| a |\n|---|\n| b |\n‹| c |\n›", .deleteRow, "| a   |\n| --- |\n| ‹b›   |\n"), ("| ‹a | b› | c |\n|---|---|---|", .deleteColumn, "| ‹c›   |\n| --- |"), ("| a | b |\n|---|---|\n| c^ |", .deleteRow, "| ‹a›   | b   |\n| --- | --- |"),
         ("| a^ |\n|:-:|", .alignCenter, "| a^   |\n| --- |"), ("- | a^ |\n  |---|\nb", .insertRowBelow, "- | a   |\n  | --- |\n  | ^    |\nb"),
         // The first row stops being the header, and becomes it again.
@@ -125,7 +124,12 @@ private struct Page {
         #expect(missing("| a^ |\n|---|") == [.insertRowAbove, .deleteRow, .moveRowUp, .moveRowDown, .deleteColumn, .moveColumnLeft, .moveColumnRight])
         #expect(missing("| a | b | c |\n|---|---|---|\n| d | ^ | f |\n| g |") == [.moveRowUp])
         #expect(missing("| a | b |\n|---|---|\n| ‹d | e |\n| g | h› |") == [.moveRowUp, .moveRowDown, .deleteColumn, .moveColumnLeft, .moveColumnRight])
+        #expect(missing("|  |\n|---|\n| ^ |\n| a |")?.contains(.headerRow) == true)
         #expect(Page("| a | b^ |\n|---|:-:|").draft.activeAlignment() == .alignCenter)
+        // The header is a matter of the first row, or of the one below an empty header.
+        for (text, isTop) in [("| a^ |\n|---|\n| b |", true), ("| a |\n|--^-|\n| b |", true), ("| a |\n|---|\n| b^ |", false), ("|  |\n|---|\n| b^ |\n| c |", true), ("|  |\n|---|\n| b |\n| c^ |", false), ("a^", false)] {
+            #expect(Page(text).draft.isAtTopOfTable() == isTop, "\(text)")
+        }
     }
 
     @Test func wideTablesKeepTheirShape() {
@@ -162,7 +166,7 @@ private struct Page {
             page.selection.location = 8 + first.utf16.count + 1
             for _ in 0..<(r * columns + c) { page.edit { $0.nextCell(backward: false) } }
             for _ in 0..<8 {
-                let command = TableCommand.allCases.filter { $0 != .deleteTable }.randomElement(using: &random)!, before = page.marked
+                let command = TableCommand.allCases.randomElement(using: &random)!, before = page.marked
                 guard page.edit({ $0.applying(command) }) else { continue }
                 switch command {
                 case .headerRow:
@@ -184,7 +188,6 @@ private struct Page {
                     aligned[c] = aligned[c] == new ? 0 : new
                 case .deleteRow: cells.remove(at: r); r = min(r, cells.count - 1)
                 case .deleteColumn: for i in cells.indices { cells[i].remove(at: c) }; aligned.remove(at: c); columns -= 1; c = min(c, columns - 1)
-                case .deleteTable: break
                 }
                 tried += 1
                 let want = Page("| " + (0..<columns).map { cells[0][$0] + " |" }.joined() + "\n|" + aligned.map { marks[$0].1 + "|" }.joined() + cells.dropFirst().map { "\n| " + $0.map { $0 + " |" }.joined() }.joined())

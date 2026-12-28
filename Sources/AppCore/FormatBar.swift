@@ -206,8 +206,7 @@ extension SourceTextView {
 
     @objc func showBar() {
         isBarDue = false
-        guard window?.firstResponder === self, isEditable, !hasMarkedText(), !isWritingToolsActive, let now = selectedDraft?.activeFormats(),
-              !selectsSeveralCells else { return updateTableBar() }
+        guard window?.firstResponder === self, isEditable, !hasMarkedText(), !isWritingToolsActive, let now = selectedDraft?.activeFormats() else { return updateTableBar() }
         bar.update(now.formats, available: now.available)
         hideTableButtons()
         hideTableBar()

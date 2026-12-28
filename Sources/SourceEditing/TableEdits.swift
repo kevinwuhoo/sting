@@ -7,7 +7,7 @@ public enum TableCommand: Int, CaseIterable, Sendable {
     case insertRowAbove, insertRowBelow, insertColumnLeft, insertColumnRight
     case moveRowUp, moveRowDown, moveColumnLeft, moveColumnRight
     case alignLeft, alignCenter, alignRight
-    case deleteRow, deleteColumn, deleteTable
+    case deleteRow, deleteColumn
 }
 
 /// A table's cells, apart from how they are written. Row 0 is the head. The line of dashes is not a row.
@@ -248,7 +248,7 @@ extension Draft {
         let rows = place.rows ?? 0...0, columns = place.columns
         if rows.lowerBound == 0 { commands.subtract([.insertRowAbove, .deleteRow, .moveRowUp, .moveRowDown]) }
         if rows.lowerBound == 1 { commands.remove(.moveRowUp) }
-        if !table.hasHeader, table.rows.count == 1 { commands.remove(.headerRow) }
+        if !table.hasHeader, table.rows.count == 1 || table.rows[1].cells.allSatisfy(\.isEmpty) { commands.remove(.headerRow) } // nothing to make one of
         if rows.upperBound == table.rows.count - 1 { commands.remove(.moveRowDown) }
         if columns.count == table.alignments.count { commands.remove(.deleteColumn) }
         if columns.lowerBound == 0 { commands.remove(.moveColumnLeft) }
@@ -323,13 +323,6 @@ extension Draft {
             changeColumns { $0.removeSubrange(columns) }
             table.alignments.removeSubrange(columns)
             column = min(column, table.alignments.count - 1)
-        case .deleteTable:
-            var draft = self
-            let top = table.top, start = head(top).body
-            draft.replace(top, start..<units(top).count, with: [])
-            for line in tableLines(around: top)!.dropFirst() { draft.remove(line) }
-            draft.selections = [Selection(start: Point(line: top, offset: start), end: Point(line: top, offset: start), isCaret: true)]
-            return draft.change()
         }
         switch command {
         case .headerRow:
@@ -354,6 +347,12 @@ extension Draft {
 
     /// Whether the table around the selection has anything in its head.
     public func tableHasHeader() -> Bool { selectedTable()?.table.hasHeader == true }
+
+    /// Whether the selection starts in the row that is the header, or would be one.
+    public func isAtTopOfTable() -> Bool {
+        guard let (table, place) = selectedTable() else { return false }
+        return (place.rows?.lowerBound ?? 0) <= (table.hasHeader ? 0 : 1)
+    }
 
     /// Which alignment command the selected columns already follow.
     public func activeAlignment() -> TableCommand? {

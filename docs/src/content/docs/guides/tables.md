@@ -53,34 +53,32 @@ To stop showing them, turn off **Format > Show + Buttons at Tables**.
 
 ## Change rows and columns
 
-Put the cursor in a table, and a bar with every table command floats above it. Point at a button to see its name. You can:
+Right-click a cell, or put the cursor in it and use **Format > Table**, to:
 
 - turn the header row on or off
+- insert a row above or below, or a column to the left or right
+- move a row up or down, or a column left or right
 - align a column left, center or right
-- insert a row above or below, move it up or down, or delete it
-- insert a column to the left or right, move it left or right, or delete it
-- delete the whole table
+- delete a row or a column
 
-The buttons work on the row and column that the cursor is in. A lit button is on, and a dimmed one can't be used there.
+To change several rows or columns at once, select across them first, then right-click inside the selection. The menu shows how many it will delete, such as **Delete 3 Rows**.
 
-To change several rows or columns at once, select across them first. The delete buttons then remove all of them.
+### The table bar
 
-The same commands are in **Format > Table** and in the menu you get by right-clicking a cell.
+Put the cursor in a table and a small bar floats above it. Its buttons align the column that the cursor is in. A lit button shows the current alignment. In the header row there is one more button, which turns the header off and on.
 
-### When the bar appears
-
-- **It would cover the table:** at the top of a document the bar goes below the table instead. In a table that fills the pane it stays at the edge, away from the row you're in.
-- **You select text inside one cell with the mouse:** the [formatting bar](/guides/formatting/#formatting-bar) takes its place.
-- **It's in the way:** press **Escape** to hide it until the cursor leaves the table. To stop showing it, turn off **Format > Show Table Bar**.
-- **The table is very large:** the bar doesn't appear for tables of more than about 2,000 rows, or fewer if the rows are very long. Use the menus instead.
+- **At the top of a document** the bar goes below the table. In a table that fills the pane it stays at the edge, away from the row you're in.
+- **When you select text with the mouse,** the [formatting bar](/guides/formatting/#formatting-bar) takes its place.
+- **To hide it,** press **Escape**. It stays away until the cursor leaves the table. To stop showing it, turn off **Format > Show Table Bar**.
+- **In very large tables** it doesn't appear: those of more than about 2,000 rows, or fewer if the rows are very long. Use the menus instead.
 
 ### Moving, aligning and headers
 
 - **Moving:** the same cells stay selected, so you can choose the command again to move them further.
 - **Aligning:** this changes the whole column. A tick shows the current alignment, and choosing that alignment again removes it.
-- **Header row:** if your first row isn't a header, untick **Header Row**. The row moves down and becomes an ordinary one. An empty row stays in its place, because Markdown tables always have a header row. Tick it again to turn the first row back into the header.
+- **Header row:** turn it off and the first row becomes an ordinary one. Turn it on again from that same row. Markdown always needs a line for the header, so the source keeps an empty one at the top. The preview, printouts and exported pages leave it out, but other apps and sites, such as GitHub, may show it as an empty row.
 - **Moving and deleting the header:** it always stays first. You can't move or delete it, or add a row above it, even as part of a larger selection.
-- **Last remaining column:** you can't delete it. Use **Delete Table** instead.
+- **Last remaining column:** you can't delete it. To delete the whole table, select its text and press **Delete**.
 
 ## How columns line up
 

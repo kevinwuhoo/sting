@@ -58,8 +58,10 @@ import Testing
         #expect(item().state == .off)
         try await h.settle()
         #expect(try await h.pageMatchesText())
-let rows = try await h.js("return [...document.querySelectorAll('tbody tr')].map(r => [...r.cells].map(c => c.textContent).join(' ')).join()") as? String
+        let rows = try await h.js("return [...document.querySelectorAll('tbody tr')].map(r => [...r.cells].map(c => c.textContent).join(' ')).join()") as? String
         #expect(rows == "Day Place,Mon Oslo,Tue Rome")
+        let isHeaderDrawn = "return document.querySelector('thead').getClientRects().length > 0"
+        #expect(try await h.js(isHeaderDrawn) as? Bool == false)
         choose("Header Row", menu(at: "Rome", h), h)
         #expect(h.editor.text == Self.text)
         // With only an empty head there is nothing to make a header of.
@@ -90,8 +92,7 @@ let rows = try await h.js("return [...document.querySelectorAll('tbody tr')].map
         #expect(h.editor.text.contains("| :-: |"))
         let aligned = menu(at: "Day", h).items.first { $0.title == "Align Center" }!
         #expect(view.validateMenuItem(aligned) && aligned.state == .on)
-        choose("Delete Table", menu(at: "Day", h), h)
-        #expect(h.editor.text == "# Trip\n\nSome words.\n\n\n\nMore words.\n")
+        #expect(!menu(at: "Day", h).items.contains { $0.title == "Delete Table" })
         try await h.settle()
         #expect(try await h.pageMatchesText())
     }

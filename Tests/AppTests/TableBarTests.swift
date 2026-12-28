@@ -1,4 +1,5 @@
 import AppKit
+import MarkdownCore
 import Testing
 @testable import AppCore
 @testable import SourceEditing
@@ -53,63 +54,41 @@ import Testing
     @Test func itsButtonsWork() async throws {
         let (h, view) = try await open()
         defer { h.close() }
+        func isOn(_ c: TableCommand) -> Bool { let (control, i) = view.tableBar!.button(c); return control.isSelected(forSegment: i) }
+        func hasHeaderButton() -> Bool { !view.tableBar!.button(.headerRow).control.isHidden }
         put("Oslo", h)
-        press(.insertRowBelow, view)
-        #expect(h.editor.text.contains("| Mon | Oslo  |\n|     |       |\n| Tue | Rome  |") && view.isTableBarVisible)
-        press(.deleteRow, view)
-        put("Oslo", h)
+        #expect(!hasHeaderButton())
+        let width = view.tableBar!.frame.width
+        press(.alignRight, view)
+        #expect(isOn(.alignRight) && !isOn(.alignLeft) && h.editor.text.contains("| --- | ----: |"))
+        press(.alignRight, view)
+        #expect(!isOn(.alignRight))
+        // Only at the top. The caret goes along with its row, so another click takes it back.
+        put("Place", h)
+        #expect(hasHeaderButton() && isOn(.headerRow) && view.tableBar!.frame.width > width)
         press(.headerRow, view)
         #expect(h.editor.text.contains("|     |       |\n| --- | ----- |\n| Day | Place |"))
-        func isOn(_ c: TableCommand) -> Bool { let (control, i) = view.tableBar!.button(c); return control.isSelected(forSegment: i) }
-        #expect(!isOn(.headerRow))
+        #expect(hasHeaderButton() && !isOn(.headerRow))
+        put("Oslo", h)
+        #expect(!hasHeaderButton())
+        put("Place", h)
         press(.headerRow, view)
-        #expect(isOn(.headerRow) && !isOn(.alignRight))
-        press(.alignRight, view)
-        #expect(isOn(.alignRight) && h.editor.text.contains("| --- | ----: |"))
-        put("Place", h) // the header can neither move nor go
-        for c in [TableCommand.deleteRow, .moveRowUp, .insertRowAbove] { let (control, i) = view.tableBar!.button(c); #expect(!control.isEnabled(forSegment: i)) }
-        press(.deleteTable, view)
-        #expect(!h.editor.text.contains("|") && !view.isTableBarVisible)
+        #expect(h.editor.text == Self.text && hasHeaderButton() && isOn(.headerRow))
+        for command in [TableCommand.alignLeft, .alignCenter, .alignRight, .headerRow] {
+            let (control, segment) = view.tableBar!.button(command)
+            #expect(view.tableBar!.command(control, segment) == command && control.toolTip(forSegment: segment) == command.title)
+            #expect(view.tableBar!.bounds.contains(control.frame))
+        }
         try await h.settle()
         #expect(try await h.pageMatchesText())
     }
 
-    @Test(arguments: TableCommand.allCases) func everyButtonDoesItsCommand(command: TableCommand) async throws {
-        let text = "Words.\n\nWords.\n\nWords.\n\n| a | b | c |\n|---|---|---|\n| d | e | f |\n| g | h | i |\n| j | k | l |\n"
-        let (h, view) = try await open(text)
-        defer { h.close() }
-        put("h |", h)
-        h.select(range("h |", h).location)
-        view.updateTableBar()
-        let wanted = view.draft!.applying(command)!
-        let (control, segment) = view.tableBar!.button(command)
-        // Real clicks would end the test's run loop.
-        #expect(view.tableBar!.command(control, segment) == command && control.toolTip(forSegment: segment) == command.title)
-        press(command, view)
-        let expected = NSMutableString(string: text)
-        for edit in wanted.edits.reversed() { expected.replaceCharacters(in: edit.range, with: edit.text) }
-        #expect(h.editor.text == expected as String && h.editor.text != text)
-    }
-
-    @Test func aSelectionInOneCellGetsTheFormattingBar() async throws {
+    @Test func aSelectionGetsTheFormattingBar() async throws {
         let (h, view) = try await open()
         defer { h.close() }
         put("Oslo", h)
         let oslo = range("Oslo", h)
         h.select(oslo.location, oslo.length)
-        view.selectionMade()
-        try await h.until("the formatting bar") { view.isBarVisible }
-        #expect(!view.isTableBarVisible)
-        // Across cells it is about rows and columns.
-        let mon = range("Mon", h)
-        h.select(mon.location, range("Rome", h).upperBound - mon.location)
-        view.selectionMade()
-        try await h.until("the table bar") { view.isTableBarVisible }
-        #expect(!view.isBarVisible)
-        let (control, segment) = view.tableBar!.button(.deleteRow)
-        #expect(control.toolTip(forSegment: segment) == "Delete 2 Rows")
-        // Without the table bar, the formatting bar is for every selection.
-        view.toggleTableBar(nil)
         view.selectionMade()
         try await h.until("the formatting bar") { view.isBarVisible }
         #expect(!view.isTableBarVisible)
@@ -160,19 +139,18 @@ import Testing
         let (h, view) = try await open()
         defer { h.close() }
         put("Oslo", h)
-        let height = view.tableBar!.frame.height
         h.controller.window!.setContentSize(NSSize(width: 520, height: 500))
         view.updateTableBar()
-        #expect(view.visibleRect.contains(view.tableBar!.frame) && view.tableBar!.frame.height > height)
-        #expect(view.tableBar!.subviews.allSatisfy { view.tableBar!.bounds.contains($0.frame) })
+        #expect(view.visibleRect.contains(view.tableBar!.frame))
+        #expect(view.tableBar!.subviews.allSatisfy { $0.isHidden || view.tableBar!.bounds.contains($0.frame) })
     }
 
     @Test func itStaysUnderThePointerForMoreClicks() async throws {
         let (h, view) = try await open("| a | b |\n|---|---|\n| c | d |\n\nWords.\n")
         defer { h.close() }
-        put("c |", h)
+        put("a |", h)
         let place = view.tableBar!.frame
-        for _ in 0..<3 { view.applyFromTableBar(.insertRowBelow, keepsPlace: true); #expect(view.tableBar!.frame == place) }
+        for _ in 0..<3 { view.applyFromTableBar(.headerRow, keepsPlace: true); #expect(view.tableBar!.frame == place) }
         view.releaseTableBar()
         #expect(view.tableBar!.frame.minY > place.minY)
     }
@@ -188,6 +166,25 @@ import Testing
         time = ContinuousClock().measure { view.updateTableBar() }
         print("table bar, 20,000 rows: \(time)")
         #expect(!view.isTableBarVisible && time < .milliseconds(200))
+    }
+
+    @Test(arguments: [
+        ("|  |  |\n|---|---|\n| a | b |", false), ("| x |  |\n|---|---|\n| a | b |", true), ("| ![](x.png) |\n|---|\n| a |", true),
+        ("|  |  |\n|---|---|\n|  |  |", true), ("|  |  |\n|---|---|", true), // just inserted, and nothing typed yet
+        ("<table><thead><tr><td>a</td></tr></thead><tbody><tr><td>b</td></tr></tbody></table>", true),
+        ("<table><thead><tr><th width=\"90\"></th></tr></thead><tbody><tr><td>b</td></tr></tbody></table>", true),
+    ]) func anEmptyHeaderIsNotDrawn(text: String, isDrawn: Bool) async throws {
+        let (h, _) = try await open(text)
+        defer { h.close() }
+        #expect(try await h.js("return document.querySelector('thead').getClientRects().length > 0") as? Bool == isDrawn)
+    }
+
+    @Test func aLongTableWithoutAHeaderPrintsItsColumns() async throws {
+        let text = "|  |  |\n|---|---|\n" + String(repeating: "| some words | here |\n", count: 200)
+        let page = try await PrintPage.load(TextSnapshot(copying: text as NSString), folder: nil, allowsRemoteImages: false, paper: NSSize(width: 595, height: 842))
+        let widths = try await page.call("return [...document.querySelectorAll('table.rows tbody tr:first-child td')].map(c => c.getBoundingClientRect().width)") as? [Double]
+        #expect(widths?.count == 2 && widths?.allSatisfy { $0 > 40 } == true, "\(widths ?? [])")
+        #expect(try await page.call("return document.querySelector('thead').getClientRects().length") as? Int == 0)
     }
 
     // MARK: Found in review
@@ -271,16 +268,6 @@ import Testing
         #expect(!first.isTableBarVisible && !second.isTableBarVisible)
         second.toggleTableBar(nil)
         #expect(first.isTableBarVisible && second.isTableBarVisible)
-    }
-
-    @Test(arguments: [164.0, 240, 330, 480, 900]) func theButtonsAreNeverTooNarrow(width: Double) {
-        let bar = TableBar { _ in }
-        bar.fit(width)
-        #expect(bar.frame.width <= width)
-        for case let control as NSSegmentedControl in bar.subviews {
-            #expect(control.width(forSegment: 0) >= 22 && bar.bounds.contains(control.frame))
-            #expect(!bar.subviews.contains { $0 !== control && $0.frame.intersects(control.frame) })
-        }
     }
 
     @Test func itDoesNotCoverTheCaretInATallRow() async throws {

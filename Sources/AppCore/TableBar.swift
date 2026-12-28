@@ -1,70 +1,46 @@
 import AppKit
 import SourceEditing
 
-/// The bar over the table that the caret is in, with every table command as a button.
+/// The bar over the table that the caret is in: how its columns are aligned and, at the top of the table, whether it has
+/// a header. Everything else about rows and columns is in the menus.
 final class TableBar: FloatingBar {
-    private static let groups: [[TableCommand]] = [
-        [.headerRow],
-        [.alignLeft, .alignCenter, .alignRight],
-        [.insertRowAbove, .insertRowBelow, .moveRowUp, .moveRowDown, .deleteRow],
-        [.insertColumnLeft, .insertColumnRight, .moveColumnLeft, .moveColumnRight, .deleteColumn],
-        [.deleteTable],
-    ]
+    private static let groups: [[TableCommand]] = [[.alignLeft, .alignCenter, .alignRight], [.headerRow]]
     private let controls = groups.map { _ in NSSegmentedControl() }
     private let press: (TableCommand) -> Void
 
     init(press: @escaping (TableCommand) -> Void) {
         self.press = press
         super.init(label: "Table")
+        let gap = 6.0, height = 40.0
         for (control, group) in zip(controls, Self.groups) {
             control.segmentCount = group.count
-            control.trackingMode = group[0] == .headerRow || group[0] == .alignLeft ? .selectAny : .momentary
+            control.trackingMode = .selectAny
             control.controlSize = .large
             control.refusesFirstResponder = true
             control.target = self
             control.action = #selector(pressed)
-            for (i, command) in group.enumerated() { control.setImage(command.icon, forSegment: i) }
+            for (i, command) in group.enumerated() {
+                control.setImage(command.icon, forSegment: i)
+                control.setToolTip(command.title, forSegment: i)
+                control.setWidth(34, forSegment: i)
+            }
+            control.sizeToFit()
+            control.setFrameOrigin(NSPoint(x: (subviews.last?.frame.maxX ?? 0) + gap, y: ((height - control.frame.height) / 2).rounded()))
             addSubview(control)
         }
+        setFrameSize(NSSize(width: 0, height: height))
     }
 
-    /// Shows what the selected cells have, and what can be done with them.
+    /// Shows what the selected cells have.
     func update(_ state: SourceTextView.TableState) {
         for (control, group) in zip(controls, Self.groups) {
             for (i, command) in group.enumerated() {
                 control.setEnabled(state.found?.commands.contains(command) == true, forSegment: i)
-                if control.trackingMode == .selectAny { control.setSelected(state.isOn(command), forSegment: i) }
-                let title = state.title(of: command)
-                if control.toolTip(forSegment: i) != title {
-                    control.setToolTip(title, forSegment: i)
-                    control.image(forSegment: i)?.accessibilityDescription = title
-                }
+                control.setSelected(state.isOn(command), forSegment: i)
             }
         }
-    }
-
-    /// One row where the buttons get enough room, and otherwise two or three.
-    func fit(_ maxWidth: CGFloat) {
-        let gap = 6.0, rowHeight = 40.0
-        func width(_ rows: [NSSegmentedControl]) -> CGFloat {
-            let count = rows.reduce(0) { $0 + $1.segmentCount }
-            return min(34, ((maxWidth - gap * CGFloat(rows.count + 1)) / CGFloat(count)).rounded(.down))
-        }
-        let general = [controls[0], controls[1], controls[4]], row = controls[2], column = controls[3]
-        let rows = width(controls) >= 28 ? [controls] : width([row, column]) >= 22 ? [general, [row, column]] : [general, [row], [column]]
-        let segment = rows.map(width).min()!
-        var size = NSSize(width: 0, height: rowHeight + CGFloat(rows.count - 1) * (rowHeight - gap))
-        for (i, row) in rows.enumerated() {
-            var x = gap
-            for control in row {
-                for s in 0..<control.segmentCount where control.width(forSegment: s) != segment { control.setWidth(segment, forSegment: s) }
-                control.sizeToFit()
-                control.setFrameOrigin(NSPoint(x: x, y: CGFloat(rows.count - 1 - i) * (rowHeight - gap) + ((rowHeight - control.frame.height) / 2).rounded()))
-                x = control.frame.maxX + gap
-            }
-            size.width = max(size.width, x)
-        }
-        if frame.size != size { setFrameSize(size) }
+        controls[1].isHidden = !state.isAtTop
+        setFrameSize(NSSize(width: (state.isAtTop ? controls[1] : controls[0]).frame.maxX + controls[0].frame.minX, height: frame.height))
     }
 
     @objc private func pressed(_ control: NSSegmentedControl) {
@@ -84,62 +60,31 @@ final class TableBar: FloatingBar {
     }
 }
 
-// MARK: - Icons
-
 private extension TableCommand {
-    /// A row is a wide box and a column a tall one, with what happens to it beside it.
-    var icon: NSImage {
+    var icon: NSImage? {
         let symbol: String? = switch self {
         case .alignLeft: "text.alignleft"
         case .alignCenter: "text.aligncenter"
         case .alignRight: "text.alignright"
-        case .deleteTable: "trash"
         default: nil
         }
         if let symbol {
-            return NSImage(systemSymbolName: symbol, accessibilityDescription: title)!.withSymbolConfiguration(.init(pointSize: 14, weight: .medium))!
+            return NSImage(systemSymbolName: symbol, accessibilityDescription: title)?.withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
         }
-        // Drawn for a row, with the mark above it. Turned over for below, and on its side for columns.
+        // A table with its first row filled in.
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
             NSColor.black.set()
-            func stroke(_ lines: [[NSPoint]]) {
-                let path = NSBezierPath()
-                path.lineWidth = 1.5
-                path.lineCapStyle = .round
-                path.lineJoinStyle = .round
-                for line in lines { path.move(to: line[0]); line.dropFirst().forEach(path.line) }
-                path.stroke()
+            let table = NSBezierPath(roundedRect: NSRect(x: 1.75, y: 2.75, width: 14.5, height: 12.5), xRadius: 2.5, yRadius: 2.5)
+            NSGraphicsContext.saveGraphicsState()
+            table.addClip()
+            NSRect(x: 0, y: 10.5, width: 18, height: 6).fill()
+            NSGraphicsContext.restoreGraphicsState()
+            for (from, to) in [(NSPoint(x: 2, y: 6.75), NSPoint(x: 16, y: 6.75)), (NSPoint(x: 9, y: 3), NSPoint(x: 9, y: 10))] {
+                table.move(to: from)
+                table.line(to: to)
             }
-            func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: x, y: y) }
-            if self == .headerRow {
-                let table = NSBezierPath(roundedRect: NSRect(x: 1.75, y: 2.75, width: 14.5, height: 12.5), xRadius: 2.5, yRadius: 2.5)
-                NSGraphicsContext.saveGraphicsState()
-                table.addClip()
-                NSRect(x: 0, y: 10.5, width: 18, height: 6).fill()
-                NSGraphicsContext.restoreGraphicsState()
-                table.lineWidth = 1.5
-                table.stroke()
-                stroke([[p(2, 6.75), p(16, 6.75)], [p(9, 3), p(9, 10)]])
-                return true
-            }
-            let turn = NSAffineTransform()
-            turn.translateX(by: 9, yBy: 9)
-            switch self {
-            case .insertRowBelow, .moveRowDown: turn.rotate(byDegrees: 180)
-            case .insertColumnLeft, .moveColumnLeft, .deleteColumn: turn.rotate(byDegrees: 90)
-            case .insertColumnRight, .moveColumnRight: turn.rotate(byDegrees: -90)
-            default: break
-            }
-            turn.translateX(by: -9, yBy: -9)
-            turn.concat()
-            let box = NSBezierPath(roundedRect: NSRect(x: 1.75, y: 1.75, width: 14.5, height: 5), xRadius: 1.5, yRadius: 1.5)
-            box.lineWidth = 1.5
-            box.stroke()
-            switch self {
-            case .insertRowAbove, .insertRowBelow, .insertColumnLeft, .insertColumnRight: stroke([[p(9, 9.75), p(9, 16.25)], [p(5.75, 13), p(12.25, 13)]])
-            case .deleteRow, .deleteColumn: stroke([[p(6.5, 10.5), p(11.5, 15.5)], [p(6.5, 15.5), p(11.5, 10.5)]])
-            default: stroke([[p(9, 9.75), p(9, 16)], [p(6, 13.25), p(9, 16.25), p(12, 13.25)]])
-            }
+            table.lineWidth = 1.5
+            table.stroke()
             return true
         }
         image.isTemplate = true
@@ -224,12 +169,6 @@ extension SourceTextView {
         return last - first < limit.lines && index.contentEnd(of: last) - index.start(of: first) <= limit.characters
     }
 
-    /// Whether the selection covers more than one cell. Then it is about rows and columns, not about text.
-    var selectsSeveralCells: Bool {
-        guard Self.showsTableBar, let lines = caretTable, !isDismissed(lines), let found = currentTable.found else { return false }
-        return found.rows * found.columns > 1
-    }
-
     @objc func updateTableBar() {
         cancelTableBar()
         guard let editor = delegate as? EditorView, window?.firstResponder === self, isEditable, !hasMarkedText(), !isWritingToolsActive, slash == nil,
@@ -287,7 +226,6 @@ extension SourceTextView {
         guard lines.overlaps(visible) else { return bar.isHidden = true }
         let first = editor.textRect(ofLine: max(lines.lowerBound, visible.lowerBound)), last = editor.textRect(ofLine: min(lines.upperBound, visible.upperBound - 1))
         guard !first.isNull, !last.isNull else { return bar.isHidden = true }
-        bar.fit(seen.width - 16)
         let height = bar.frame.height, above = first.minY - height - 6, below = last.maxY + TableButton.side + 8
         let y: CGFloat
         if lines.lowerBound >= visible.lowerBound, above >= seen.minY + 4 {

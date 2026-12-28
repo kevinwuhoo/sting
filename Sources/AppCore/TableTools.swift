@@ -21,7 +21,6 @@ extension TableCommand {
         case .alignRight: "Align Right"
         case .deleteRow: "Delete Row"
         case .deleteColumn: "Delete Column"
-        case .deleteTable: "Delete Table"
         }
     }
 
@@ -30,7 +29,7 @@ extension TableCommand {
         let groups: [[TableCommand]] = [
             [.headerRow],
             [.insertRowAbove, .insertRowBelow, .insertColumnLeft, .insertColumnRight], [.moveRowUp, .moveRowDown, .moveColumnLeft, .moveColumnRight],
-            [.alignLeft, .alignCenter, .alignRight], [.deleteRow, .deleteColumn, .deleteTable],
+            [.alignLeft, .alignCenter, .alignRight], [.deleteRow, .deleteColumn],
         ]
         return groups.enumerated().flatMap { i, group in
             (i > 0 ? [.separator()] : []) + group.map { command in
@@ -45,7 +44,7 @@ extension TableCommand {
 
 extension SourceTextView {
     /// What the menus need to know, kept until the text or selection changes, because they ask once for every item.
-    struct TableState { var edit: Int, selection: [NSValue], found: (commands: Set<TableCommand>, rows: Int, columns: Int)?, alignment: TableCommand?, hasHeader: Bool
+    struct TableState { var edit: Int, selection: [NSValue], found: (commands: Set<TableCommand>, rows: Int, columns: Int)?, alignment: TableCommand?, hasHeader: Bool, isAtTop: Bool
 
         func isOn(_ command: TableCommand) -> Bool { command == alignment || command == .headerRow && hasHeader }
 
@@ -58,7 +57,7 @@ extension SourceTextView {
     var currentTable: TableState {
         let edit = (delegate as? EditorView)?.editCount ?? 0
         if let tableState, tableState.edit == edit, tableState.selection == selectedRanges { return tableState }
-        let draft = draft, state = TableState(edit: edit, selection: selectedRanges, found: draft?.tableCommands(), alignment: draft?.activeAlignment(), hasHeader: draft?.tableHasHeader() == true)
+        let draft = draft, state = TableState(edit: edit, selection: selectedRanges, found: draft?.tableCommands(), alignment: draft?.activeAlignment(), hasHeader: draft?.tableHasHeader() == true, isAtTop: draft?.isAtTopOfTable() == true)
         tableState = state
         return state
     }

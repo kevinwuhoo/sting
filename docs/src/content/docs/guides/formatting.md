@@ -11,8 +11,6 @@ Select text with the mouse and a bar appears over it. Selecting with the keyboar
 
 A lit button means that the format is already on. Press it to take the format off. A dimmed button doesn't apply to what you've selected. For example, text in a table can be bold but can't be a heading.
 
-If you select across several cells of a table, the [table bar](/guides/tables/#change-rows-and-columns) appears instead.
-
 To hide the bar, press **Escape** or carry on typing.
 
 ## The / menu
@@ -107,5 +105,5 @@ These settings are at the bottom of the **Format** menu, and all are on at first
 | Complete Lists and Pairs While Typing | Help with lists, brackets, quotes and links, and **Tab** and **Return** in tables |
 | Show Formatting Bar on Selection | The formatting bar |
 | Show Insert Menu After Typing / | The `/` menu |
-| Show Table Bar | The bar over the [table](/guides/tables/#change-rows-and-columns) that the cursor is in |
+| Show Table Bar | The bar over the [table](/guides/tables/#the-table-bar) that the cursor is in |
 | Show + Buttons at Tables | The **+** buttons |
