@@ -14,8 +14,6 @@ public struct TextSnapshot: @unchecked Sendable {
         string = source.substring(with: range) as NSString
     }
 
-    public var utf16Count: Int { string.length }
-
     /// Transcodes to UTF-8 for the parser. The bytes are always valid UTF-8.
     ///
     /// `NSString.getBytes` stops at an unpaired surrogate, which would silently cut off the rest of the

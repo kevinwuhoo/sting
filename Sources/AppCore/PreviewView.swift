@@ -201,7 +201,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         case PreviewSchemeHandler.scheme where files.folder != nil:
             let file = URL(filePath: url.path(percentEncoded: false))
             guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return NSSound.beep() }
-            if ["md", "markdown", "mdown", "mkd", "txt"].contains(file.pathExtension.lowercased()) {
+            if ["md", "markdown", "mdown", "mkd", "mdx", "txt"].contains(file.pathExtension.lowercased()) {
                 onOpenDocument(file, url.fragment(percentEncoded: false))
             } else {
                 // Show it rather than open it: a document must not be able to launch things.
