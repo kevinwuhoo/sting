@@ -11,7 +11,7 @@ final class FormatBar: NSView {
         [(.bold, "bold", "Bold (⌘B)"), (.italic, "italic", "Italic (⌘I)"), (.strikethrough, "strikethrough", "Strikethrough (⌥⌘X)"),
          (.code, "chevron.left.forwardslash.chevron.right", "Inline Code (⌥⌘C)"), (.link, "link", "Link (⌘K)")],
         [(.bulleted, "list.bullet", "Bulleted List (⌥⌘4)"), (.numbered, "list.number", "Numbered List (⌥⌘5)"), (.task, "checklist", "Task List (⌥⌘6)")],
-        [(.quote, "text.quote", "Quote (⌘')"), (.codeBlock, "curlybraces", "Code Block (⇧⌥⌘C)"), (.note, "exclamationmark.bubble", "Callout")], // the last one opens a menu
+        [(.quote, "text.quote", "Quote (⌘')"), (.codeBlock, "curlybraces", "Code Block (⌥⇧⌘C)"), (.note, "exclamationmark.bubble", "Callout")], // the last one opens a menu
     ]
     private static let callout = 2
 
