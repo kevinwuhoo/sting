@@ -122,6 +122,10 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         previewPane.attach(preview)
         preview.onOpenDocument = { MarkdownDocument.open($0, atHeading: $1) }
 
+        preview.onDoubleClick = { [weak self] in
+            if let location = self?.pipeline?.sourceLocation(of: $0) { self?.edit(at: location) }
+        }
+
         let pipeline = RenderPipeline(preview: preview, editor: editor)
         let sync = ScrollSync(editor: editor, preview: preview, shown: { [weak pipeline] in pipeline?.shown ?? .empty })
         pipeline.onShown = { [weak self, weak preview, weak sync] _ in
@@ -323,6 +327,17 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
               !isStopped else { return false }
         jump(toLine: line)
         return true
+    }
+
+    /// Goes on from the preview to the same place in the source.
+    private func edit(at location: Int) {
+        let hadNoEditor = layout == .preview
+        if hadNoEditor { layout = .split }
+        window?.makeFirstResponder(editor.textView)
+        editor.textView.setSelectedRange(NSRange(location: location, length: 0))
+        // Both panes have a new width now. Otherwise the preview stays where it is, so that the clicked place does.
+        if hadNoEditor { sync?.jump(to: editor.index.line(at: location)) } else { preview?.onUserInput() }
+        editor.revealCaret()
     }
 
     /// The preview's document has the headings already. Without a preview nothing is rendered, so then this renders the

@@ -9,3 +9,4 @@ description: Where Sting slows down or behaves unexpectedly.
 - **Quotes inside lists:** typing help, including the `/` menu, doesn't always recognize them.
 - **Printed tables:** when a table continues on the next page, its header row isn't repeated there.
 - **Moving lines:** HTML blocks are not kept together, so a line can end up inside one. A code block that starts on the same line as its list marker may not move along with its item.
+- **Double-clicking in the preview:** text that is written differently in the source, such as the title of a callout, takes you to about the right line, not to the word.

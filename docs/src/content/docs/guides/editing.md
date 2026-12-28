@@ -17,6 +17,12 @@ In Split, drag the divider to resize the panes.
 
 Sting follows the Light or Dark appearance set for your Mac.
 
+## Go from the preview to the source
+
+Double-click a word in the preview to put the cursor there in the source, ready to type. If you only see the preview, Sting switches to Split first. Double-clicking a formula takes you to its source. Clicking a diagram [enlarges it](/guides/writing-markdown/) instead.
+
+Links, checkboxes and the titles of collapsible sections keep their usual behavior. To select text in the preview by double-clicking and copy it, turn off **Double-click the preview to edit that place** in **Sting > Settings**.
+
 ## Change the text size
 
 Press **⌘+** to make the text bigger, **⌘-** to make it smaller, and **⌘0** to go back to the normal size. The commands are also in the **View** menu.
@@ -54,7 +60,7 @@ Press **⌘F** to find text in the pane you're working in: the source or the pre
 
 In Split, the source scrolls along when you go to a match in the preview. Text inside closed collapsible sections is found too, and the section opens.
 
-To find and replace, click in the source and press **⌥⌘F**. The preview can't be edited, so you can't replace text there.
+To find and replace, click in the source and press **⌥⌘F**. You can't type in the preview, so you can't replace text there.
 
 ## Check spelling
 

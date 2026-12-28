@@ -36,3 +36,11 @@ Type `/` on an empty line to choose [what to insert](/guides/formatting/#the--me
 Point at a table, and [**+** buttons](/guides/tables/#add-rows-and-columns-quickly) appear that add a row or a column at its end.
 
 **When it's off,** right-click a cell or use **Format > Table** instead.
+
+## Preview
+
+### Double-click the preview to edit that place
+
+Double-click a word in the preview, and the cursor goes to [that place in the source](/guides/editing/#go-from-the-preview-to-the-source).
+
+**When it's off,** a double-click selects the word, so that you can copy it.

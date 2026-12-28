@@ -217,18 +217,37 @@ import os
         editor?.finishCheckingFonts()
     }
 
-    // MARK: Task boxes
+    // MARK: Clicks
+
+    private func showsCurrentText(inBlocks count: Int) -> Bool {
+        isActive && !needsPage && !isShowingRender && shownGeneration == generation && count == shown.blocks.count
+    }
 
     /// Changes the box in the source, if the page shows exactly the current text. The page has ticked it already, so
     /// nothing is left to render, and the box keeps the keyboard focus. The full render that follows checks the result.
     private func toggleTask(_ note: String, inBlock block: Int, of count: Int) -> Bool {
-        guard isActive, !needsPage, !isShowingRender, shownGeneration == generation, count == shown.blocks.count,
+        guard showsCurrentText(inBlocks: count),
               let task = shown.task(note, inBlock: block), editor?.toggleTask(task) == true else { return false }
         collectEdits()
         editsSinceShown = nil
         shown.toggle(task)
         didShow(generation)
         return true
+    }
+
+    /// Where in the source a double-click was. Nil if the page is behind the text, or the place cannot be told.
+    func sourceLocation(of click: DoubleClick) -> Int? {
+        guard showsCurrentText(inBlocks: click.blockCount), shown.blocks.indices.contains(click.block), let editor, !editor.isComposing else { return nil }
+        // Footnotes that render far from their source have no lines of their own, so look everywhere.
+        let own = shown.sourceLines(ofBlock: click.block), lines = own.isEmpty ? 0..<editor.lineCount : own
+        let start = editor.index.start(of: lines.lowerBound), end = editor.index.start(of: lines.upperBound)
+        let source = editor.text(in: NSRange(location: start, length: end - start))
+        if let word = click.word, let offset = SourcePlace.find(word, in: click.text, source: source) { return start + offset }
+        guard !own.isEmpty else { return nil }
+        // Else the line at that height, leaving out the empty ones below the block.
+        var last = own.upperBound - 1
+        while last > own.lowerBound, editor.index.contentEnd(of: last) == editor.index.start(of: last) { last -= 1 }
+        return editor.index.start(of: min(own.lowerBound + Int(max(click.fraction, 0) * Double(last - own.lowerBound + 1)), last))
     }
 
     // MARK: The page

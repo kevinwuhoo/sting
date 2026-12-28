@@ -25,6 +25,7 @@ import AppKit
     static let formatBar = Preference("Show formatting bar on selection", offKey: "hidesFormatBar", onChange: { eachEditor { $0.hideBar() } })
     static let insertMenu = Preference("Show insert menu after typing /", offKey: "hidesInsertMenu", onChange: { eachEditor { $0.closeInsertMenu() } })
     static let tableButtons = Preference("Show + buttons at tables", offKey: "hidesTableButtons", onChange: { eachEditor { $0.hideTableButtons() } })
+    static let doubleClick = Preference("Double-click the preview to edit that place", offKey: "ignoresDoubleClick")
 
     private static func eachEditor(_ change: (SourceTextView) -> Void) {
         for window in NSApplication.shared.windows { (window.windowController as? DocumentWindowController).map { change($0.editor.textView) } }
@@ -33,6 +34,7 @@ import AppKit
     /// What the Settings window shows, in order.
     static let groups: [(title: String, preferences: [Preference])] = [
         ("Editing", [completion, formatBar, insertMenu, tableButtons]),
+        ("Preview", [doubleClick]),
     ]
 }
 

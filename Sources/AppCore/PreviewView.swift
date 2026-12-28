@@ -15,6 +15,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     var onUserInput: () -> Void = {}
     /// The user clicked a task box. Returns false if that changed nothing.
     var onToggleTask: (_ note: String, _ block: Int, _ blockCount: Int) -> Bool = { _, _, _ in false }
+    var onDoubleClick: (DoubleClick) -> Void = { _ in }
     /// The page has left out at least one image that it would show if remote images were allowed. Once per page.
     var onBlockedImage: () -> Void = {}
     /// Where the button at a code block copies to. Tests use their own.
@@ -39,7 +40,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         configuration.userContentController.addUserScript(
             WKUserScript(source: PreviewPage.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.world))
         super.init(frame: .zero, configuration: configuration)
-        for name in ["scrolled", "languages", "blocked", DiagramZoom.messageName] {
+        for name in ["scrolled", "languages", DoubleClick.messageName, "blocked", DiagramZoom.messageName] {
             configuration.userContentController.add(Messages(self), contentWorld: Self.world, name: name)
         }
         configuration.userContentController.addScriptMessageHandler(TaskMessages(self), contentWorld: Self.world, name: "toggled")
@@ -165,6 +166,10 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
             if message.name == "languages" {
                 guard (message.body as? [String])?.contains(where: { CodeTokenizer.language(named: $0) != nil }) == true else { return }
                 view?.evaluateJavaScript(CodeColors.script, in: nil, in: PreviewView.world)
+                return
+            }
+            if message.name == DoubleClick.messageName {
+                if Preference.doubleClick.isOn, let click = DoubleClick(message.body) { view?.onDoubleClick(click) }
                 return
             }
             if message.name == DiagramZoom.messageName {
