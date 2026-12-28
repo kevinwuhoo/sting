@@ -56,3 +56,11 @@ When a [list item](/guides/formatting/#lists-and-quotes) is too long for one row
 Double-click a word in the preview, and the cursor goes to [that place in the source](/guides/editing/#go-from-the-preview-to-the-source).
 
 **When it's off,** a double-click selects the word, so that you can copy it.
+
+## Files
+
+### Reopen files where you left off
+
+When you open a file again, the cursor and both panes are [where they were](/guides/files/#pick-up-where-you-left-off). Sting remembers this for the last 100 files.
+
+**When it's off,** files open at the top. Turning it off also deletes what Sting has remembered.

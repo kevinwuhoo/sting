@@ -47,6 +47,10 @@ final class DocumentController: NSDocumentController {
 
     public func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
+    public func applicationWillTerminate(_ notification: Notification) {
+        for case let document as MarkdownDocument in NSDocumentController.shared.documents { document.storePosition() }
+    }
+
     @objc func showSettings(_ sender: Any?) { SettingsWindow.show() }
 
     // MARK: Help

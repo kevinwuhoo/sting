@@ -31,7 +31,7 @@ Clicking a link in the preview does one of these:
 |---|---|
 | A heading in the same document | The preview jumps to it |
 | A website or email address | Opens in your browser or mail app |
-| A `.md`, `.markdown`, `.mdown`, `.mkd`, `.mdx` or `.txt` file | Opens in Sting, at the heading if the link names one |
+| A `.md`, `.markdown`, `.mdown`, `.mkd`, `.mdx` or `.txt` file | Opens in Sting, at the heading if the link names one, or else [where you left off](/guides/files/#pick-up-where-you-left-off) |
 | Any other file | Is shown in Finder, not opened |
 
 Links to other files work once you've saved the document.

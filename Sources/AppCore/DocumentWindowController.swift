@@ -151,6 +151,9 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         pipeline.isActive = layout != .editor
     }
 
+    /// The source line that the panes show, or the one the user scrolled last if they do not scroll together.
+    var lineInView: Double { sync?.lineInView ?? editor.lineInView }
+
     func stop() {
         isStopped = true
         editor.stopGliding()
