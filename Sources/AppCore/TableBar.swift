@@ -60,8 +60,11 @@ final class TableBar: FloatingBar {
     }
 }
 
-private extension TableCommand {
-    var icon: NSImage? {
+// MARK: - Icons
+
+extension TableCommand {
+    /// A row is a wide box and a column a tall one, with what happens to it beside it.
+    var icon: NSImage {
         let symbol: String? = switch self {
         case .alignLeft: "text.alignleft"
         case .alignCenter: "text.aligncenter"
@@ -69,22 +72,49 @@ private extension TableCommand {
         default: nil
         }
         if let symbol {
-            return NSImage(systemSymbolName: symbol, accessibilityDescription: title)?.withSymbolConfiguration(.init(pointSize: 14, weight: .medium))
+            return NSImage(systemSymbolName: symbol, accessibilityDescription: title)!.withSymbolConfiguration(.init(pointSize: 14, weight: .medium))!
         }
-        // A table with its first row filled in.
+        // Drawn for a row, with the mark above it. Turned over for below, and on its side for columns.
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
             NSColor.black.set()
-            let table = NSBezierPath(roundedRect: NSRect(x: 1.75, y: 2.75, width: 14.5, height: 12.5), xRadius: 2.5, yRadius: 2.5)
-            NSGraphicsContext.saveGraphicsState()
-            table.addClip()
-            NSRect(x: 0, y: 10.5, width: 18, height: 6).fill()
-            NSGraphicsContext.restoreGraphicsState()
-            for (from, to) in [(NSPoint(x: 2, y: 6.75), NSPoint(x: 16, y: 6.75)), (NSPoint(x: 9, y: 3), NSPoint(x: 9, y: 10))] {
-                table.move(to: from)
-                table.line(to: to)
+            func stroke(_ lines: [[NSPoint]]) {
+                let path = NSBezierPath()
+                path.lineWidth = 1.5
+                path.lineCapStyle = .round
+                path.lineJoinStyle = .round
+                for line in lines { path.move(to: line[0]); line.dropFirst().forEach(path.line) }
+                path.stroke()
             }
-            table.lineWidth = 1.5
-            table.stroke()
+            func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: x, y: y) }
+            if self == .headerRow {
+                let table = NSBezierPath(roundedRect: NSRect(x: 1.75, y: 2.75, width: 14.5, height: 12.5), xRadius: 2.5, yRadius: 2.5)
+                NSGraphicsContext.saveGraphicsState()
+                table.addClip()
+                NSRect(x: 0, y: 10.5, width: 18, height: 6).fill()
+                NSGraphicsContext.restoreGraphicsState()
+                table.lineWidth = 1.5
+                table.stroke()
+                stroke([[p(2, 6.75), p(16, 6.75)], [p(9, 3), p(9, 10)]])
+                return true
+            }
+            let turn = NSAffineTransform()
+            turn.translateX(by: 9, yBy: 9)
+            switch self {
+            case .insertRowBelow, .moveRowDown: turn.rotate(byDegrees: 180)
+            case .insertColumnLeft, .moveColumnLeft, .deleteColumn: turn.rotate(byDegrees: 90)
+            case .insertColumnRight, .moveColumnRight: turn.rotate(byDegrees: -90)
+            default: break
+            }
+            turn.translateX(by: -9, yBy: -9)
+            turn.concat()
+            let box = NSBezierPath(roundedRect: NSRect(x: 1.75, y: 1.75, width: 14.5, height: 5), xRadius: 1.5, yRadius: 1.5)
+            box.lineWidth = 1.5
+            box.stroke()
+            switch self {
+            case .insertRowAbove, .insertRowBelow, .insertColumnLeft, .insertColumnRight: stroke([[p(9, 9.75), p(9, 16.25)], [p(5.75, 13), p(12.25, 13)]])
+            case .deleteRow, .deleteColumn: stroke([[p(6.5, 10.5), p(11.5, 15.5)], [p(6.5, 15.5), p(11.5, 10.5)]])
+            default: stroke([[p(9, 9.75), p(9, 16)], [p(6, 13.25), p(9, 16.25), p(12, 13.25)]])
+            }
             return true
         }
         image.isTemplate = true

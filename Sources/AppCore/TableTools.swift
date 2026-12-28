@@ -35,6 +35,7 @@ extension TableCommand {
             (i > 0 ? [.separator()] : []) + group.map { command in
                 let item = NSMenuItem(title: command.title, action: #selector(SourceTextView.applyTableCommand(_:)), keyEquivalent: "")
                 item.tag = command.rawValue
+                item.image = command.icon
                 item.target = target
                 return item
             }
