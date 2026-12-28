@@ -68,6 +68,9 @@ import SourceEditing
             item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
             .separator(),
+            item("Move Line Up", #selector(SourceTextView.moveLineUp(_:)), "\u{F700}", [.command, .control]), // the arrow keys
+            item("Move Line Down", #selector(SourceTextView.moveLineDown(_:)), "\u{F701}", [.command, .control]),
+            .separator(),
             findMenu,
             item("Check Spelling While Typing", #selector(NSTextView.toggleContinuousSpellChecking(_:))),
         ])
@@ -105,11 +108,6 @@ import SourceEditing
             callouts,
             format("Code Block", .codeBlock, "c", [.command, .option, .shift]),
             table,
-            .separator(),
-            item("Complete Lists and Pairs While Typing", #selector(SourceTextView.toggleCompletion(_:))),
-            item("Show Formatting Bar on Selection", #selector(SourceTextView.toggleBar(_:))),
-            item("Show Insert Menu After Typing /", #selector(SourceTextView.toggleInsertMenu(_:))),
-            item("Show + Buttons at Tables", #selector(SourceTextView.toggleTableButtons(_:))),
         ])
 
         // So that Command-+ works without Shift.

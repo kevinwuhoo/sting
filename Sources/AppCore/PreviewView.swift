@@ -15,13 +15,21 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     var onUserInput: () -> Void = {}
     /// The user clicked a task box. Returns false if that changed nothing.
     var onToggleTask: (_ note: String, _ block: Int, _ blockCount: Int) -> Bool = { _, _, _ in false }
+    var onDoubleClick: (DoubleClick) -> Void = { _ in }
+    /// The page has left out at least one image that it would show if remote images were allowed. Once per page.
+    var onBlockedImage: () -> Void = {}
+    /// Where the button at a code block copies to. Tests use their own.
+    var pasteboard = NSPasteboard.general
     /// WebKit's process died, and the page with it.
     var onCrash: () -> Void = {}
     /// Whether any text in the page is selected.
     private(set) var hasSelection = false
+    /// Whether a diagram is enlarged.
+    private(set) var isZoomed = false
     /// `NSTextFinder` asks for this, and offers to replace text without it.
     public override var isEditable: Bool { false }
-    var onOpenDocument: (URL) -> Void = { _ in }
+    /// With the anchor of the heading to show, if the link has one.
+    var onOpenDocument: (URL, _ anchor: String?) -> Void = { _, _ in }
 
     public init() {
         let configuration = WKWebViewConfiguration()
@@ -32,11 +40,12 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         configuration.userContentController.addUserScript(
             WKUserScript(source: PreviewPage.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.world))
         super.init(frame: .zero, configuration: configuration)
-        for name in ["scrolled", "languages"] {
+        for name in ["scrolled", "languages", DoubleClick.messageName, "blocked", DiagramZoom.messageName] {
             configuration.userContentController.add(Messages(self), contentWorld: Self.world, name: name)
         }
         configuration.userContentController.addScriptMessageHandler(TaskMessages(self), contentWorld: Self.world, name: "toggled")
         configuration.userContentController.addScriptMessageHandler(DrawingMessages(), contentWorld: Self.world, name: DrawingMessages.name)
+        configuration.userContentController.addScriptMessageHandler(CopyButton.Messages(), contentWorld: Self.world, name: CopyButton.messageName)
         navigationDelegate = self
         underPageBackgroundColor = .textBackgroundColor
         setAccessibilityLabel("Preview")
@@ -54,6 +63,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         files.folder = folder
         files.allowsRemoteImages = allowsRemoteImages
         hasSelection = false
+        isZoomed = false
         files.extraStyle = extraStyle
         pageLoad?.resume(throwing: CancellationError())
         try await withCheckedThrowingContinuation { continuation in
@@ -110,6 +120,9 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     /// are otherwise drawn a moment after the text. Returns at once if there are none.
     func finishDrawings() async throws { try await call("await preview.allDrawn()") }
 
+    /// Puts an enlarged diagram away, before something behind it is shown.
+    func closeZoom() { callAsyncJavaScript("preview.closeZoom()", arguments: [:], in: nil, in: Self.world) }
+
     func position() async -> BlockPosition? { Self.position(try? await call("return preview.position()")) }
 
     private static func position(_ value: Any?) -> BlockPosition? {
@@ -124,7 +137,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
 
     /// Selects the first match from the start of the selection on, so that a match stays while its text is typed.
     func selectMatch(of text: String) async {
-        _ = try? await call("if (getSelection().rangeCount) getSelection().collapseToStart()")
+        _ = try? await call("preview.closeZoom(); if (getSelection().rangeCount) getSelection().collapseToStart()")
         if !text.isEmpty { _ = try? await find(text) }
     }
 
@@ -153,6 +166,18 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
             if message.name == "languages" {
                 guard (message.body as? [String])?.contains(where: { CodeTokenizer.language(named: $0) != nil }) == true else { return }
                 view?.evaluateJavaScript(CodeColors.script, in: nil, in: PreviewView.world)
+                return
+            }
+            if message.name == DoubleClick.messageName {
+                if Preference.doubleClick.isOn, let click = DoubleClick(message.body) { view?.onDoubleClick(click) }
+                return
+            }
+            if message.name == DiagramZoom.messageName {
+                view?.isZoomed = message.body as? Bool == true
+                return
+            }
+            if message.name == "blocked" {
+                view?.onBlockedImage()
                 return
             }
             if let isSelected = message.body as? Bool {
@@ -201,7 +226,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
             let file = URL(filePath: url.path(percentEncoded: false))
             guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return NSSound.beep() }
             if ["md", "markdown", "mdown", "mkd", "mdx", "txt"].contains(file.pathExtension.lowercased()) {
-                onOpenDocument(file)
+                onOpenDocument(file, url.fragment(percentEncoded: false))
             } else {
                 // Show it rather than open it: a document must not be able to launch things.
                 NSWorkspace.shared.activateFileViewerSelecting([file])

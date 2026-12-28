@@ -51,6 +51,27 @@ public final class MarkdownDocument: NSDocument {
         windowController.editor.resumePosition(viewing: windowController.lineInView).store(for: fileURL)
     }
 
+    /// For a link in another document, or in this one.
+    static func open(_ file: URL, atHeading anchor: String?) {
+        let anchor = anchor?.isEmpty == true ? nil : anchor
+        NSDocumentController.shared.openDocument(withContentsOf: file, display: anchor == nil) { document, _, error in
+            if let error { NSApp.presentError(error) }
+            guard let anchor, let document = document as? MarkdownDocument else { return }
+            Task { await document.show(heading: anchor) }
+        }
+    }
+
+    /// A new window appears once it is at the heading, so that it does not show the top first. Without the heading it
+    /// opens at the top, and one that was open stays where it is.
+    private func show(heading: String) async {
+        let isNew = windowControllers.isEmpty
+        if isNew { makeWindowControllers() } else { showWindows() }
+        let isFound = await windowController?.jump(toHeading: heading) == true
+        guard isNew, !isClosed else { return }
+        if !isFound { windowController?.jump(toLine: 0) }
+        showWindows()
+    }
+
     // MARK: Reading and writing
 
     public override func read(from data: Data, ofType typeName: String) throws {

@@ -58,6 +58,7 @@ final class DocumentController: NSDocumentController {
     var openInBrowser: (URL) -> Void = { NSWorkspace.shared.open($0) } // replaced by the tests
 
     @objc func openUserGuide(_ sender: Any?) { openInBrowser(URL(string: "https://sting.kevinformatics.com")!) }
+    @objc func openSettingsGuide(_ sender: Any?) { openInBrowser(URL(string: "https://sting.kevinformatics.com/guides/settings/")!) }
 
     // MARK: Open Recent
 
