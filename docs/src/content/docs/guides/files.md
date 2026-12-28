@@ -31,6 +31,7 @@ The page's title is the `title:` in the [frontmatter](/guides/writing-markdown/#
 - **Images from the web** are never downloaded or copied. If **View > Load Remote Images** is on, the page links to them, and the reader's browser loads them from their website when online, which lets that website know. If it's off, only their descriptions appear.
 - **Links to other files** stay as you wrote them, so they work only if those files are in the same place relative to the page.
 - **Scripts, forms, videos and embedded pages** are left out, so a document you got from someone else is safe to export and open.
+- **SVG drawings** written into the document become images, so links and text in them can't be clicked or selected.
 
 ## Which files open
 

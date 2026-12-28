@@ -5,3 +5,5 @@ build/
 .swiftpm/
 AGENTS.local.md
 CLAUDE.local.md
+.claude/worktrees/
+.claude/settings.local.json
