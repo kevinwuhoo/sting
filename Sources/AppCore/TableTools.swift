@@ -7,6 +7,7 @@ import SourceHighlighting
 extension TableCommand {
     var title: String {
         switch self {
+        case .headerRow: "Header Row"
         case .insertRowAbove: "Insert Row Above"
         case .insertRowBelow: "Insert Row Below"
         case .insertColumnLeft: "Insert Column Left"
@@ -20,20 +21,21 @@ extension TableCommand {
         case .alignRight: "Align Right"
         case .deleteRow: "Delete Row"
         case .deleteColumn: "Delete Column"
-        case .deleteTable: "Delete Table"
         }
     }
 
     /// Without a target they go to the text with the keyboard.
     @MainActor static func menuItems(target: AnyObject? = nil) -> [NSMenuItem] {
         let groups: [[TableCommand]] = [
+            [.headerRow],
             [.insertRowAbove, .insertRowBelow, .insertColumnLeft, .insertColumnRight], [.moveRowUp, .moveRowDown, .moveColumnLeft, .moveColumnRight],
-            [.alignLeft, .alignCenter, .alignRight], [.deleteRow, .deleteColumn, .deleteTable],
+            [.alignLeft, .alignCenter, .alignRight], [.deleteRow, .deleteColumn],
         ]
         return groups.enumerated().flatMap { i, group in
             (i > 0 ? [.separator()] : []) + group.map { command in
                 let item = NSMenuItem(title: command.title, action: #selector(SourceTextView.applyTableCommand(_:)), keyEquivalent: "")
                 item.tag = command.rawValue
+                item.image = command.icon
                 item.target = target
                 return item
             }
@@ -43,12 +45,20 @@ extension TableCommand {
 
 extension SourceTextView {
     /// What the menus need to know, kept until the text or selection changes, because they ask once for every item.
-    struct TableState { var edit: Int, selection: [NSValue], found: (commands: Set<TableCommand>, rows: Int, columns: Int)?, alignment: TableCommand? }
+    struct TableState { var edit: Int, selection: [NSValue], found: (commands: Set<TableCommand>, rows: Int, columns: Int)?, alignment: TableCommand?, hasHeader: Bool
 
-    private var currentTable: TableState {
+        func isOn(_ command: TableCommand) -> Bool { command == alignment || command == .headerRow && hasHeader }
+
+        func title(of command: TableCommand) -> String {
+            let count = command == .deleteRow ? found?.rows ?? 1 : command == .deleteColumn ? found?.columns ?? 1 : 1
+            return count > 1 ? "Delete \(count) \(command == .deleteRow ? "Rows" : "Columns")" : command.title
+        }
+    }
+
+    var currentTable: TableState {
         let edit = (delegate as? EditorView)?.editCount ?? 0
         if let tableState, tableState.edit == edit, tableState.selection == selectedRanges { return tableState }
-        let draft = draft, state = TableState(edit: edit, selection: selectedRanges, found: draft?.tableCommands(), alignment: draft?.activeAlignment())
+        let draft = draft, state = TableState(edit: edit, selection: selectedRanges, found: draft?.tableCommands(), alignment: draft?.activeAlignment(), hasHeader: draft?.tableHasHeader() == true)
         tableState = state
         return state
     }
@@ -62,9 +72,8 @@ extension SourceTextView {
     func validateTableItem(_ item: NSMenuItem) -> Bool {
         guard let command = TableCommand(rawValue: item.tag), isEditable, !hasMarkedText() else { return false }
         let state = currentTable
-        item.state = command == state.alignment ? .on : .off
-        let count = command == .deleteRow ? state.found?.rows ?? 1 : command == .deleteColumn ? state.found?.columns ?? 1 : 1
-        item.title = count > 1 ? "Delete \(count) \(command == .deleteRow ? "Rows" : "Columns")" : command.title
+        item.state = state.isOn(command) ? .on : .off
+        item.title = state.title(of: command)
         return state.found?.commands.contains(command) == true
     }
 
@@ -95,6 +104,7 @@ extension SourceTextView {
 
 /// A small + beside or below a table. A subview of the text view, like the formatting bar.
 final class TableButton: NSView {
+    static let side = 18.0
     let isRow: Bool
     private let press: () -> Void
     private var isHovered = false { didSet { needsDisplay = true } }
@@ -102,7 +112,7 @@ final class TableButton: NSView {
     init(isRow: Bool, press: @escaping () -> Void) {
         self.isRow = isRow
         self.press = press
-        super.init(frame: NSRect(origin: .zero, size: isRow ? NSSize(width: 32, height: 16) : NSSize(width: 16, height: 32)))
+        super.init(frame: NSRect(origin: .zero, size: NSSize(width: Self.side, height: Self.side)))
         isHidden = true
         toolTip = isRow ? "Add Row" : "Add Column"
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
@@ -171,7 +181,7 @@ extension SourceTextView {
             tableButtons = [true, false].map { isRow in TableButton(isRow: isRow) { [weak self] in self?.addToTable(isRow: isRow) } }
             tableButtons.forEach(addSubview)
         }
-        let row = tableButtons[0], column = tableButtons[1], right = min(area.maxX, visibleRect.maxX - 22)
+        let row = tableButtons[0], column = tableButtons[1], right = min(area.maxX, visibleRect.maxX - TableButton.side - 6)
         // Right of the text there, if a list or heading follows without an empty line.
         let next = lines.upperBound + 1 < editor.index.count ? editor.textRect(ofLine: lines.upperBound + 1) : .null
         let x = max((area.minX + right - row.frame.width) / 2, next.isNull ? 0 : next.maxX + 8)
@@ -179,17 +189,14 @@ extension SourceTextView {
         row.isHidden = lines.upperBound >= visible.upperBound || row.frame.maxX > min(area.maxX + 30, visibleRect.maxX) // further away the pointer would not reach it
         column.setFrameOrigin(NSPoint(x: (right + 5).rounded(), y: (max(area.minY, visibleRect.minY) + (min(area.maxY, visibleRect.maxY) - max(area.minY, visibleRect.minY) - column.frame.height) / 2).rounded()))
         column.isHidden = false
+        if isTableBarVisible, let bar = tableBar?.frame { for button in tableButtons where button.frame.intersects(bar) { button.isHidden = true } }
     }
 
     /// Looks at the line under the pointer and, just below a table, at the one above.
     private func hoveredTable(at point: NSPoint, _ editor: EditorView) -> ClosedRange<Int>? {
         let line = min(Int(editor.line(atY: point.y)), editor.index.count - 1)
         if let hovered, hovered.edit == editor.editCount, hovered.lines.contains(line) || (hovered.isTable && hovered.lines.upperBound + 1 == line) { return hovered.isTable ? hovered.lines : nil }
-        func hasBar(_ line: Int) -> Bool {
-            let start = editor.index.start(of: line), length = editor.index.contentEnd(of: line) - start
-            return length > 0 && length < 5_000 && textStorage!.mutableString.range(of: "|", options: .literal, range: NSRange(location: start, length: length)).length > 0
-        }
-        for line in [line, line - 1] where line >= 0 && hasBar(line) {
+        for line in [line, line - 1] where line >= 0 && editor.hasBar(line) {
             if let lines = draft?.tableLines(around: line) {
                 hovered = HoveredTable(edit: editor.editCount, lines: lines, isTable: true)
                 return lines

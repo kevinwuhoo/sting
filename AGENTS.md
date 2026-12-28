@@ -12,6 +12,7 @@ The user guide is a Starlight site in `docs/`; its pages are in `docs/src/conten
 
 - **What usually matters:** menus, shortcuts, settings, typing behaviour, supported Markdown, file handling and known limits.
 - **Shortcuts** go in `reference/keyboard-shortcuts.md` as well as the page about the feature.
+- **Clips and pictures** of the app are filmed by `scripts/guide-clips.sh`. Make the ones that show your change again; a new setting changes `settings`.
 - **New pages** also need an entry in the sidebar in `docs/astro.config.mjs`.
 - **Check it** with `npm install` (first time) and `npm run build` in `docs/`.
 

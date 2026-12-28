@@ -2,11 +2,40 @@ import AppKit
 import SourceEditing
 import SourceHighlighting
 
-/// The small bar over selected text.
+/// A small bar that floats over the text.
 ///
 /// It is a subview of the text view, not a window: it scrolls with the text, stays out from under the Find bar, and
 /// has no way to take the keyboard. It is made the first time it is shown.
-final class FormatBar: NSView {
+class FloatingBar: NSView {
+    init(label: String) {
+        super.init(frame: .zero)
+        shadow = NSShadow()
+        shadow?.shadowColor = .black.withAlphaComponent(0.25)
+        shadow?.shadowBlurRadius = 8
+        shadow?.shadowOffset = NSSize(width: 0, height: -2)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.toolbar)
+        setAccessibilityLabel(label)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
+        NSColor.windowBackgroundColor.setFill()
+        shape.fill()
+        NSColor.separatorColor.setStroke()
+        shape.stroke()
+    }
+
+    /// A click between the buttons must not reach the text below.
+    override func mouseDown(with event: NSEvent) {}
+    override func rightMouseDown(with event: NSEvent) {}
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .arrow) }
+}
+
+/// The bar over selected text.
+final class FormatBar: FloatingBar {
     private typealias Button = (format: Format, symbol: String, name: String)
     private static let groups: [[Button]] = [
         [(.bold, "bold", "Bold (⌘B)"), (.italic, "italic", "Italic (⌘I)"), (.strikethrough, "strikethrough", "Strikethrough (⌥⌘X)"),
@@ -25,7 +54,7 @@ final class FormatBar: NSView {
 
     init(for textView: SourceTextView) {
         self.textView = textView
-        super.init(frame: .zero)
+        super.init(label: "Formatting")
 
         blocks.isBordered = false
         blocks.addItem(withTitle: "") // a pull-down button shows its first item
@@ -51,13 +80,6 @@ final class FormatBar: NSView {
             control.refusesFirstResponder = true
             addSubview(control)
         }
-        shadow = NSShadow()
-        shadow?.shadowColor = .black.withAlphaComponent(0.25)
-        shadow?.shadowBlurRadius = 8
-        shadow?.shadowOffset = NSSize(width: 0, height: -2)
-        setAccessibilityElement(true)
-        setAccessibilityRole(.toolbar)
-        setAccessibilityLabel("Formatting")
     }
 
     private func add(_ formats: [(Format, String)], to menu: NSMenu) {
@@ -68,8 +90,6 @@ final class FormatBar: NSView {
             item.tag = format.rawValue
         }
     }
-
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
 
     /// Shows which formats the selection has, and which it can get.
     func update(_ active: Set<Format>, available: Set<Format>) {
@@ -143,19 +163,6 @@ final class FormatBar: NSView {
         }
     }
     @objc private func choose(_ item: NSMenuItem) { if let format = Format(rawValue: item.tag) { textView?.turn(into: format) } }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
-        NSColor.windowBackgroundColor.setFill()
-        shape.fill()
-        NSColor.separatorColor.setStroke()
-        shape.stroke()
-    }
-
-    /// A click between the buttons must not reach the text below.
-    override func mouseDown(with event: NSEvent) {}
-    override func rightMouseDown(with event: NSEvent) {}
-    override func resetCursorRects() { addCursorRect(bounds, cursor: .arrow) }
 }
 
 // MARK: - When it appears
@@ -193,9 +200,10 @@ extension SourceTextView {
 
     @objc func showBar() {
         isBarDue = false
-        guard window?.firstResponder === self, isEditable, !hasMarkedText(), !isWritingToolsActive, let now = selectedDraft?.activeFormats() else { return }
+        guard window?.firstResponder === self, isEditable, !hasMarkedText(), !isWritingToolsActive, let now = selectedDraft?.activeFormats() else { return updateTableBar() }
         bar.update(now.formats, available: now.available)
         hideTableButtons()
+        hideTableBar()
         bar.isHidden = false
         placeBar()
     }

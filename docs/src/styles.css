@@ -196,6 +196,20 @@
 	font-weight: 750;
 	letter-spacing: -0.015em;
 }
+.download-link {
+	border-radius: 0.5rem;
+	padding: 0.375rem 0.75rem;
+	background: var(--tint-strong);
+	color: var(--sl-color-white);
+	font-size: var(--sl-text-sm);
+	font-weight: 650;
+	text-decoration: none;
+}
+.download-link:hover {
+	background: var(--sl-color-accent-low);
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
 /* The menu button matches the search button beside it. */
 .sl-menu-button,
 .sl-menu-button:has(~ :popover-open),
@@ -317,6 +331,92 @@
 .sl-markdown-content th:not(:last-child, .not-content *) {
 	box-shadow: 1px 0 0 var(--code-bar);
 }
+
+/* ---------- Clips of the app (components/Clip.astro) ---------- */
+
+.clip {
+	margin: 1.25rem 0 1.5rem;
+}
+.clip .film,
+.clip.still > img {
+	position: relative;
+	overflow: hidden;
+	border: 1px solid var(--code-border);
+	border-radius: 0.625rem;
+	background: var(--window-bg);
+}
+.clip video {
+	display: block;
+	width: 100%;
+	height: auto;
+	cursor: pointer;
+}
+.clip.still > img {
+	max-width: 100%;
+	height: auto;
+}
+/* The settings window has its own edge and round corners. */
+.clip.still > img[src*='settings-'] {
+	border: 0;
+	border-radius: 0;
+	background: none;
+	filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.35)) drop-shadow(0 0.5rem 1rem rgb(0 0 0 / 0.18));
+}
+.clip figcaption {
+	margin-top: 0.5rem;
+	font-size: 0.875rem;
+	color: var(--sl-color-gray-3);
+}
+.clip button {
+	position: absolute;
+	right: 0.625rem;
+	bottom: 0.625rem;
+	width: 2.25rem;
+	height: 2.25rem;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: var(--sl-color-accent-low);
+	color: var(--sl-color-accent-high);
+	cursor: pointer;
+}
+.clip button[hidden] {
+	display: none;
+}
+.clip button svg {
+	display: block;
+	width: 1.25rem;
+	margin: auto;
+	fill: currentColor;
+}
+.clip .is-playing .play,
+.clip .film:not(.is-playing) .pause {
+	display: none;
+}
+@media (hover: hover) {
+	/* Out of the way while it plays, until someone reaches for it. */
+	.clip .is-playing button {
+		opacity: 0.45;
+	}
+	.clip .is-playing:hover button,
+	.clip .is-playing button:focus-visible {
+		opacity: 1;
+	}
+}
+.clip-pair {
+	display: grid;
+	gap: 1rem;
+	margin: 1.25rem 0 1.5rem;
+}
+.clip-pair .clip {
+	margin: 0;
+}
+@media print {
+	.clip button {
+		display: none;
+	}
+}
+
 /* ---------- Bar charts (components/BarChart.astro) ---------- */
 
 /* --bar-1 and --bar-2 can be told apart with colour blindness, in both themes. */
@@ -514,16 +614,16 @@ site-search dialog input:focus-visible {
  * right of their middle. --dusk-shift moves them left on narrow screens so that the sword stays in view.
  */
 :root {
-	--dusk-height: 38rem;
+	--dusk-height: 41rem;
 	--dusk-overlap: 2.25rem;
-	--dusk-scale: 0.68;
-	--dusk-shift: 7.5rem;
+	--dusk-scale: 0.73;
+	--dusk-shift: 8.25rem;
 }
 @media (min-width: 50rem) {
 	:root {
-		--dusk-height: 41.5rem;
+		--dusk-height: 44.5rem;
 		--dusk-overlap: 3rem;
-		--dusk-scale: 0.78;
+		--dusk-scale: 0.8;
 		--dusk-shift: 7rem;
 	}
 }
@@ -587,14 +687,6 @@ site-search dialog input:focus-visible {
 	padding: 1rem 0 0;
 	--focus: #ffffff;
 }
-.dusk + .hero .stack {
-	gap: 1.5rem;
-	text-align: start;
-}
-.dusk + .hero .copy {
-	align-items: flex-start;
-	gap: 1rem;
-}
 .dusk + .hero h1 {
 	color: #fff;
 	font-size: clamp(3.25rem, 2rem + 4vw, 5rem);
@@ -604,13 +696,23 @@ site-search dialog input:focus-visible {
 }
 .dusk + .hero .tagline {
 	max-width: 27ch; /* two lines in every browser */
+	margin-top: 1rem;
 	color: #f3edff;
 	font-size: 1.25rem;
 	line-height: 1.45;
 }
 .dusk + .hero .actions {
-	justify-content: flex-start;
+	display: flex;
+	flex-wrap: wrap;
 	gap: 0.75rem 1.5rem;
+	margin-top: 1.5rem;
+}
+.dusk + .hero .needs {
+	max-width: 40ch;
+	margin-top: 1rem;
+	color: #f3edff;
+	font-size: 0.875rem;
+	line-height: 1.5;
 }
 .dusk + .hero .sl-link-button {
 	border-radius: 0.5rem;
@@ -659,7 +761,7 @@ site-search dialog input:focus-visible {
 	.dusk + .hero {
 		height: auto;
 	}
-	.dusk + .hero :is(h1, .tagline) {
+	.dusk + .hero :is(h1, .tagline, .needs) {
 		color: #000;
 	}
 }
