@@ -120,7 +120,7 @@ final class MemoryDefaults: UserDefaults {
 }
 
 func temporaryFolder() throws -> URL {
-    let url = FileManager.default.temporaryDirectory.appending(path: "mde-\(UUID().uuidString)")
+    let url = FileManager.default.temporaryDirectory.appending(path: "sting-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     return url.resolvingSymlinksInPath()
 }
