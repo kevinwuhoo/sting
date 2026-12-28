@@ -79,7 +79,7 @@ To change several rows or columns at once, select across them first, then right-
 
 Sting pads the source so that the bars line up, and adds any missing bars at the ends of rows. This happens when you move with **Tab** or **Return**, use a table command or click a **+** button, but not while you type in a cell. The preview looks the same either way.
 
-Tables wider than 120 characters or longer than 2,000 rows aren't lined up, but the keys and commands still work in them.
+Tables wider than 120 characters or longer than 2,000 rows aren't lined up, but the keys and commands still work in them. Chinese, Japanese and Korean text and emoji line up only roughly.
 
 Each move or command is a single step to undo, including any lining up.
 
