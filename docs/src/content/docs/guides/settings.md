@@ -43,6 +43,12 @@ Point at a table, and [**+** buttons](/guides/tables/#add-rows-and-columns-quick
 
 **When it's off,** right-click a cell or use **Format > Table** instead.
 
+### Paste web pages and tables as Markdown
+
+Paste from [a web page or another app](/guides/formatting/#paste-from-web-pages-and-other-apps), and Sting turns the formatting into Markdown. Cells from a spreadsheet become [a table](/guides/tables/#paste-from-a-spreadsheet).
+
+**When it's off,** you get the plain text.
+
 ### Line up wrapped list items
 
 When a [list item](/guides/formatting/#lists-and-quotes) is too long for one row in the source, its other rows start under its words. Nothing is added to the file.
