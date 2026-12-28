@@ -102,13 +102,34 @@ This measures Sting, Zed, VS Code, Obsidian, MarkText, TextEdit, Clearly, MarkEd
 
 ## Known limits
 
-- Typing inside a single line longer than about 100 KB (minified JSON, inline images) gets slow, because TextKit lays out the whole line again.
-- A single huge block, such as a 1 MB table, takes half a second or more to refresh in the preview. Typing stays fast.
-- A text that opens with `---`, then a line such as `Note: this`, and has another `---` within 500 lines is taken for frontmatter. It is shown, but not as Markdown.
-- The Format menu works line by line, so it does not recognise bold text that continues on the next line.
-- Typing help does not see a quote on the same line as its list marker, or a quote inside a list nested two levels deep, so `/` opens no menu there. Nor does it work on a table that starts right after two list markers.
-- Lining up table columns counts Chinese, Japanese and Korean characters and emoji as two columns, which their fonts only roughly keep to.
-- Typing help recognises code inside quotes and lists by looking at most 1,000 lines up, so it can apply far down a longer block.
+The guide lists only the limits that people are likely to meet. This is the longer working list, with what a fix would take.
+
+**Easy (hours)**
+
+- A task right after another list marker, such as `- - [ ] a`, shows no checkbox, though GitHub shows one. `GFMDialect` works around this cmark-gfm behaviour only inside quotes; dropping the `quotes > 0` condition passed the tests in a trial.
+- The formatting bar does not appear when the selected lines hold more than 10,000 characters. Reading the formats of 100,000 took under 3 ms, so the cap can go up.
+- Typing help looks at most 1,000 lines up for the start of a code block in a quote, or of one that starts on its list marker's line, so further down it takes code for text. A cap of 10,000 should cost about 1 ms; run `scripts/bench.sh`.
+
+**Moderate (days)**
+
+- The Format menu works line by line. Bold on part of a span that continues on the next line leaves stray marks. `InlineSpan` would have to look at whole paragraphs. This is the only limit here that damages text, so it comes first.
+- Typing help misses a quote on its list marker's line, and one indented four or more spaces inside a list. `/` opens no menu there, and Return can start a list item instead of continuing the quote. Table tools fail after two list markers for the same reason. The cause is `LineHead`, which all typing help depends on.
+- Formulas have no chemistry (`\ce`), and do not share the commands they define. Sharing would make each drawing depend on the ones before it.
+- Emoji names such as `:smile:` stay as text. GitHub draws them, but they are not in the GFM specification.
+
+**Hard**
+
+- Printed tables do not repeat their header row on the next page. Sting would have to work out the page breaks itself.
+- Typing in a line of several hundred KB (minified JSON, inline images) is slow, because TextKit lays out the whole line again.
+- A single huge block, such as a 1 MB table, takes half a second or more to refresh in the preview, because whole blocks are replaced. Typing stays fast.
+- Find in the preview ignores accents, and its options apply only on Return. WebKit offers no setting for accents.
+
+**By design**
+
+- Caps on the size and time of previews, exports, code colours, diagrams and formulas keep the app responsive. Where one hides something, the text is shown instead.
+- A text that opens with `---`, then a line such as `Note: this`, and has another `---` within 500 lines is taken for frontmatter. Judging the later lines would make the page jump while typing.
+- Table columns count Chinese, Japanese and Korean characters and emoji as two columns, which their fonts only roughly keep to.
+- An empty line, or one that starts like a list, quote or heading, breaks a formula between `$$` lines, as on GitHub.
 
 ## License
 

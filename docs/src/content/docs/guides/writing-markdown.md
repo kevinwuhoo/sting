@@ -20,7 +20,7 @@ Sting supports [GitHub Flavored Markdown](https://github.github.com/gfm/), using
 | Quote | `> text` |
 | Divider | `---` with an empty line above it |
 
-Leave an empty line between paragraphs. Web addresses become links by themselves.
+Leave an empty line between paragraphs. Web addresses become links by themselves. Emoji names such as `:smile:` stay as text, so type the emoji itself.
 
 For tables, see [Tables](/guides/tables/). To add formatting without typing the marks, see [Formatting text](/guides/formatting/).
 
@@ -87,7 +87,7 @@ tags: [draft, notes]
 ---
 ```
 
-The line after the first `---` must be a key such as `title:`, or a comment followed by one. Otherwise Sting treats the lines as ordinary Markdown. TOML between `+++` lines isn't supported. To change frontmatter, edit the source.
+The line after the first `---` must be a key such as `title:`, or a comment followed by one. Otherwise Sting treats the lines as ordinary Markdown. If a document starts with a divider and its text is taken for frontmatter, put an empty line after the first `---`. TOML between `+++` lines isn't supported. To change frontmatter, edit the source.
 
 ## HTML
 
@@ -143,6 +143,10 @@ Longer formulas fit well in a code block with the language `math`:
 \end{aligned}
 ```
 ````
+
+Use a `math` block for any formula with empty lines, or with lines that start like a list, quote or heading, such as `- b`. Between `$$` lines, Markdown breaks those up, as it does on GitHub.
+
+Chemistry (`\ce`), links and images don't work in formulas, and a command you define in one formula doesn't work in the others.
 
 Prices such as $5 and $10 stay ordinary text, because a formula can't end right after a space or right before a letter or digit. If other text turns into a formula, put a backslash before the dollar sign: `\$`. Inside a formula, `\$` is a dollar sign too.
 
