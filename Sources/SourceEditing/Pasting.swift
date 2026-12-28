@@ -6,14 +6,8 @@ extension Draft {
     /// Puts Markdown in place of the selection and continues the quote or list item around it.
     /// Nil where Markdown is not what the text is: in code, frontmatter, formulas, HTML and link addresses.
     public func pasting(_ pasted: PastedMarkdown) -> TextChange? {
-        guard selections.count == 1, let s = selections.first, [s.start.line, s.end.line].allSatisfy({ index.isProse($0) && !isInnerCode($0) }),
-              !isInFormula(s.start) else { return nil }
-        let html = blocks().html // which goes on until an empty line
-        if html.contains(s.start.line) || (head(s.start.line).isBlank && html.contains(s.start.line - 1)) { return nil }
+        guard selections.count == 1, let s = selections.first, takesMarkdown(s) else { return nil }
         let u = units(s.start.line), h = head(s.start.line), end = units(s.end.line)
-        for span in InlineSpan.find(in: u, from: h.body) where span.all.lowerBound < s.start.offset && s.start.offset < span.all.upperBound {
-            if span.kind == .code || (span.kind == .link || span.kind == .image) && span.close.contains(s.start.offset - 1) { return nil }
-        }
         if isInCell { return replacing(with: pasted.cell) }
         if tableLines(around: s.start.line) != nil, !pasted.isInline || pasted.text.utf16.contains(where: { $0 == 10 || $0 == 124 }) { return nil }
 
@@ -49,6 +43,78 @@ extension Draft {
         let text = lines[0] + written(Array(lines.dropFirst())), tail = after == 2 ? "\n" + bare + "\n" + prefix : after == 1 ? "\n" + bare : ""
         let start = index.start(of: s.start.line) + from, range = NSRange(location: start, length: index.start(of: s.end.line) + s.end.offset - start)
         return TextChange(edits: [.init(range: range, text: text + tail)], selections: [NSRange(location: start + text.utf16.count, length: 0)])
+    }
+
+    private func takesMarkdown(_ s: Selection) -> Bool {
+        guard [s.start.line, s.end.line].allSatisfy({ index.isProse($0) && !isInnerCode($0) }), !isInFormula(s.start) else { return false }
+        let html = blocks().html // which goes on until an empty line
+        if html.contains(s.start.line) || (head(s.start.line).isBlank && html.contains(s.start.line - 1)) { return false }
+        return !InlineSpan.find(in: units(s.start.line), from: head(s.start.line).body).contains { span in
+            span.all.lowerBound < s.start.offset && s.start.offset < span.all.upperBound
+                && (span.kind == .code || (span.kind == .link || span.kind == .image) && span.close.contains(s.start.offset - 1))
+        }
+    }
+
+    /// References to images, side by side in one line so that they fit into a list item or a table cell.
+    /// Selected text becomes the description of a single image. Nil where Markdown is not what the text is, as for `pasting`.
+    public func placing(_ images: [(address: String, description: String)]) -> TextChange? {
+        guard selections.count == 1, var s = selections.first else { return nil }
+        let line = s.start.line, u = units(line), h = head(line)
+        var gap = ""
+        if s.end.line == line, let image = InlineSpan.find(in: u, from: h.body).first(where: { $0.kind == .image && $0.all.lowerBound < s.start.offset && s.end.offset < $0.all.upperBound }) {
+            // The caret is still in the image that was added before this one.
+            s.start.offset = image.all.upperBound
+            (s.end, s.isCaret, gap) = (s.start, true, " ")
+        }
+        var draft = self
+        draft.selections = [s]
+        guard draft.takesMarkdown(s), index.isProse(s.end.line) else { return nil }
+
+        let table = tableLines(around: line)
+        if let table {
+            // The nearest cell takes what is dropped at the edge of a row. The line of dashes has none.
+            let cells = cells(line, trimmed: false)
+            guard line != table.lowerBound + 1, let first = cells.first, let last = cells.last else { return nil }
+            if s.isCaret { s.start.offset = min(max(s.start.offset, first.lowerBound), last.upperBound); s.end = s.start }
+            draft.selections = [s]
+            guard draft.isInCell else { return nil }
+        } else {
+            let column = h.marker == nil ? itemColumn(above: line, depth: h.depth, column: h.column) : h.column
+            guard h.column < column + 4 || continuesParagraph(line, above: line - 1) else { return nil } // it would be code
+            // Behind the marks that a line starts with
+            var body = h.body
+            if let hashes = String(decoding: u[body...], as: UTF16.self).prefixMatch(of: /#{1,6}(?:[ \t]+|$)/) { body += hashes.output.utf16.count }
+            s.start.offset = max(s.start.offset, body)
+            if s.end.line == line { s.end.offset = max(s.end.offset, body) }
+            if s.start.offset == body, body > h.quote, !u[body - 1].isBlank { gap = " " } // "-" and "[ ]" need one
+        }
+
+        var text = gap, selected: NSRange?
+        if images.count == 1, s.start.line == s.end.line, s.end.offset > s.start.offset {
+            let range = s.start.offset..<s.end.offset, content = String(decoding: u[range], as: UTF16.self)
+            text += "![\(Self.isBalanced(u[range]) ? content : PastedMarkdown.description(content, inCell: table != nil))](\(images[0].address))"
+        } else {
+            for (i, image) in images.enumerated() {
+                let description = PastedMarkdown.description(image.description, inCell: table != nil)
+                text += i > 0 ? " ![" : "!["
+                if images.count == 1 { selected = NSRange(location: text.utf16.count, length: description.utf16.count) }
+                text += "\(description)](\(image.address))"
+            }
+        }
+        let start = index.start(of: line) + s.start.offset, range = NSRange(location: start, length: index.start(of: s.end.line) + s.end.offset - start)
+        return TextChange(edits: [.init(range: range, text: text)],
+                          selections: [selected.map { NSRange(location: start + $0.location, length: $0.length) } ?? NSRange(location: start + text.utf16.count, length: 0)])
+    }
+
+    /// Whether the text can stand in brackets as it is.
+    private static func isBalanced(_ u: ArraySlice<UInt16>) -> Bool {
+        var depth = 0, isEscaped = false
+        for c in u {
+            if isEscaped { isEscaped = false; continue }
+            if c == 92 { isEscaped = true } else if c == 91 { depth += 1 } else if c == 93 { depth -= 1 }
+            if depth < 0 { return false }
+        }
+        return depth == 0 && !isEscaped
     }
 
     /// Text of several lines in a table cell, where a new line would end the table. Nil anywhere else, and for whole rows.

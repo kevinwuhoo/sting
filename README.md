@@ -135,6 +135,7 @@ The guide lists only the limits that people are likely to meet. This is the long
 - The Format menu works line by line. Bold on part of a span that continues on the next line leaves stray marks. `InlineSpan` would have to look at whole paragraphs. This is the only limit here that damages text, so it comes first.
 - Typing help misses a quote on its list marker's line, and one indented four or more spaces inside a list. `/` opens no menu there, and Return can start a list item instead of continuing the quote. Table tools fail after two list markers for the same reason. The cause is `LineHead`, which all typing help depends on.
 - Formulas have no chemistry (`\ce`), and do not share the commands they define. Sharing would make each drawing depend on the ones before it.
+- Only image files can be dropped on the source. Apps that drag an image itself give an address or a promise of a file, which may need a download. Reading the image data where there is any would also need a mark for where it will go, because `NSTextView` shows none for it.
 - Emoji names such as `:smile:` stay as text. GitHub draws them, but they are not in the GFM specification.
 
 **Hard**

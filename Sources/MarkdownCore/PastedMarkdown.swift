@@ -47,6 +47,21 @@ public struct PastedMarkdown: Equatable, Sendable {
         self.parts = parts
     }
 
+    /// Whether an image is all there is, as when one is copied in a browser.
+    public static func isImage(html: String) -> Bool {
+        func count(_ node: HTMLNode) -> Int? { // nil for text
+            if node.name.isEmpty { return node.isBlank ? 0 : nil }
+            return node.isSkipped ? 0 : node.children.reduce(node.name == "img" ? 1 : 0) { sum, child in sum.flatMap { sum in count(child).map { sum + $0 } } }
+        }
+        return HTMLNode.parse(html).flatMap(count) == 1
+    }
+
+    /// An image's description, with a backslash only where it would read differently.
+    public static func description(_ text: String, inCell isInCell: Bool) -> String {
+        let address = "https://a", image = Run(text: text, kind: .image(address)), writer = MarkdownWriter()
+        return String((isInCell ? writer.cell([image]) : writer.lines([.paragraph([image])]).joined()).dropFirst(2).dropLast(address.count + 3))
+    }
+
     /// For the cell of a table, which is a single line.
     public var cell: String { MarkdownWriter().cell(Part.lines(parts)) }
 
