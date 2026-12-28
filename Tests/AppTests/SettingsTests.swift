@@ -23,12 +23,20 @@ import Testing
         SourceTextView.completes = true
     }
 
-    @Test func followsTheFormatMenu() {
-        let window = SettingsWindow(), box = window.checkboxes[0]
-        EditorView().textView.toggleCompletion(nil)
-        window.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
-        #expect(box.button.state == .off)
-        SourceTextView.completes = true
+    @Test func turningOffHidesWhatIsOnScreen() async throws {
+        let h = try await Harness("one\n\n"), view = h.editor.textView
+        defer { h.close(); SourceTextView.showsBar = true; SourceTextView.showsInsertMenu = true }
+        h.select(0, 3)
+        view.selectionMade()
+        try await h.until("the bar") { view.isBarVisible }
+        SourceTextView.showsBar = false
+        #expect(!view.isBarVisible)
+        h.select(5)
+        h.type("/")
+        #expect(view.isInsertMenuVisible)
+        SourceTextView.showsInsertMenu = false
+        #expect(!view.isInsertMenuVisible)
+        #expect(SettingsWindow().checkboxes.filter { $0.button.state == .off }.count == 2)
     }
 
     @Test func opensFromTheMenuWithoutADocument() throws {

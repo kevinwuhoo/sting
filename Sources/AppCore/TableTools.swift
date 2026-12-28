@@ -157,11 +157,6 @@ extension SourceTextView {
         set { Preference.tableButtons.isOn = newValue }
     }
 
-    @objc func toggleTableButtons(_ sender: Any?) {
-        Self.showsTableButtons.toggle()
-        hideTableButtons()
-    }
-
     /// Runs on every key and does nothing unless they are shown.
     func hideTableButtons() { for button in tableButtons where !button.isHidden { button.isHidden = true } }
 

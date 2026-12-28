@@ -159,11 +159,6 @@ extension SourceTextView {
 
     var isInsertMenuVisible: Bool { insertMenu?.isHidden == false }
 
-    @objc func toggleInsertMenu(_ sender: Any?) {
-        Self.showsInsertMenu.toggle()
-        closeInsertMenu()
-    }
-
     /// Call after the user has typed a slash.
     func slashTyped() {
         guard Self.showsInsertMenu, isEditable, !hasMarkedText(), let items = draft?.insertions(), !items.isEmpty else { return }

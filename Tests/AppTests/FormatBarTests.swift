@@ -28,14 +28,14 @@ import Testing
     @Test func canBeTurnedOff() {
         SourceTextView.defaults.removeObject(forKey: "hidesFormatBar")
         defer { SourceTextView.showsBar = true }
-        let view = EditorView().textView, item = NSMenuItem(title: "", action: #selector(SourceTextView.toggleBar(_:)), keyEquivalent: "")
-        #expect(SourceTextView.showsBar && view.validateMenuItem(item) && item.state == .on)
+        let view = EditorView().textView
+        #expect(SourceTextView.showsBar)
         view.string = "one"
         view.setSelectedRange(NSRange(location: 0, length: 3))
         view.selectionMade()
         #expect(view.isBarDue)
-        view.toggleBar(nil)
-        #expect(!SourceTextView.showsBar && !view.isBarDue && view.validateMenuItem(item) && item.state == .off)
+        view.hideBar()
+        SourceTextView.showsBar = false
         view.selectionMade()
         #expect(!view.isBarDue)
     }

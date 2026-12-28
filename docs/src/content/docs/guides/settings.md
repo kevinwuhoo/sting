@@ -3,7 +3,7 @@ title: Settings
 description: What each setting does, and what changes when you turn it off.
 ---
 
-Open the settings with **Sting > Settings** (**⌘,**). Everything is on at first. A change applies at once, in every window, and Sting remembers it. Some of the settings are also at the bottom of the **Format** menu.
+Open the settings with **Sting > Settings** (**⌘,**). Everything is on at first. A change applies at once, in every window, and Sting remembers it.
 
 ## Editing
 

@@ -108,11 +108,6 @@ import SourceEditing
             callouts,
             format("Code Block", .codeBlock, "c", [.command, .option, .shift]),
             table,
-            .separator(),
-            item("Complete Lists and Pairs While Typing", #selector(SourceTextView.toggleCompletion(_:))),
-            item("Show Formatting Bar on Selection", #selector(SourceTextView.toggleBar(_:))),
-            item("Show Insert Menu After Typing /", #selector(SourceTextView.toggleInsertMenu(_:))),
-            item("Show + Buttons at Tables", #selector(SourceTextView.toggleTableButtons(_:))),
         ])
 
         // So that Command-+ works without Shift.

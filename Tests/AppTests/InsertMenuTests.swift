@@ -264,9 +264,8 @@ import Testing
 
     @Test func canBeTurnedOff() {
         defer { SourceTextView.showsInsertMenu = true }
-        let e = editor("|"), item = NSMenuItem(title: "", action: #selector(SourceTextView.toggleInsertMenu(_:)), keyEquivalent: "")
-        e.textView.toggleInsertMenu(nil)
-        #expect(e.textView.validateMenuItem(item) && item.state == .off)
+        let e = editor("|")
+        SourceTextView.showsInsertMenu = false
         e.textView.insertText("/", replacementRange: NSRange(location: NSNotFound, length: 0))
         #expect(e.textView.slash == nil && e.text == "/")
     }
