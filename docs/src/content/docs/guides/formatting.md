@@ -108,6 +108,24 @@ There are two other ways, both starting with selected text:
 
 While you type the address, Sting [suggests headings and files](/guides/images-and-links/#pick-a-heading-or-file).
 
+## Paste from web pages and other apps
+
+When you paste from a web page, Google Docs, Word or Slack, Sting turns the formatting into Markdown. It keeps headings, lists, task lists, quotes, tables, code blocks, links, images from the web, bold, italic, strikethrough and inline code. Colors, fonts and sizes are left out. In a quote or list item, the pasted text becomes part of it.
+
+Cells copied from Google Sheets, Excel or Numbers become [a table](/guides/tables/#paste-from-a-spreadsheet).
+
+Characters such as `*` get a backslash only where they would otherwise be read as Markdown.
+
+The plain text is pasted instead when:
+
+- the cursor is in code, a formula, HTML or frontmatter
+- you copied code from an editor, or just one code block
+- you copied text without formatting, or only an address
+- you have more than one selection
+- you copied a very large page
+
+To paste plain text at any other time, press **⌥⇧⌘V** or choose **Edit > Paste as Plain Text**. If you don't like what a paste did, **⌘Z** undoes all of it.
+
 ## Turn off what you don't want
 
 The bar, the `/` menu, link suggestions and the help while typing can each be turned off in **Sting > Settings** (**⌘,**). See [what each setting does](/guides/settings/).

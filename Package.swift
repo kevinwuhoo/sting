@@ -22,7 +22,7 @@ let package = Package(
         // Foundation-only: bytes <-> text without losing encoding, BOM or line endings.
         .target(name: "DocumentIO"),
         // Foundation-only: typing help, formatting and table commands. Text, line index and selections in, edits out.
-        .target(name: "SourceEditing", dependencies: ["Frontmatter", "SourceHighlighting"]),
+        .target(name: "SourceEditing", dependencies: ["Frontmatter", "MarkdownCore", "SourceHighlighting"]),
         // AppKit + WebKit. A library so that tests and benchmarks drive the real app.
         .target(name: "AppCore", dependencies: ["Frontmatter", "MarkdownCore", "SourceHighlighting", "DocumentIO", "SourceEditing"],
                 // Mermaid and Temml, which `Drawings` loads when a document needs them.
