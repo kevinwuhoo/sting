@@ -3,6 +3,7 @@ import MarkdownCore
 import TestCorpus
 import Testing
 @testable import AppCore
+@testable import SourceEditing
 
 @MainActor @Suite(.serialized) struct FormatBarTests {
     /// Mostly prose, a list, and code at the end.

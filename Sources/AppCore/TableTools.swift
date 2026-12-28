@@ -1,4 +1,5 @@
 import AppKit
+import SourceEditing
 import SourceHighlighting
 
 // MARK: - The commands in menus

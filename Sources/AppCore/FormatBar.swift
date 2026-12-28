@@ -1,4 +1,5 @@
 import AppKit
+import SourceEditing
 import SourceHighlighting
 
 /// The small bar over selected text.
