@@ -38,6 +38,8 @@ Name the language after the first backticks, as here, and the preview colors the
 
 Sting colors Swift, JavaScript, TypeScript, JSX, Python, Go, Rust, C, C++, Objective-C, C#, Java, Kotlin, Ruby, PHP, shell scripts, SQL, JSON, YAML, TOML, HTML, XML, CSS, diffs, Dockerfiles and Markdown. Close relatives get the colors of the language they resemble: SCSS and Less as CSS, Vue, Svelte and SVG as HTML, and INI as TOML. Code in any other language, or without a name, stays plain. In a `console` block, only the lines that start with a prompt such as `$` are colored.
 
+To copy a code block, point at it in the preview and click the button at its top right.
+
 ## Task lists
 
 ```md

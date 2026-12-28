@@ -5,7 +5,7 @@ enum PreviewPage {
     static func html(nonce: String, extraStyle: String) -> String {
         """
         <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">
-        <style nonce="\(nonce)">\(css)\(scrollingCSS)\(DiagramZoom.css)\(extraStyle)</style></head><body><main></main></body></html>
+        <style nonce="\(nonce)">\(css)\(scrollingCSS)\(CopyButton.css)\(DiagramZoom.css)\(extraStyle)</style></head><body><main></main></body></html>
         """
     }
 
@@ -319,6 +319,13 @@ enum PreviewPage {
       // Images change the height after layout. Hold the synced position until the user scrolls here.
       const unpinIfScrolled = () => { if (Math.abs(scrollY - pinnedY) > 1) pinned = null; };
       const realign = () => { if (pinned && !glide) finishGlide(); };
+      // Only what the user could allow. WebKit reports these while it loads the images, so nothing has to look for them.
+      let toldOfBlocked = false;
+      document.addEventListener('securitypolicyviolation', e => {
+        if (toldOfBlocked || !e.isTrusted || e.effectiveDirective !== 'img-src' || !e.blockedURI.startsWith('https:')) return;
+        toldOfBlocked = true;
+        webkit.messageHandlers.blocked.postMessage(null);
+      });
       root.addEventListener('load', e => { remeasure([...root.children].filter(g => g.contains(e.target))); realign(); }, true);
       root.addEventListener('toggle', e => {
         remeasure([...root.children].filter(g => g.contains(e.target)));
@@ -516,6 +523,8 @@ enum PreviewPage {
         const r = getSelection().getRangeAt(0).getBoundingClientRect();
         if (r.height > 0 && (r.bottom <= 0 || r.top >= innerHeight)) scrollBy(0, r.top - innerHeight / 2);
       }
+
+      \(CopyButton.script)
 
       const asWritten = b => sources.get(b) ?? b.innerHTML; // before anything was drawn
       return {

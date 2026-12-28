@@ -15,6 +15,10 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     var onUserInput: () -> Void = {}
     /// The user clicked a task box. Returns false if that changed nothing.
     var onToggleTask: (_ note: String, _ block: Int, _ blockCount: Int) -> Bool = { _, _, _ in false }
+    /// The page has left out at least one image that it would show if remote images were allowed. Once per page.
+    var onBlockedImage: () -> Void = {}
+    /// Where the button at a code block copies to. Tests use their own.
+    var pasteboard = NSPasteboard.general
     /// WebKit's process died, and the page with it.
     var onCrash: () -> Void = {}
     /// Whether any text in the page is selected.
@@ -34,11 +38,12 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         configuration.userContentController.addUserScript(
             WKUserScript(source: PreviewPage.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.world))
         super.init(frame: .zero, configuration: configuration)
-        for name in ["scrolled", "languages", DiagramZoom.messageName] {
+        for name in ["scrolled", "languages", "blocked", DiagramZoom.messageName] {
             configuration.userContentController.add(Messages(self), contentWorld: Self.world, name: name)
         }
         configuration.userContentController.addScriptMessageHandler(TaskMessages(self), contentWorld: Self.world, name: "toggled")
         configuration.userContentController.addScriptMessageHandler(DrawingMessages(), contentWorld: Self.world, name: DrawingMessages.name)
+        configuration.userContentController.addScriptMessageHandler(CopyButton.Messages(), contentWorld: Self.world, name: CopyButton.messageName)
         navigationDelegate = self
         underPageBackgroundColor = .textBackgroundColor
         setAccessibilityLabel("Preview")
@@ -159,6 +164,10 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
             }
             if message.name == DiagramZoom.messageName {
                 view?.isZoomed = message.body as? Bool == true
+                return
+            }
+            if message.name == "blocked" {
+                view?.onBlockedImage()
                 return
             }
             if let isSelected = message.body as? Bool {
