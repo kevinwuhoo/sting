@@ -65,7 +65,7 @@ To change several rows or columns at once, select across them first, then right-
 
 ### The table bar
 
-Put the cursor in a table and a small bar floats above it. Its buttons align the column that the cursor is in. A lit button shows the current alignment. In the header row there is one more button, which turns the header off and on.
+Put the cursor in a table and a small bar floats above it. Its first three buttons align the column that the cursor is in, and the lit one shows the current alignment. The last button turns the table's header row off and on, whichever row you're in.
 
 - **At the top of a document** the bar goes below the table. In a table that fills the pane it stays at the edge, away from the row you're in.
 - **When you select text with the mouse,** the [formatting bar](/guides/formatting/#formatting-bar) takes its place.
@@ -75,8 +75,8 @@ Put the cursor in a table and a small bar floats above it. Its buttons align the
 ### Moving, aligning and headers
 
 - **Moving:** the same cells stay selected, so you can choose the command again to move them further.
-- **Aligning:** this changes the whole column. A tick shows the current alignment, and choosing that alignment again removes it.
-- **Header row:** turn it off and the first row becomes an ordinary one. Turn it on again from that same row. Markdown always needs a line for the header, so the source keeps an empty one at the top. The preview, printouts and exported pages leave it out, but other apps and sites, such as GitHub, may show it as an empty row.
+- **Aligning:** this changes the whole column. A tick shows the current alignment. Text is on the left unless you choose otherwise, and choosing center or right again puts it back there. The header is the exception: until you choose an alignment, its text is centered.
+- **Header row:** turn it off and the first row becomes an ordinary one. Turn it on again to make it the header once more. Markdown always needs a line for the header, so the source keeps an empty one at the top. The preview, printouts and exported pages leave it out, but other apps and sites, such as GitHub, may show it as an empty row.
 - **Moving and deleting the header:** it always stays first. You can't move or delete it, or add a row above it, even as part of a larger selection.
 - **Last remaining column:** you can't delete it. To delete the whole table, select its text and press **Delete**.
 

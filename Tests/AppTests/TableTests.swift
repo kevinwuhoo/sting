@@ -126,10 +126,7 @@ private struct Page {
         #expect(missing("| a | b |\n|---|---|\n| ‹d | e |\n| g | h› |") == [.moveRowUp, .moveRowDown, .deleteColumn, .moveColumnLeft, .moveColumnRight])
         #expect(missing("|  |\n|---|\n| ^ |\n| a |")?.contains(.headerRow) == true)
         #expect(Page("| a | b^ |\n|---|:-:|").draft.activeAlignment() == .alignCenter)
-        // The header is a matter of the first row, or of the one below an empty header.
-        for (text, isTop) in [("| a^ |\n|---|\n| b |", true), ("| a |\n|--^-|\n| b |", true), ("| a |\n|---|\n| b^ |", false), ("|  |\n|---|\n| b^ |\n| c |", true), ("|  |\n|---|\n| b |\n| c^ |", false), ("a^", false)] {
-            #expect(Page(text).draft.isAtTopOfTable() == isTop, "\(text)")
-        }
+        #expect(Page("| a^ | b |\n|---|:-:|").draft.activeAlignment() == .alignLeft)
     }
 
     @Test func wideTablesKeepTheirShape() {

@@ -1,8 +1,7 @@
 import AppKit
 import SourceEditing
 
-/// The bar over the table that the caret is in: how its columns are aligned and, at the top of the table, whether it has
-/// a header. Everything else about rows and columns is in the menus.
+/// The bar over the table that the caret is in: how its columns are aligned, and whether it has a header. Everything else about rows and columns is in the menus.
 final class TableBar: FloatingBar {
     private static let groups: [[TableCommand]] = [[.alignLeft, .alignCenter, .alignRight], [.headerRow]]
     private let controls = groups.map { _ in NSSegmentedControl() }
@@ -28,7 +27,7 @@ final class TableBar: FloatingBar {
             control.setFrameOrigin(NSPoint(x: (subviews.last?.frame.maxX ?? 0) + gap, y: ((height - control.frame.height) / 2).rounded()))
             addSubview(control)
         }
-        setFrameSize(NSSize(width: 0, height: height))
+        setFrameSize(NSSize(width: controls[1].frame.maxX + gap, height: height))
     }
 
     /// Shows what the selected cells have.
@@ -39,8 +38,6 @@ final class TableBar: FloatingBar {
                 control.setSelected(state.isOn(command), forSegment: i)
             }
         }
-        controls[1].isHidden = !state.isAtTop
-        setFrameSize(NSSize(width: (state.isAtTop ? controls[1] : controls[0]).frame.maxX + controls[0].frame.minX, height: frame.height))
     }
 
     @objc private func pressed(_ control: NSSegmentedControl) {

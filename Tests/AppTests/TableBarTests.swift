@@ -55,25 +55,27 @@ import Testing
         let (h, view) = try await open()
         defer { h.close() }
         func isOn(_ c: TableCommand) -> Bool { let (control, i) = view.tableBar!.button(c); return control.isSelected(forSegment: i) }
-        func hasHeaderButton() -> Bool { !view.tableBar!.button(.headerRow).control.isHidden }
         put("Oslo", h)
-        #expect(!hasHeaderButton())
-        let width = view.tableBar!.frame.width
+        #expect(isOn(.alignLeft) && isOn(.headerRow)) // without marks, text starts at the left
         press(.alignRight, view)
         #expect(isOn(.alignRight) && !isOn(.alignLeft) && h.editor.text.contains("| --- | ----: |"))
         press(.alignRight, view)
-        #expect(!isOn(.alignRight))
-        // Only at the top. The caret goes along with its row, so another click takes it back.
-        put("Place", h)
-        #expect(hasHeaderButton() && isOn(.headerRow) && view.tableBar!.frame.width > width)
-        press(.headerRow, view)
-        #expect(h.editor.text.contains("|     |       |\n| --- | ----- |\n| Day | Place |"))
-        #expect(hasHeaderButton() && !isOn(.headerRow))
-        put("Oslo", h)
-        #expect(!hasHeaderButton())
-        put("Place", h)
-        press(.headerRow, view)
-        #expect(h.editor.text == Self.text && hasHeaderButton() && isOn(.headerRow))
+        #expect(!isOn(.alignRight) && isOn(.alignLeft))
+        press(.alignLeft, view)
+        #expect(isOn(.alignLeft) && h.editor.text.contains("| --- | :---- |"))
+        press(.alignLeft, view)
+        #expect(isOn(.alignLeft) && h.editor.text == Self.text)
+        // In any row, and the caret stays where it is, so another click takes it back.
+        for word in ["Oslo", "Place"] {
+            put(word, h)
+            func atCaret() -> Substring { (h.editor.text as NSString).substring(from: view.selectedRange().location).prefix(4) }
+            let before = atCaret()
+            press(.headerRow, view)
+            #expect(h.editor.text.contains("|     |       |\n| --- | ----- |\n| Day | Place |"))
+            #expect(!isOn(.headerRow) && atCaret() == before)
+            press(.headerRow, view)
+            #expect(h.editor.text == Self.text && isOn(.headerRow))
+        }
         for command in [TableCommand.alignLeft, .alignCenter, .alignRight, .headerRow] {
             let (control, segment) = view.tableBar!.button(command)
             #expect(view.tableBar!.command(control, segment) == command && control.toolTip(forSegment: segment) == command.title)

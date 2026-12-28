@@ -348,17 +348,11 @@ extension Draft {
     /// Whether the table around the selection has anything in its head.
     public func tableHasHeader() -> Bool { selectedTable()?.table.hasHeader == true }
 
-    /// Whether the selection starts in the row that is the header, or would be one.
-    public func isAtTopOfTable() -> Bool {
-        guard let (table, place) = selectedTable() else { return false }
-        return (place.rows?.lowerBound ?? 0) <= (table.hasHeader ? 0 : 1)
-    }
-
-    /// Which alignment command the selected columns already follow.
+    /// Which alignment command the selected columns already follow. Text without one starts at the left.
     public func activeAlignment() -> TableCommand? {
         guard let (table, place) = selectedTable() else { return nil }
-        let all = Set(place.columns.map { table.alignments[$0] })
+        let all = Set(place.columns.map { table.alignments[$0] == .none ? .left : table.alignments[$0] })
         guard all.count == 1 else { return nil }
-        return switch all.first! { case .left: .alignLeft; case .center: .alignCenter; case .right: .alignRight; case .none: nil }
+        return switch all.first! { case .left, .none: .alignLeft; case .center: .alignCenter; case .right: .alignRight }
     }
 }
