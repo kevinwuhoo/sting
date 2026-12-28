@@ -32,6 +32,8 @@
 	--tint-strong: #2b2247;
 	--ink: #25c3ff;
 	--focus: #5fd3ff;
+	--bar-1: #7c5ae0;
+	--bar-2: #1a9fd6;
 	--code-bg: #1d182c;
 	--code-bar: #251f38;
 	--code-border: #342d4b;
@@ -73,6 +75,8 @@
 	--tint-strong: #ece5fd;
 	--ink: #0f9bf2;
 	--focus: #1b5fe0;
+	--bar-1: #5a36b8;
+	--bar-2: #0f9bf2;
 	--code-bg: #f7f5fc;
 	--code-bar: #eeeaf8;
 	--code-border: #ded7ee;
@@ -313,22 +317,148 @@
 .sl-markdown-content th:not(:last-child, .not-content *) {
 	box-shadow: 1px 0 0 var(--code-bar);
 }
-/* Sting's own row in the speed table on the home page */
-[data-has-hero] .sl-markdown-content tbody tr:has(> td:first-child > strong) {
-	background: var(--tint-strong);
-}
-[data-has-hero] .sl-markdown-content tbody tr:has(> td:first-child > strong) td:first-child {
-	box-shadow: inset 3px 0 0 var(--ink);
-}
+/* ---------- Bar charts (components/BarChart.astro) ---------- */
 
-[data-has-hero] .sl-markdown-content tbody tr:has(> td:first-child > strong) td:nth-child(2) {
-	box-shadow: -1px 0 0 var(--tint-strong), 1px 0 0 var(--tint-strong);
+/* --bar-1 and --bar-2 can be told apart with colour blindness, in both themes. */
+.bar-chart {
+	margin: 1.5rem 0;
+	border: 1px solid var(--code-border);
+	border-radius: 0.625rem;
+	padding: 1.125rem 1.25rem 1.25rem;
+	line-height: 1.4;
 }
-/* Three short columns fit on a phone, so this table can fill the width too. */
-[data-has-hero] .sl-markdown-content table:not(.not-content *) {
-	display: table;
-	width: 100%;
-	overflow: hidden;
+.bar-chart figcaption {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 0.375rem 1.5rem;
+	margin-bottom: 1rem;
+	font-size: 0.875rem;
+	color: var(--sl-color-gray-2);
+}
+.bar-chart .title {
+	font-weight: 650;
+	color: var(--sl-color-white);
+}
+.bar-chart .legend {
+	display: flex;
+	gap: 1rem;
+}
+.bar-chart .key::before {
+	content: '';
+	display: inline-block;
+	width: 0.625rem;
+	height: 0.625rem;
+	margin-inline-end: 0.4rem;
+	border-radius: 2px;
+	background: var(--bar-1);
+}
+.bar-chart .key + .key::before {
+	background: var(--bar-2);
+}
+.bar-chart ul {
+	display: grid;
+	gap: 0.25rem;
+	margin: 0 -0.625rem;
+	padding: 0;
+	list-style: none;
+}
+.bar-chart li {
+	display: grid;
+	grid-template-columns: 5rem 1fr;
+	align-items: center;
+	gap: 0.75rem;
+	margin: 0;
+	padding: 0.4375rem 0.625rem;
+	border-radius: 0.5rem;
+}
+.bar-chart li:first-child {
+	background: var(--tint);
+}
+.bar-chart .name {
+	font-size: 0.9375rem;
+	line-height: 1.25;
+	color: var(--sl-color-gray-1);
+}
+.bar-chart .version {
+	display: block;
+	font-size: 0.75rem;
+	font-weight: 400;
+	color: var(--sl-color-gray-3);
+}
+.bar-chart li:first-child :is(.name, .value) {
+	font-weight: 700;
+	color: var(--sl-color-white);
+}
+.bar-chart .bars {
+	display: grid;
+	gap: 3px;
+}
+.bar-chart .line {
+	--color: var(--bar-1);
+	--room: calc(100cqw - 4.5rem); /* leaves space for the value after the longest bar */
+	container-type: inline-size;
+	position: relative;
+	height: 1rem;
+}
+.bar-chart .line + .line {
+	--color: var(--bar-2);
+}
+.bar-chart .bar {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: 0;
+	width: max(3px, calc(var(--room) * var(--value)));
+	border-radius: 1px 4px 4px 1px;
+	background: var(--color);
+}
+/*
+ * The error bar: a line with a cap at each end. It is white where it lies on the bar and a stronger shade of
+ * the bar's color beyond it, so that it is easy to see on both. A very short one is widened evenly.
+ */
+.bar-chart .error {
+	--length: max(8px, calc(var(--room) * (var(--high) - var(--low))));
+	--start: max(3px, calc(var(--room) * (var(--high) + var(--low)) / 2 - var(--length) / 2)); /* the shortest bar stays free */
+	--on-bar: calc(var(--room) * var(--value) - var(--start));
+	position: absolute;
+	inset-block: 0.1875rem;
+	inset-inline-start: var(--start);
+	width: var(--length);
+	background: linear-gradient(to right, #fff var(--on-bar), color-mix(in srgb, var(--color) 65%, var(--sl-color-white)) 0);
+	/* the line, then the two caps */
+	mask:
+		linear-gradient(#000, #000) 0 50% / 100% 2px no-repeat,
+		linear-gradient(#000, #000) 0 0 / 2px 100% no-repeat,
+		linear-gradient(#000, #000) 100% 0 / 2px 100% no-repeat;
+}
+.bar-chart :is(.bar, .error, .key::before) {
+	forced-color-adjust: none;
+	print-color-adjust: exact;
+	-webkit-print-color-adjust: exact;
+}
+.bar-chart .value {
+	position: absolute;
+	top: 50%;
+	inset-inline-start: calc(max(11px, var(--room) * var(--high)) + 0.5rem); /* 11px: the shortest bar and error bar */
+	translate: 0 -50%;
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	color: var(--sl-color-gray-2);
+}
+.bar-chart .value.none {
+	inset-inline-start: 0;
+	color: var(--sl-color-gray-3);
+}
+.bar-chart .note p {
+	margin: 0;
+	font: inherit;
+	color: inherit;
+}
+.bar-chart .note {
+	margin: 1rem 0 0;
+	font-size: 0.8125rem;
+	color: var(--sl-color-gray-3);
 }
 
 /* ---------- Callouts and search ---------- */
