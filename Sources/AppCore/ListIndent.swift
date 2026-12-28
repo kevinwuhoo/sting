@@ -1,4 +1,5 @@
 import AppKit
+import SourceEditing
 
 /// Starts the wrapped rows of a list item under its words.
 ///
@@ -30,17 +31,16 @@ final class SourceContainer: NSTextContainer {
     private func indent(in text: NSTextStorage, from start: Int, to end: Int) -> CGFloat {
         let count = min(end - start, Self.maxHead)
         guard count > 0 else { return 0 }
-        let head = Units(unsafeUninitializedCapacity: count) {
+        let head = [UInt16](unsafeUninitializedCapacity: count) {
             text.mutableString.getCharacters($0.baseAddress!, range: NSRange(location: start, length: count))
             $1 = count
         }
-        let line = LineHead(head)
-        guard line.marker != nil, let font = text.attribute(.font, at: start, effectiveRange: nil) as? NSFont else { return 0 }
+        guard let words = ListItem.textStart(in: head), let font = text.attribute(.font, at: start, effectiveRange: nil) as? NSFont else { return 0 }
         // The font is monospaced, and there is only ASCII before the words. Tabs go to the stops of the paragraph style.
         if measured?.font != font { measured = (font, ("0" as NSString).size(withAttributes: [.font: font]).width) }
         let advance = measured!.advance
         lazy var stops = (text.attribute(.paragraphStyle, at: start, effectiveRange: nil) as? NSParagraphStyle ?? .default).tabStops.map(\.location)
-        return head[..<line.body].reduce(0) { x, c in c == 9 ? stops.first { $0 > x } ?? x + advance : x + advance }
+        return head[..<words].reduce(0) { x, c in c == 9 ? stops.first { $0 > x } ?? x + advance : x + advance }
     }
 }
 

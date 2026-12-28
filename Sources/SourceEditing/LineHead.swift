@@ -91,6 +91,14 @@ struct LineHead {
     }
 }
 
+public enum ListItem {
+    /// Where the text of a list item starts in its first line, after the marker and task box. Nil if the line starts no item.
+    public static func textStart(in line: [UInt16]) -> Int? {
+        let head = LineHead(line)
+        return head.marker == nil ? nil : head.body
+    }
+}
+
 extension UInt16 {
     var isBlank: Bool { self == 32 || self == 9 }
     fileprivate func column(after column: Int) -> Int { self == 9 ? (column / 4 + 1) * 4 : column + 1 }
