@@ -123,6 +123,8 @@ flowchart LR
 
 [Mermaid's guide](https://mermaid.js.org/intro/syntax-reference.html) explains how to write flowcharts, sequence diagrams, Gantt charts, pie charts and more. Diagrams follow the light or dark appearance of your Mac. Links and clicks in them don't work.
 
+To look at a diagram more closely, click it in the preview. It then fills the preview. Scroll, pinch or press **+** and **-** to zoom, drag or use the arrow keys to move around, and press **0** to see all of it again. Press **Escape** or click beside the diagram to go back to the text.
+
 VoiceOver reads the words in a diagram. To describe it yourself, add lines such as `accTitle: How we publish` and `accDescr: From draft to publication` below its first line.
 
 ## Math
