@@ -30,6 +30,8 @@ extension RenderedDocument {
         return Double(start) + position.fraction * Double(endLine(ofBlock: position.block) - start)
     }
 
+    public func sourceLines(ofBlock i: Int) -> Range<Int> { blocks[i].startLine..<endLine(ofBlock: i) }
+
     private func endLine(ofBlock i: Int) -> Int {
         i + 1 < blocks.count ? blocks[i + 1].startLine : max(lineCount, blocks[i].startLine)
     }

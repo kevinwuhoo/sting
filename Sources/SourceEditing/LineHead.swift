@@ -101,7 +101,7 @@ public enum ListItem {
 
 extension UInt16 {
     var isBlank: Bool { self == 32 || self == 9 }
-    fileprivate func column(after column: Int) -> Int { self == 9 ? (column / 4 + 1) * 4 : column + 1 }
+    func column(after column: Int) -> Int { self == 9 ? (column / 4 + 1) * 4 : column + 1 }
     /// A letter or digit. Halves of emoji count as neither.
     var isWord: Bool { Unicode.Scalar(self).map(CharacterSet.alphanumerics.contains) ?? false }
     var isPunctuation: Bool { Unicode.Scalar(self).map { (33..<127).contains(self) && !isWord || CharacterSet.punctuationCharacters.contains($0) } ?? false }
