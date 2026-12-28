@@ -135,7 +135,8 @@ import Testing
         h.controller.previewPane.performFindPanelAction(find)
         try await closed(h, "Find")
         try await open(h)
-        await h.preview.selectMatch(of: "More") // typed in a bar that was open already
+        h.controller.previewPane.willFind()
+        await h.controller.previewPane.selectFirst(FindRules(query: "More")) // typed in a bar that was open already
         try await closed(h, "a search")
         #expect(h.preview.hasSelection)
         h.controller.window!.makeFirstResponder(h.preview)

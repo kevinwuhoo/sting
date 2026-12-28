@@ -13,23 +13,23 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
 
     var onScroll: (BlockPosition) -> Void = { _ in }
     var onUserInput: () -> Void = {}
+    /// The user or Find selected something, or nothing any more.
+    var onSelect: () -> Void = {}
     /// The user clicked a task box. Returns false if that changed nothing.
     var onToggleTask: (_ note: String, _ block: Int, _ blockCount: Int) -> Bool = { _, _, _ in false }
+    /// Where the button at a code block copies to. Tests use their own.
+    var pasteboard = NSPasteboard.general
     /// The pointer is on a link with this address, or on none. The place is in the view.
     var onPointAtLink: ((address: String, place: NSRect)?) -> Void = { _ in }
     var onDoubleClick: (DoubleClick) -> Void = { _ in }
     /// The page has left out at least one image that it would show if remote images were allowed. Once per page.
     var onBlockedImage: () -> Void = {}
-    /// Where the button at a code block copies to. Tests use their own.
-    var pasteboard = NSPasteboard.general
     /// WebKit's process died, and the page with it.
     var onCrash: () -> Void = {}
     /// Whether any text in the page is selected.
     private(set) var hasSelection = false
     /// Whether a diagram is enlarged.
     private(set) var isZoomed = false
-    /// `NSTextFinder` asks for this, and offers to replace text without it.
-    public override var isEditable: Bool { false }
     /// With the anchor of the heading to show, if the link has one.
     var onOpenDocument: (URL, _ anchor: String?) -> Void = { _, _ in }
 
@@ -139,10 +139,26 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         try await callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: Self.world)
     }
 
-    /// Selects the first match from the start of the selection on, so that a match stays while its text is typed.
-    func selectMatch(of text: String) async {
-        _ = try? await call("preview.closeZoom(); if (getSelection().rangeCount) getSelection().collapseToStart()")
-        if !text.isEmpty { _ = try? await find(text) }
+    func selectFirstMatch(_ rules: FindRules?) async {
+        guard !Task.isCancelled else { return }
+        _ = try? await call("if (getSelection().rangeCount) getSelection().collapseToStart()")
+        if let rules, !Task.isCancelled { await selectNextMatch(rules) }
+    }
+
+    /// Goes on at the other end.
+    func selectNextMatch(_ rules: FindRules, backwards: Bool = false) async {
+        let configuration = WKFindConfiguration()
+        configuration.caseSensitive = !rules.ignoresCase
+        configuration.backwards = backwards
+        _ = try? await find(rules.query, configuration: configuration)
+    }
+
+    /// Nil if the page changed meanwhile.
+    func countMatches(_ rules: FindRules) async -> FindCount? {
+        let found = try? await call("return preview.countMatches(query, ignoresCase, most)",
+                                    ["query": rules.query, "ignoresCase": rules.ignoresCase, "most": FindCount.most]) as? [Int]
+        guard let found, found.count == 2 else { return nil }
+        return FindCount(index: found[0] > 0 ? found[0] : nil, total: found[1])
     }
 
     func selectedText() async -> String? {
@@ -180,16 +196,17 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
                 if Preference.doubleClick.isOn, let click = DoubleClick(message.body) { view?.onDoubleClick(click) }
                 return
             }
-            if message.name == DiagramZoom.messageName {
-                view?.isZoomed = message.body as? Bool == true
-                return
-            }
             if message.name == "blocked" {
                 view?.onBlockedImage()
                 return
             }
+            if message.name == DiagramZoom.messageName {
+                view?.isZoomed = message.body as? Bool == true
+                return
+            }
             if let isSelected = message.body as? Bool {
                 view?.hasSelection = isSelected
+                view?.onSelect()
                 if isSelected { view?.onUserInput() }
             } else if let position = PreviewView.position(message.body) { view?.onScroll(position) }
         }

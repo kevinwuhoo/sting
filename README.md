@@ -70,7 +70,7 @@ What the app does for its users is in the [user guide](https://sting.kevinformat
 - **The pane that follows glides.** The same lines have different heights in the two panes, so an exact follower lurches at every heading and code block. It trails by about an eighth of a second instead; jumps from the table of contents are immediate. `Glide.swift` explains the motion, and `scripts/bench.sh scroll` measures how even it is.
 - **Code gets its colours after it is shown.** Rendering knows nothing of them. The page colours only the code blocks near the visible part, a few lines at a time, and an edited block before it is drawn, so that its colours do not flash. The script for this is sent when a document first names a language it knows. `CodeTokenizer.swift` holds the languages: a small tokenizer of our own that needs no page, never guesses a language, and takes time in proportion to the text. `CodeColors.swift` explains why the colours are spans rather than CSS highlights.
 - **The preview lays out only what is near the visible part.** Blocks sit in groups with stated heights, which the page measures before it scrolls to a group and otherwise when idle, so scroll sync and the scrollbar stay exact. A group whose content reaches outside it is always laid out, because WebKit would cut that content off.
-- **Find in the preview is the system's.** `NSTextFinder` provides the bar and WebKit the search, so there is no search code to maintain. The page only corrects the scroll position when a match lies where nothing has been measured yet.
+- **Both panes have the same find bar.** `FindBar.swift` replaces AppKit's, which shows only a total, lets the text show through beside it, and does not line up its rows. `SourceFind.swift` searches the source; WebKit searches the preview. WebKit does not tell how many matches there are, so `FindMatches.swift` counts them by the same rules, and tests compare the two. The page only corrects the scroll position when a match lies where nothing has been measured yet.
 
 ## Releasing
 
@@ -142,7 +142,7 @@ The guide lists only the limits that people are likely to meet. This is the long
 - Printed tables do not repeat their header row on the next page. Sting would have to work out the page breaks itself.
 - Typing in a line of several hundred KB (minified JSON, inline images) is slow, because TextKit lays out the whole line again.
 - A single huge block, such as a 1 MB table, takes half a second or more to refresh in the preview, because whole blocks are replaced. Typing stays fast.
-- Find in the preview ignores accents, and its options apply only on Return. WebKit offers no setting for accents.
+- Find in the preview ignores accents. WebKit offers no setting for accents.
 
 **By design**
 

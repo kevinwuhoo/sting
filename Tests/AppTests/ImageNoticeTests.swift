@@ -76,7 +76,7 @@ import Testing
         let pane = h.controller.previewPane, window = h.controller.window!, strip = try #require(notice(h))
         func isStacked(_ step: String) {
             window.layoutIfNeeded()
-            let bar = pane.isFindBarVisible ? pane.findBarView!.frame.height : 0
+            let bar = pane.isFindBarVisible ? pane.findBar!.frame.height : 0
             #expect(strip.frame == NSRect(x: 0, y: pane.bounds.height - bar - 30, width: pane.bounds.width, height: 30), "\(step)")
             #expect(h.preview.frame == NSRect(x: 0, y: 0, width: pane.bounds.width, height: strip.frame.minY), "\(step)")
             #expect(strip.convert(strip.closeButton.bounds, from: strip.closeButton).maxX <= strip.bounds.width, "\(step)")

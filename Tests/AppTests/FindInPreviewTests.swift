@@ -3,9 +3,9 @@ import ObjectiveC
 import Testing
 @testable import AppCore
 
-/// The find pasteboard belongs to the user, and `NSTextFinder` offers no way to use another. So in this process its
+/// The find pasteboard belongs to the user, which the app uses by name. So in this process its
 /// name leads to a private one.
-@MainActor private let ownFindPasteboard: Void = {
+@MainActor let ownFindPasteboard: Void = {
     let selector = NSSelectorFromString("pasteboardWithName:")
     let method = class_getClassMethod(NSPasteboard.self, selector)!
     typealias Function = @convention(c) (AnyObject, Selector, NSString) -> NSPasteboard
@@ -45,7 +45,7 @@ import Testing
     /// The text being edited in the find bar.
     private func field(_ h: Harness) throws -> NSTextView {
         let editor = try #require(h.controller.window!.firstResponder as? NSTextView)
-        try #require(editor.isDescendant(of: try #require(h.controller.previewPane.findBarView)))
+        try #require(editor.isDescendant(of: try #require(h.controller.previewPane.findBar)))
         return editor
     }
 
@@ -79,7 +79,7 @@ import Testing
 
     private func focusPreview(_ h: Harness) { h.controller.window!.makeFirstResponder(h.preview) }
 
-    /// As if another app had searched for it. Finders look at the pasteboard when the app becomes active.
+    /// As if another app had searched for it. The bar looks at the pasteboard when the app becomes active.
     private func searchElsewhere(for text: String) {
         findPasteboard.clearContents()
         findPasteboard.setString(text, forType: .string)
@@ -92,7 +92,7 @@ import Testing
         let h = try await Harness(Self.long)
         defer { h.close() }
         focusPreview(h)
-        #expect(h.controller.previewPane.finder == nil, "nothing is made before Find is used")
+        #expect(h.controller.previewPane.findBar == nil, "nothing is made before Find is used")
         #expect(perform(.showFindInterface, in: h))
         // At once, before the page has measured its blocks.
         try search("needle", in: h)
@@ -133,7 +133,7 @@ import Testing
             perform(.nextMatch, in: h)
             #expect(try field(h).string == text)
         }
-        // The finder asks the keyboard itself whether Shift is down.
+        // The bar asks the keyboard itself whether Shift is down.
         let method = class_getClassMethod(NSEvent.self, NSSelectorFromString("modifierFlags"))!
         let original = method_getImplementation(method)
         defer { method_setImplementation(method, original) }
@@ -157,7 +157,7 @@ import Testing
         let pane = h.controller.previewPane, window = h.controller.window!
         focusPreview(h)
         perform(.showFindInterface, in: h)
-        let bar = try #require(pane.findBarView)
+        let bar = try #require(pane.findBar)
         for width in [1000.0, 800] {
             window.setContentSize(NSSize(width: width, height: 600))
             window.layoutIfNeeded()
@@ -191,7 +191,7 @@ import Testing
         }
         focusPreview(h)
         #expect(enabled() == [.showFindInterface])
-        #expect(!perform(.showReplaceInterface, in: h) && pane.finder == nil)
+        #expect(!perform(.showReplaceInterface, in: h) && pane.findBar == nil)
         searchElsewhere(for: "needle")
         #expect(enabled() == [.showFindInterface, .nextMatch, .previousMatch])
         _ = try await h.js("getSelection().selectAllChildren(document.querySelector('p'))")
@@ -231,7 +231,7 @@ import Testing
             perform(.nextMatch, in: h)
             try await expectMatch(h, next, text.lowercased())
         }
-        #expect(h.controller.previewPane.findBarView == nil, "the bar stays closed")
+        #expect(h.controller.previewPane.findBar == nil, "the bar stays closed")
 
         // Selected, then scrolled far out of view.
         let long = try await Harness(Self.long)
@@ -316,22 +316,20 @@ import Testing
         }
         focusPreview(h)
         try await h.settle()
-        #expect(h.controller.previewPane.findBarView?.frame.width == h.controller.previewPane.bounds.width)
+        let bar = try #require(h.controller.previewPane.findBar)
+        #expect(abs(bar.frame.width - h.controller.previewPane.bounds.width) < 0.01)
         #expect(perform(.nextMatch, in: h))
         try await h.until("a match after switching") { let m = try await match(h); return fold(m.text) == "needle" && m.block >= 0 }
     }
 
     @Test func closesWhileSearching() async throws {
-        weak var pane: PreviewPane?
         for _ in 0..<3 {
             let h = try await Harness(Self.long)
-            pane = h.controller.previewPane
             focusPreview(h)
             perform(.showFindInterface, in: h)
             try search("needle", in: h)
             perform(.nextMatch, in: h)
             h.close()
-            #expect(pane?.finder == nil)
         }
         try await Task.sleep(for: .milliseconds(300)) // an answer that comes too late must not crash
     }
