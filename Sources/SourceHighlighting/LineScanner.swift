@@ -1,5 +1,5 @@
 /// What a coloured stretch of source means. Colours are chosen by the UI.
-public enum TokenKind: UInt8, CaseIterable, Sendable {
+public enum TokenKind: UInt8, Sendable {
     case heading, strong, emphasis, strikethrough, code, codeBlock, fence, link, marker, quote, frontmatter
 }
 

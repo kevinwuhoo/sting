@@ -1,5 +1,5 @@
 import AppKit
-import SourceHighlighting
+import SourceEditing
 
 /// The bar over the table that the caret is in, with every table command as a button.
 final class TableBar: FloatingBar {

@@ -1,7 +1,8 @@
 import Foundation
 import SourceHighlighting
 
-enum TableCommand: Int, CaseIterable {
+/// What the table bar, Format > Table and a right-click in a table can do.
+public enum TableCommand: Int, CaseIterable, Sendable {
     case headerRow
     case insertRowAbove, insertRowBelow, insertColumnLeft, insertColumnRight
     case moveRowUp, moveRowDown, moveColumnLeft, moveColumnRight
@@ -81,7 +82,7 @@ extension Table {
 
 extension Draft {
     /// The lines of the table that the line is in, from its head to its last row.
-    func tableLines(around line: Int) -> ClosedRange<Int>? {
+    public func tableLines(around line: Int) -> ClosedRange<Int>? {
         guard line < index.count, index.isProse(line) else { return nil }
         let depth = head(line).depth
         // The first head in this block: further down, a line of dashes is just a row.
@@ -203,7 +204,7 @@ extension Draft {
     // MARK: Keys
 
     /// Tab and Shift-Tab: the next cell or the one before. After the last one comes a new row.
-    func nextCell(backward: Bool) -> TextChange? {
+    public func nextCell(backward: Bool) -> TextChange? {
         guard selections.count == 1, selections[0].start.line == selections[0].end.line, let (found, place) = selectedTable() else { return nil }
         var table = found
         let count = table.alignments.count
@@ -216,7 +217,7 @@ extension Draft {
     }
 
     /// Return: the cell below. In an empty last row, it takes that row away and leaves the table.
-    func cellBelow() -> TextChange? {
+    public func cellBelow() -> TextChange? {
         guard selections.count == 1, selections[0].start.line == selections[0].end.line, let (found, place) = selectedTable() else { return nil }
         var table = found
         let row = place.rows?.lowerBound ?? 0, line = selections[0].start.line
@@ -240,7 +241,7 @@ extension Draft {
     // MARK: Commands
 
     /// What can be done where the selection is, and how many rows and columns it covers. Nil outside of tables.
-    func tableCommands() -> (commands: Set<TableCommand>, rows: Int, columns: Int)? {
+    public func tableCommands() -> (commands: Set<TableCommand>, rows: Int, columns: Int)? {
         guard let (table, place) = selectedTable() else { return nil }
         var commands = Set(TableCommand.allCases)
         // A table has exactly one head, at its top.
@@ -255,7 +256,7 @@ extension Draft {
         return (commands, rows.count, columns.count)
     }
 
-    func applying(_ command: TableCommand) -> TextChange? {
+    public func applying(_ command: TableCommand) -> TextChange? {
         guard tableCommands()?.commands.contains(command) == true, let (found, place) = selectedTable() else { return nil }
         var table = found
         let rows = place.rows ?? 0...0, columns = place.columns, count = table.alignments.count
@@ -352,10 +353,10 @@ extension Draft {
     }
 
     /// Whether the table around the selection has anything in its head.
-    func tableHasHeader() -> Bool { selectedTable()?.table.hasHeader == true }
+    public func tableHasHeader() -> Bool { selectedTable()?.table.hasHeader == true }
 
     /// Which alignment command the selected columns already follow.
-    func activeAlignment() -> TableCommand? {
+    public func activeAlignment() -> TableCommand? {
         guard let (table, place) = selectedTable() else { return nil }
         let all = Set(place.columns.map { table.alignments[$0] })
         guard all.count == 1 else { return nil }
