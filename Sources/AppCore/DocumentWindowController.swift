@@ -85,6 +85,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         editor.documentUndoManager = undoManager
         editor.load(text)
         window.initialFirstResponder = editor.textView
+        editor.textView.onEscape = { [weak self] in self?.closeZoom() == true }
         editor.onEdit = { [weak self] in
             self?.pipeline?.textChanged(byUser: $0)
             if self?.layout == .editor { self?.updateOutline(afterPause: true) }
@@ -126,7 +127,14 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             self?.updateOutline()
         }
         sync.onMove = { [weak self] in self?.highlightSection() }
-        pipeline.onReload = { [weak sync] in sync?.pageWillReload() }
+        pipeline.onReload = { [weak self, weak sync] in
+            sync?.pageWillReload()
+            if self?.pipeline?.allowsRemoteImages == true { self?.previewPane.stopOfferingImages() }
+        }
+        preview.onBlockedImage = { [weak self] in
+            guard let self, self.pipeline?.allowsRemoteImages == false else { return } // the last page may still report one
+            previewPane.offerImages { [weak self] in self?.pipeline?.allowsRemoteImages = true }
+        }
         self.preview = preview
         self.sync = sync
         self.pipeline = pipeline
@@ -192,6 +200,13 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     /// Reached when neither pane has the focus, but the table of contents, for example.
     @objc func performFindPanelAction(_ sender: Any?) {
         if layout == .preview { previewPane.performFindPanelAction(sender) }
+    }
+
+    /// For Escape in the source. In the preview the enlarged diagram takes it itself.
+    private func closeZoom() -> Bool {
+        guard let preview, preview.isZoomed else { return false }
+        preview.closeZoom()
+        return true
     }
 
     public func validateMenuItem(_ item: NSMenuItem) -> Bool {
@@ -295,6 +310,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     private func jump(toLine line: Int) {
         // Typing goes on from there. While an input method is composing, that would end it.
         if !editor.isComposing { editor.textView.setSelectedRange(NSRange(location: editor.index.start(of: line), length: 0)) }
+        preview?.closeZoom()
         sync?.jump(to: line)
     }
 
