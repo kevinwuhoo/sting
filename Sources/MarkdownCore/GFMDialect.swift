@@ -244,25 +244,24 @@ public struct GFMDialect: Dialect {
                 default: false
                 }
             }
-            var node = top, quotes = 0
+            var node = top
             while true {
                 let type = cmark_node_get_type(node)
-                if type == CMARK_NODE_ITEM, cmark_node_get_syntax_extension(node) != nil || (quotes > 0 && Self.startsWithBracket(node)) { addTaskBox(to: node, from: start) }
+                if type == CMARK_NODE_ITEM, cmark_node_get_syntax_extension(node) != nil || Self.startsWithBracket(node) { addTaskBox(to: node, from: start) }
                 if canHoldTasks(node), let child = cmark_node_first_child(node) {
-                    if type == CMARK_NODE_BLOCK_QUOTE { quotes += 1 }
                     node = child
                     continue
                 }
                 while node != top, cmark_node_next(node) == nil {
                     node = cmark_node_parent(node)
-                    if cmark_node_get_type(node) == CMARK_NODE_BLOCK_QUOTE { quotes -= 1 }
                 }
                 if node == top { return }
                 node = cmark_node_next(node)
             }
         }
 
-        /// cmark sees no tasks in quotes, where GitHub does, and leaves "[ ]" at the start of their text.
+        /// cmark sees no tasks in quotes or right after another list marker, where GitHub does, and leaves "[ ]" at the
+        /// start of their text.
         private static func startsWithBracket(_ item: Node) -> Bool {
             guard let paragraph = cmark_node_first_child(item), cmark_node_get_type(paragraph) == CMARK_NODE_PARAGRAPH,
                   let text = cmark_node_first_child(paragraph), cmark_node_get_type(text) == CMARK_NODE_TEXT, let s = cmark_node_get_literal(text) else { return false }
@@ -277,7 +276,7 @@ public struct GFMDialect: Dialect {
             guard let isTicked = TaskBox.state(in: text, at: column), let box = cmark_node_new(CMARK_NODE_CUSTOM_INLINE) else { return }
             cmark_node_set_on_enter(box, TaskBox.html(line: line - start, column: column, isTicked: isTicked))
             var paragraph = cmark_node_first_child(item)
-            if cmark_node_get_syntax_extension(item) == nil, let text = cmark_node_first_child(paragraph) { // in a quote
+            if cmark_node_get_syntax_extension(item) == nil, let text = cmark_node_first_child(paragraph) { // cmark saw no task
                 cmark_node_set_literal(text, String(cString: cmark_node_get_literal(text)).dropFirst(3).trimmingPrefix { $0 == " " || $0 == "\t" }.description)
                 if part?.mayUseDefinitions == true { part?.dependsOnRest = true } // "[x]" could name one
             }
