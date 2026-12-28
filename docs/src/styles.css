@@ -196,6 +196,20 @@
 	font-weight: 750;
 	letter-spacing: -0.015em;
 }
+.download-link {
+	border-radius: 0.5rem;
+	padding: 0.375rem 0.75rem;
+	background: var(--tint-strong);
+	color: var(--sl-color-white);
+	font-size: var(--sl-text-sm);
+	font-weight: 650;
+	text-decoration: none;
+}
+.download-link:hover {
+	background: var(--sl-color-accent-low);
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
 /* The menu button matches the search button beside it. */
 .sl-menu-button,
 .sl-menu-button:has(~ :popover-open),
@@ -514,16 +528,16 @@ site-search dialog input:focus-visible {
  * right of their middle. --dusk-shift moves them left on narrow screens so that the sword stays in view.
  */
 :root {
-	--dusk-height: 38rem;
+	--dusk-height: 41rem;
 	--dusk-overlap: 2.25rem;
-	--dusk-scale: 0.68;
-	--dusk-shift: 7.5rem;
+	--dusk-scale: 0.73;
+	--dusk-shift: 8.25rem;
 }
 @media (min-width: 50rem) {
 	:root {
-		--dusk-height: 41.5rem;
+		--dusk-height: 44.5rem;
 		--dusk-overlap: 3rem;
-		--dusk-scale: 0.78;
+		--dusk-scale: 0.8;
 		--dusk-shift: 7rem;
 	}
 }
@@ -587,14 +601,6 @@ site-search dialog input:focus-visible {
 	padding: 1rem 0 0;
 	--focus: #ffffff;
 }
-.dusk + .hero .stack {
-	gap: 1.5rem;
-	text-align: start;
-}
-.dusk + .hero .copy {
-	align-items: flex-start;
-	gap: 1rem;
-}
 .dusk + .hero h1 {
 	color: #fff;
 	font-size: clamp(3.25rem, 2rem + 4vw, 5rem);
@@ -604,13 +610,23 @@ site-search dialog input:focus-visible {
 }
 .dusk + .hero .tagline {
 	max-width: 27ch; /* two lines in every browser */
+	margin-top: 1rem;
 	color: #f3edff;
 	font-size: 1.25rem;
 	line-height: 1.45;
 }
 .dusk + .hero .actions {
-	justify-content: flex-start;
+	display: flex;
+	flex-wrap: wrap;
 	gap: 0.75rem 1.5rem;
+	margin-top: 1.5rem;
+}
+.dusk + .hero .needs {
+	max-width: 40ch;
+	margin-top: 1rem;
+	color: #f3edff;
+	font-size: 0.875rem;
+	line-height: 1.5;
 }
 .dusk + .hero .sl-link-button {
 	border-radius: 0.5rem;
@@ -659,7 +675,7 @@ site-search dialog input:focus-visible {
 	.dusk + .hero {
 		height: auto;
 	}
-	.dusk + .hero :is(h1, .tagline) {
+	.dusk + .hero :is(h1, .tagline, .needs) {
 		color: #000;
 	}
 }
