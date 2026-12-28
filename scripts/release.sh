@@ -1,7 +1,8 @@
 #!/bin/bash
 # Publishes a version of Sting on GitHub, where installed copies find it. Usage: scripts/release.sh 1.1.0
 # GitHub runs this when a version tag is pushed (.github/workflows/release.yml). The README explains the setup.
-# It also works on a Mac that has the keys in its keychain. With --dry-run, it stops before publishing.
+# It also works on a Mac that has the keys in its keychain. With --dry-run, it stops before notarizing,
+# and with --no-publish, before publishing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repository=kevinwuhoo/sting
@@ -10,8 +11,9 @@ app=build/Sting.app
 fail() { echo "$1" >&2; exit 1; }
 
 version="${1:-}"
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "usage: $0 <version> [--dry-run]"
-if [[ "${2:-}" != --dry-run ]]; then
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "usage: $0 <version> [--dry-run|--no-publish]"
+case "${2:-}" in ""|--dry-run|--no-publish) ;; *) fail "Unknown option: $2" ;; esac
+if [[ -z "${2:-}" ]]; then
   [[ "$(git rev-parse HEAD)" == "$(git rev-parse -q --verify "refs/tags/$version^{commit}")" ]] || fail "Check out the tag $version first."
 fi
 git diff --quiet HEAD || fail "Commit your changes first."
@@ -47,6 +49,7 @@ xcrun notarytool submit "$zip" "${notary[@]}" --wait
 xcrun stapler staple "$app" # fails if Apple did not accept it
 spctl --assess --type execute --verbose "$app"
 make_feed # again, now with Apple's ticket in the app
+if [[ "${2:-}" == --no-publish ]]; then echo "Notarized but not published: $zip"; exit; fi
 
 # The release becomes public only when both files are there.
 gh release create "$version" "$zip" "$folder/appcast.xml" --repo "$repository" --verify-tag --latest --title "Sting $version" --generate-notes

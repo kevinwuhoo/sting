@@ -72,6 +72,8 @@ GitHub then runs `scripts/release.sh`, which builds, signs, notarizes and publis
 
 Installed copies read `appcast.xml` from the latest GitHub release, so the repository has to be public. Drafts and prereleases do not count as the latest.
 
+To test the keys on GitHub, push a tag such as `1.1.0-test`. It does everything except publish. Delete the tag afterwards.
+
 **Sparkle is loaded, not linked.** `Updater.swift` loads it five seconds after launch, or when one of its menu items is chosen, so launch does not pay for it. An app built without `--release` has no Sparkle and no update menu items.
 
 **Setup, once.** The GitHub environment `release` accepts only version tags and holds these secrets:
@@ -85,7 +87,7 @@ Installed copies read `appcast.xml` from the latest GitHub release, so the repos
 
 Keep a backup of the Sparkle key. Its public half is `update_key` in `scripts/build-app.sh`.
 
-To release from a Mac instead, have the certificate and the Sparkle key in the keychain, run `xcrun notarytool store-credentials sting` once, and then `scripts/release.sh 1.1.0` with the tag checked out. `--dry-run` stops before notarizing.
+To release from a Mac instead, have the certificate and the Sparkle key in the keychain, run `xcrun notarytool store-credentials sting` once, and then `scripts/release.sh 1.1.0` with the tag checked out. `--dry-run` stops before notarizing, and `--no-publish` stops before publishing.
 
 ## Comparing editors
 
