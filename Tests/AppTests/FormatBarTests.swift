@@ -481,6 +481,7 @@ import Testing
         ("> **a\n> ‹b›**", .bold, "> **a**\n> ‹b›", "> **a**\n> **‹b›**"), ("- **a\n  ‹b›**\n- c", .bold, "- **a**\n  ‹b›\n- c", nil), ("> **a\n‹b›**", .bold, "> **a**\n‹b›", nil),
         ("1. x\n\n   *a\n   ‹b›*", .italic, "1. x\n\n   *a*\n   ‹b›", nil), ("- > **a\n  > ‹b›**", .bold, "- > **a**\n  > ‹b›", nil), ("- [ ] **a\n‹b›**", .bold, "- [ ] **a**\n‹b›", nil),
         ("a\n**b\n2. ‹c›**", .bold, "a\n**b\n2.** ‹c›", nil), ("**a\nb ‹c›**\n===", .bold, "**a\nb** ‹c›\n===", nil),
+        ("- ‹a\n  ===\n  c›", .bold, "- **‹a**\n  ===\n  **c›**", "- ‹a\n  ===\n  c›"), ("> - ‹a\n>   --›", .italic, "> - *‹a*\n>   --›", "> - ‹a\n>   --›"),
         // Never from one paragraph, item, heading or cell to the next.
         ("**a\n\n‹b›**", .bold, "**a\n\n**‹b›****", nil), ("- **a\n- ‹b›** c", .italic, "- **a\n- *‹b›*** c", nil), ("‹a\nb\n\n# c\nd›", .bold, "**‹a**\n**b**\n\n# **c**\n**d›**", "‹a\nb\n\n# c\nd›"),
         ("| **a | ‹b›** |\n|---|---|", .italic, "| **a | *‹b›*** |\n|---|---|", nil),
@@ -488,7 +489,7 @@ import Testing
         // Code, links and tags
         ("`a\nb ‹c›`", .code, "`a\nb` ‹c›", nil), ("`a\n‹b›`", .bold, "**‹`a\nb`›**", "‹`a\nb`›"), ("‹a\nb›", .code, "`‹a`\n`b›`", "‹a\nb›"), ("a\n`\n‹b›\n`", .code, "a\n‹b›", nil), ("- `\n  ‹b›`", .code, "- `\n  ‹b›`", nil),
         ("[a\n‹b›](u)", .link, "‹a\nb›", nil), ("[‹a›](u\n\"t\") b", .link, "‹a›\n b", nil), ("[a\n‹b›](u)", .bold, "[a\n**‹b›**](u)", "[a\n‹b›](u)"), ("‹[a\nb](u)›", .bold, "**‹[a\nb](u)›**", "‹[a\nb](u)›"),
-        ("‹a\nb›", .link, "[‹a]()\n[b›]()", nil), ("a\n<b title=\"*\">‹b* c›", .italic, "a\n<b title=\"*\">_‹b* c›_", nil), ("a[^1]\n‹b›[^1]", .bold, "a[^1]\n**‹b›**[^1]", "a[^1]\n‹b›[^1]"),
+        ("‹a\nb›", .link, "[‹a]()\n[b›]()", nil), ("a\n\\![‹b›](u)", .link, "a\n\\!‹b›", nil), ("a\n<b title=\"*\">‹b* c›", .italic, "a\n<b title=\"*\">_‹b* c›_", nil), ("a[^1]\n‹b›[^1]", .bold, "a[^1]\n**‹b›**[^1]", "a[^1]\n‹b›[^1]"),
         // Not where a line would become something else
         ("`a\n``\nb` ‹c›", .code, "`a\n``\nb` ‹c›", nil), ("a\n`‹---›`", .code, "a\n`‹---›`", nil), ("a\n**‹===›**", .bold, "a\n**‹===›**", nil),
     ] as [(String, Format, String, String?)]) func formattingGoesOnOverLineBreaks(marked: String, format: Format, want: String, again: String?) {

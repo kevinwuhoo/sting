@@ -212,6 +212,8 @@ extension Draft {
             if case .paragraph(let start) = start, u[start...].starts(with: [91, 33]), case let text = String(decoding: u[start...], as: UTF16.self).trimmingCharacters(in: .whitespaces).uppercased(),
                Format.callouts.contains(where: { text == "[!\($0.mark)]" }) { finish(); continue }
             switch start {
+            // `blocks` does not see every underlined heading either, such as one in a list item.
+            case .more(let start, _) where [[61], [45]].contains(Set(u[u.trimmed(start..<u.count)])): finish()
             case .more(let start, _): current?.starts.append(start)
             case .paragraph(let start): finish(); current = Paragraph(first: line, starts: [start], isCut: isCut && line == top)
             case .heading(let start): finish(); current = Paragraph(first: line, starts: [start]); finish()

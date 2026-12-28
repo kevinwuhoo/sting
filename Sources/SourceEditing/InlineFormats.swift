@@ -144,7 +144,7 @@ struct InlineSpan: Equatable {
                 spans.append(InlineSpan(kind: .verbatim, open: i..<i + 2, close: end..<end + 1))
                 i = end + 1
             case 91:
-                brackets.append((i, runs.count, i > 0 && u[i - 1] == 33, true))
+                brackets.append((i, runs.count, i > 0 && u[i - 1] == 33 && !Prose.endsInBackslash(u[..<(i - 1)]), true))
                 i += 1
             case 93:
                 guard let open = brackets.popLast(), open.isActive, i + 1 < u.count, u[i + 1] == 40, let end = destinationEnd(i + 1) else { i += 1; continue }
