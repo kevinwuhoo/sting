@@ -73,6 +73,14 @@ See [all keyboard shortcuts](/reference/keyboard-shortcuts/).
 
 If you add an item in the middle of a numbered list, the numbers below it stay the same in the source. The preview still counts correctly.
 
+## Code blocks
+
+In a code block, **Tab** moves the cursor to the next indentation step. With text selected, it indents every line the selection touches. **Shift-Tab** moves the line, or all selected lines, back one step.
+
+Sting indents the way the block already does, with tabs or with 2 to 4 spaces, and starts with 4 spaces. The lines with the fences (`` ``` ``) don't move, and Shift-Tab never moves code out of its block.
+
+If you select several lines of ordinary text, or a mix of text and code, **Tab** leaves them as they are.
+
 ## Brackets, quotes and marks
 
 - With text selected, typing `*`, `_`, `` ` ``, `~`, `(` or `"` wraps the selection. `[` makes [a link](#links).

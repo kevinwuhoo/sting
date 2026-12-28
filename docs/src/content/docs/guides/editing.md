@@ -1,6 +1,6 @@
 ---
 title: Editing and preview
-description: Switch layouts, change the text size, move around with the table of contents, sync scrolling, and find text.
+description: Switch layouts, change the text size, move around with the table of contents, sync scrolling, move lines, and find text.
 ---
 
 ## Choose a layout
@@ -34,6 +34,19 @@ If you leave the table of contents open, it's also open in documents you open la
 ## Scroll both panes together
 
 The panes scroll together, whichever one you scroll. To scroll them separately, turn off **View > Sync Scrolling**. This applies only to the document you're in, and it's on again in the next one you open. The table of contents still moves both panes.
+
+## Move lines
+
+In the source, press **⌃⌘↑** or **⌃⌘↓** to move the line you're on, or all the lines you've selected. Hold the keys to keep going. The commands are also in the **Edit** menu.
+
+What belongs together moves together:
+
+- **List items** take everything inside them along and move past the next item of the same list. If the numbers of a list count up, they still do afterwards. To move a list past other text, select the whole list.
+- **Code blocks** move as a whole when you're on a line with a fence (`` ``` ``). Inside the block, lines move only within it.
+- **Table rows** move below the header row. To move the table, select all of it.
+- **Quotes** move as a whole when all of their lines are selected. Otherwise lines stay in their quote.
+
+Other lines go past a list, table, quote or code block in one step, so they never end up inside it. If needed, Sting adds an empty line to keep them apart. Frontmatter never moves. When the lines can't go any further, the commands are dimmed.
 
 ## Find and replace
 

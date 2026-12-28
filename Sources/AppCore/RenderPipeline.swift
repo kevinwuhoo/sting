@@ -236,7 +236,9 @@ import os
     private func update(_ splice: BlockSplice, from count: Int, to document: RenderedDocument) async throws {
         let caret = followsCaret ? editor?.visibleCaretLine.flatMap { document.position(forLine: Double($0)) } : nil
         followsCaret = false
-        try await preview.apply(splice, toBlockCount: count, revealing: caret)
+        // A document that opens further down stays hidden until it is there.
+        let opening = preview.alphaValue == 0 ? editor?.heldLine.flatMap { $0 > 0 ? document.position(forLine: $0) : nil } : nil
+        try await preview.apply(splice, toBlockCount: count, revealing: caret, openingAt: opening)
     }
 
     private func didShow(_ target: Int) {

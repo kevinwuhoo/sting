@@ -15,6 +15,7 @@ Sting helps with the Markdown you type:
 - [Brackets, quotes and marks](/guides/formatting/#brackets-quotes-and-marks) get their closing half, or wrap the text you've selected.
 - Pasting an address over selected text makes it [a link](/guides/formatting/#links).
 - **Tab** and **Return** move between the cells of [a table](/guides/tables/).
+- **Tab** and **Shift-Tab** indent the lines of a code block.
 
 **When it's off,** these keys do only what they do in any text editor. The **Format** menu and its shortcuts still work.
 
