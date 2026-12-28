@@ -447,8 +447,8 @@ extension Draft {
     /// headings cannot become another kind of block, because a mark at the start of a line would break them.
     /// Nil when there is nothing to format.
     public func activeFormats() -> (formats: Set<Format>, available: Set<Format>)? {
-        let segments = segments(), callouts = Format.callouts.map(\.format)
-        guard !segments.isEmpty else {
+        let passages = passages(), callouts = Format.callouts.map(\.format)
+        guard !passages.isEmpty else {
             guard selections.contains(where: { !$0.isCaret }) else { return nil }
             let runs = selections.map(lines).map(withoutBlankEdges)
             // Text in a fenced block has no other formats.
@@ -458,9 +458,11 @@ extension Draft {
             return ([kind], Set([.quote, .codeBlock] + callouts))
         }
         var active: Set<Format> = []
+        // Of a paragraph too long to read, nothing is known.
+        let read = passages.contains(where: \.paragraph.isCut) ? [] : passages.map { (prose: prose($0.paragraph), range: $0.range) }
         for (format, kind) in [(Format.bold, InlineSpan.Kind.strong), (.italic, .emphasis), (.strikethrough, .strikethrough), (.code, .code)]
-        where segments.allSatisfy({ isFormatted($0, kind) }) { active.insert(format) }
-        if !segments.allSatisfy({ links($0).isEmpty }) { active.insert(.link) }
+        where !read.isEmpty && read.allSatisfy({ $0.prose.isFormatted($0.range, kind) }) { active.insert(format) }
+        if !read.allSatisfy({ $0.prose.links(at: $0.range).isEmpty }) { active.insert(.link) }
         let lines = itemStarts
         if !lines.isEmpty, lines.allSatisfy({ head($0).depth > 0 }) {
             let kinds = Set(quoteTops(lines).map(callout))
@@ -478,7 +480,7 @@ extension Draft {
             }
         })
         if canTurn, kinds.count == 1, let kind = kinds.first ?? nil { active.insert(kind) }
-        var available: Set<Format> = [.bold, .italic, .code, .strikethrough, .link]
+        var available: Set<Format> = read.isEmpty ? [] : [.bold, .italic, .code, .strikethrough, .link]
         if canTurn { available.formUnion([.body] + Format.headings + Format.lists) }
         if canTurn, let quotable = quotableLines {
             available.insert(.quote)

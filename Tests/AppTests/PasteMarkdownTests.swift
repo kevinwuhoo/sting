@@ -66,7 +66,7 @@ private let bold = "a <b>b</b>", list = "<ul><li>x<ul><li>y</ul><li>z</ul>", tab
     }
 
     @Test(arguments: [
-        ("```\n|\n```", bold), ("> ```\n> |\n> ```", bold), ("a\n\n    |b", bold), ("---\nt: |\n---\n", bold), ("`a|`", bold), ("$a|$", bold), ("$$\n|\n$$", bold), ("$$\na|\n$$", bold), ("```math\n|\n```", two),
+        ("```\n|\n```", bold), ("> ```\n> |\n> ```", bold), ("a\n\n    |b", bold), ("---\nt: |\n---\n", bold), ("`a|`", bold), ("`a\nb|`", bold), ("> [a](u\n> \"|\")", bold), ("$a|$", bold), ("$$\n|\n$$", bold), ("$$\na|\n$$", bold), ("```math\n|\n```", two),
         ("[a](|)", bold), ("<div>|", bold), ("<div>\n|\n</div>", bold), ("<div>\na|\n</div>", bold),
         ("|", "a"), ("|", "<pre><b>a</b></pre>"), ("|", ""),
     ])

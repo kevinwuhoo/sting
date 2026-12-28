@@ -479,7 +479,7 @@ private func outline(_ text: String) -> String {
         ("a|", "https://x.com", nil), ("‹a›", "x.com", nil), ("‹a›", "https://x.com and more", nil), ("‹a›", "https://", nil),
         ("‹a›", "javascript:alert(1)", nil), ("‹a\nb›", "https://x.com", nil), ("‹https://y.com›", "https://x.com", nil),
         ("[a](‹u›)", "https://x.com", nil), ("![a](‹u›)", "https://x.com", nil), ("[‹a›](u)", "https://x.com", nil),
-        ("[a]: ‹u›", "https://x.com", nil), ("<a href=\"‹u›\">b</a>", "https://x.com", nil), ("`a ‹b›`", "https://x.com", nil),
+        ("[a]: ‹u›", "https://x.com", nil), ("<a href=\"‹u›\">b</a>", "https://x.com", nil), ("`a ‹b›`", "https://x.com", nil), ("`a\n‹b›`", "https://x.com", nil), ("[a\n‹b›](u)", "https://x.com", nil), ("**a\n‹b›**", "https://x.com", "**a\n[b](https://x.com)|**"),
         ("```\n‹a›\n```", "https://x.com", nil), ("---\na: ‹b›\n---\n", "https://x.com", nil),
     ] as [(String, String, String?)])
     func pastingAnAddress(before: String, address: String, after: String?) {
@@ -584,12 +584,12 @@ private func outline(_ text: String) -> String {
     /// Commands must see the same formatting as the preview does.
     @Test func inlineFormattingIsReadAsGFMReadsIt() async {
         var r = Corpus.Random(seed: 3)
-        let pieces = ["*", "*", "**", "***", "_", "__", "~~", "~", "~", "`", "``", "a", "b", " ", "(", ".", "\\", "[a](", "[", "](u)", ")", "é"]
+        let pieces = ["*", "*", "**", "***", "_", "__", "~~", "~", "~", "`", "``", "a", "b", " ", "(", ".", "\\", "[a](", "[", "](u)", ")", "é", "\nx", "\nx", "<b t=\"*\">", "<c:_>", "<", " \"", "\"", ">", "'"]
         for _ in 0..<3_000 {
             await Task.yield() // other suites share the main thread
             let text = "x" + (0..<Int.random(in: 2...12, using: &r)).map { _ in pieces.randomElement(using: &r)! }.joined() + "x"
             let html = TextSnapshot(copying: text as NSString).withUTF8(GFMDialect().render).blocks.map(\.html).joined()
-            let found = InlineSpan.find(in: Units(text), from: 0), bold = found.filter { $0.kind == .strong }
+            let found = InlineSpan.find(in: Units(text.replacing("\n", with: " "))), bold = found.filter { $0.kind == .strong }
             if bold.contains(where: { b in bold.contains { $0.content.contains(b.all) } }) { continue } // cmark-gfm renders bold inside bold as one
             for (kind, tag) in [(InlineSpan.Kind.strong, "<strong>"), (.emphasis, "<em>"), (.strikethrough, "<del>"), (.code, "<code>"), (.link, "<a ")] {
                 #expect(found.count { $0.kind == kind } == html.components(separatedBy: tag).count - 1, "\(kind) in \(text): \(html)")
@@ -620,7 +620,8 @@ private func outline(_ text: String) -> String {
 
     /// The same with only a caret, at every place in the text.
     @Test func caretsAmongMarksLeaveNoneBehind() async {
-        for text in ["**b** one", "two ***x***", "(p)**a *b***i*~~s~~", "**(b)** ~~a *b*~~", "``a`` **`b`** c", "[**b**](u) ***日本***", "- __b__ *a **b***"] {
+        for text in ["**b** one", "two ***x***", "(p)**a *b***i*~~s~~", "**(b)** ~~a *b*~~", "``a`` **`b`** c", "[**b**](u) ***日本***", "- __b__ *a **b***",
+                     "a **b\nc** d", "> `a\n> b` *c\nd*", "- *a\n  **b***\\\n  ~~c~~", "[a\nb](u\n\"t\") **c**"] {
             for at in 0...text.utf16.count {
                 for format in [Format.bold, .italic, .strikethrough] {
                     let e = Editor(text)

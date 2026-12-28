@@ -79,9 +79,6 @@ public struct Draft {
         }
     }
 
-    /// Puts a line back as it was read earlier. Selections stay where they are.
-    mutating func restore(_ line: Int, to units: Units) { changed[line] = units }
-
     /// Takes a line out together with its newline. It can still be read.
     mutating func remove(_ line: Int) { removed.insert(line) }
 
