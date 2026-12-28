@@ -8,3 +8,4 @@ description: Where Sting slows down or behaves unexpectedly.
 - **Bold across lines:** the Format menu works line by line. Using it on bold or other formatted text that continues on the next line can leave extra marks. **⌘Z** removes them.
 - **Quotes inside lists:** typing help, including the `/` menu, doesn't always recognize them.
 - **Printed tables:** when a table continues on the next page, its header row isn't repeated there.
+- **Moving lines:** HTML blocks are not kept together, so a line can end up inside one. A code block that starts on the same line as its list marker may not move along with its item.

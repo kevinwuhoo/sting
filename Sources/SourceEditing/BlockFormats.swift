@@ -345,20 +345,23 @@ extension Draft {
     }
 
     /// Where the text starts in the list item that holds a line with this column. Zero outside of lists.
-    func itemColumn(above line: Int, depth: Int, column: Int) -> Int {
+    func itemColumn(above line: Int, depth: Int, column: Int) -> Int { item(above: line, depth: depth, column: column)?.column ?? 0 }
+
+    /// That item's first line, and where its text starts.
+    func item(above line: Int, depth: Int, column: Int) -> (line: Int, column: Int)? {
         var limit = column, above = line - 1
         while limit > 1, above >= max(index.frontmatterLineCount, line - 1_000) {
             defer { above -= 1 }
             guard index.isProse(above) else { continue }
             let h = head(above, depth: depth)
-            guard h.depth == depth else { return 0 }
+            guard h.depth == depth else { return nil }
             if h.isBlank { continue }
             // An item without text ends at an empty line.
             let isEmpty = h.marker != nil && units(above)[h.gapEnd...].allSatisfy(\.isBlank) && above + 1 < index.count && head(above + 1).isBlank
-            if h.marker != nil, h.contentColumn <= limit, !isEmpty { return h.contentColumn }
+            if h.marker != nil, h.contentColumn <= limit, !isEmpty { return (above, h.contentColumn) }
             if h.marker != nil || h.startsBlock || above == 0 || head(above - 1, depth: depth).isBlank { limit = min(limit, h.column) }
         }
-        return 0
+        return nil
     }
 
     private mutating func removeFences(_ fence: Fence) {
