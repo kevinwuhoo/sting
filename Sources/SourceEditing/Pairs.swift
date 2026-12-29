@@ -93,7 +93,7 @@ extension Draft {
 
     private func wrapping(_ c: UInt16) -> TextChange? {
         guard let closer = Self.closers[c] else { return nil }
-        var draft = self, segments = segments(asTyped: true)
+        var draft = self, segments = segments()
         guard !segments.isEmpty else { return nil }
         if c != closer || c == 34 { // brackets and quotes go around the whole selection, the others around each line
             for i in selections.indices.reversed() {

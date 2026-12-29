@@ -175,7 +175,7 @@ extension SourceTextView {
     /// Long enough that a third click does not make it flicker.
     static let barDelay = 0.2
     /// Reading the formatting of more text than this is not worth the wait, and nobody formats that much at once.
-    private static let barLimit = 10_000
+    private static let barLimit = 100_000
 
     var isBarVisible: Bool { formatBar?.isHidden == false }
 

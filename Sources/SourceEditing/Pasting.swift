@@ -47,12 +47,10 @@ extension Draft {
 
     private func takesMarkdown(_ s: Selection) -> Bool {
         guard [s.start.line, s.end.line].allSatisfy({ index.isProse($0) && !isInnerCode($0) }), !isInFormula(s.start) else { return false }
-        let html = blocks().html // which goes on until an empty line
+        let blocks = blocks(), html = blocks.html // which goes on until an empty line
         if html.contains(s.start.line) || (head(s.start.line).isBlank && html.contains(s.start.line - 1)) { return false }
-        return !InlineSpan.find(in: units(s.start.line), from: head(s.start.line).body).contains { span in
-            span.all.lowerBound < s.start.offset && s.start.offset < span.all.upperBound
-                && (span.kind == .code || (span.kind == .link || span.kind == .image) && span.close.contains(s.start.offset - 1))
-        }
+        guard let (span, at) = span(at: s.start, blocks, where: { [.code, .link, .image].contains($0) }) else { return true }
+        return span.kind != .code && !span.close.contains(at - 1)
     }
 
     /// References to images, side by side in one line so that they fit into a list item or a table cell.
@@ -61,9 +59,10 @@ extension Draft {
         guard selections.count == 1, var s = selections.first else { return nil }
         let line = s.start.line, u = units(line), h = head(line)
         var gap = ""
-        if s.end.line == line, let image = InlineSpan.find(in: u, from: h.body).first(where: { $0.kind == .image && $0.all.lowerBound < s.start.offset && s.end.offset < $0.all.upperBound }) {
+        if s.end.line == line, let (image, at) = span(at: s.start, blocks(), where: { $0 == .image }),
+           case let end = s.start.offset + image.all.upperBound - at, s.end.offset < end, end <= u.count {
             // The caret is still in the image that was added before this one.
-            s.start.offset = image.all.upperBound
+            s.start.offset = end
             (s.end, s.isCaret, gap) = (s.start, true, " ")
         }
         var draft = self
