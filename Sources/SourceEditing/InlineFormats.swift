@@ -362,6 +362,7 @@ extension Draft {
         if (end.line, end.offset) > (selections[s.selection].end.line, selections[s.selection].end.offset) { selections[s.selection].end = end }
     }
 
+    /// Makes the selected text of each paragraph one link, or takes the links in it off.
     mutating func toggleLink() {
         var passages = passages().filter { !$0.paragraph.isCut }
         if selections.count == 1, selections[0].isCaret {
@@ -371,7 +372,7 @@ extension Draft {
         let removing = passages.contains { !prose($0.paragraph).links(at: $0.range).isEmpty }
         for s in passages.reversed() {
             let whole = prose(s.paragraph)
-            let ranges = removing ? whole.links(at: s.range).map(\.all) : s.range.isEmpty ? [s.range] : whole.joined(whole.parts(of: s.range), .link)
+            let ranges = removing ? whole.links(at: s.range).map(\.all) : linkable(s.range, whole)
             for range in ranges.reversed() {
                 let prose = prose(s.paragraph), isOnly = passages.count == 1 && ranges.count == 1
                 if removing {
@@ -400,6 +401,14 @@ extension Draft {
                 }
             }
         }
+    }
+}
+
+private extension Draft {
+    /// All of the range, but line by line where a line is an address, which gets a link of its own.
+    func linkable(_ range: Range<Int>, _ prose: Prose) -> [Range<Int>] {
+        let parts = range.isEmpty ? [] : prose.parts(of: range)
+        return parts.contains { LinkAddress(String(decoding: prose.units[$0], as: UTF16.self)) != nil } ? prose.joined(parts, .link) : [range]
     }
 }
 
@@ -592,10 +601,11 @@ public struct LinkAddress: Sendable {
 
 extension Draft {
     /// Makes the selected text a link. With an address the caret goes behind the link, without one to where the
-    /// address belongs. Nil where a link makes no sense: in code, in or around another link, in a tag or a link definition.
+    /// address belongs. The text can go on over line breaks, but not into another paragraph, item or cell.
+    /// Nil where a link makes no sense: in code, in or around another link, in a tag or a link definition.
     public func linking(to address: LinkAddress? = nil) -> TextChange? {
-        guard selections.count == 1, lines(selections[0]).count == 1, // a triple click also selects the newline
-              case let passages = passages(), passages.count == 1, let s = passages.first, !s.paragraph.isCut else { return nil }
+        guard selections.count == 1, lines(selections[0]).count <= Self.paragraphLimit, case let passages = passages(), passages.count == 1, let s = passages.first, !s.paragraph.isCut,
+              lines(selections[0]).allSatisfy({ s.paragraph.lines.contains($0) || head($0).isBlank }) else { return nil }
         let prose = prose(s.paragraph), u = prose.units, spans = prose.spans, before = Units(u[..<s.range.lowerBound])
         let isTaken = spans.contains {
             switch $0.kind {

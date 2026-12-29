@@ -29,7 +29,8 @@ import Testing
         // Code, links and tags
         ("`a\nb ‹c›`", .code, "`a\nb` ‹c›", nil), ("`a\n‹b›`", .bold, "**‹`a\nb`›**", "‹`a\nb`›"), ("‹a\nb›", .code, "`‹a`\n`b›`", "‹a\nb›"), ("a\n`\n‹b›\n`", .code, "a\n‹b›", nil), ("- `\n  ‹b›`", .code, "- `\n  ‹b›`", nil),
         ("[a\n‹b›](u)", .link, "‹a\nb›", nil), ("[‹a›](u\n\"t\") b", .link, "‹a›\n b", nil), ("[a\n‹b›](u)", .bold, "[a\n**‹b›**](u)", "[a\n‹b›](u)"), ("‹[a\nb](u)›", .bold, "**‹[a\nb](u)›**", "‹[a\nb](u)›"),
-        ("‹a\nb›", .link, "[‹a]()\n[b›]()", nil), ("a\n\\![‹b›](u)", .link, "a\n\\!‹b›", nil), ("a\n<b title=\"*\">‹b* c›", .italic, "a\n<b title=\"*\">_‹b* c›_", nil), ("a[^1]\n‹b›[^1]", .bold, "a[^1]\n**‹b›**[^1]", "a[^1]\n‹b›[^1]"),
+        ("one p‹lain line\nand another one›", .link, "one p[lain line\nand another one](|)", "one plain line\nand another one"), ("‹a  \n**b\nc** d›", .link, "[a  \n**b\nc** d](|)", "a  \n**b\nc** d"),
+        ("> ‹a\n> b›", .link, "> [a\n> b](|)", "> a\n> b"), ("- ‹a\n  b\n- c›", .link, "- [‹a\n  b]()\n- [c›]()", nil), ("‹https://a.b\nc›", .link, "[](‹https://a.b)\n[c›]()", nil), ("a\n\\![‹b›](u)", .link, "a\n\\!‹b›", nil), ("a\n<b title=\"*\">‹b* c›", .italic, "a\n<b title=\"*\">_‹b* c›_", nil), ("a[^1]\n‹b›[^1]", .bold, "a[^1]\n**‹b›**[^1]", "a[^1]\n‹b›[^1]"),
         // Not where a line would become something else
         ("`a\n``\nb` ‹c›", .code, "`a\n``\nb` ‹c›", nil), ("a\n`‹---›`", .code, "a\n`‹---›`", nil), ("a\n**‹===›**", .bold, "a\n**‹===›**", nil),
     ] as [(String, Format, String, String?)]) func formattingGoesOnOverLineBreaks(marked: String, format: Format, want: String, again: String?) {
