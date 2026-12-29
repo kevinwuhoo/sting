@@ -25,8 +25,12 @@ let package = Package(
         .target(name: "SourceEditing", dependencies: ["Frontmatter", "MarkdownCore", "SourceHighlighting"]),
         // AppKit + WebKit. A library so that tests and benchmarks drive the real app.
         .target(name: "AppCore", dependencies: ["Frontmatter", "MarkdownCore", "SourceHighlighting", "DocumentIO", "SourceEditing"],
-                // Mermaid and Temml, which `Drawings` loads when a document needs them.
-                resources: [.copy("Resources/Drawing")]),
+                resources: [
+                    // Mermaid and Temml, which `Drawings` loads when a document needs them.
+                    .copy("Resources/Drawing"),
+                    // Our own scripts and style sheets. They become part of the program, so launch reads no files for them.
+                    .embedInCode("Resources/Web"),
+                ]),
         .executableTarget(name: "Sting", dependencies: ["AppCore"]),
 
         .target(name: "TestCorpus"),
