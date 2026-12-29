@@ -104,7 +104,7 @@ import Testing
         Preference.vimKeys.isOn = false
         t.view.applyVimKeys()
         VimEngine.discard()
-        #expect(VimEngine.made == nil && t.view.vim == nil && t.editor.bottomBar == nil && t.view.overlays.count == 4)
+        #expect(VimEngine.made == nil && t.view.vim == nil && t.editor.bottomBar == nil && !t.view.overlays.contains { $0 is VimPane })
         let plain = EditorView()
         #expect(plain.textView.vim == nil && VimEngine.made == nil)
         Preference.vimKeys.isOn = true
