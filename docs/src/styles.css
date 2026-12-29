@@ -1,6 +1,7 @@
 /*
- * "Dusk": the colours of the app icon. The home page opens on a drawn dusk scene
- * (components/Hero.astro). Every other page is quiet, with violet links and small strokes of ink.
+ * "Dusk": the colours of the scenes. The home page opens on a drawn scene of mountains
+ * (components/Hero.astro). Every other page is quiet, with violet links, small strokes of ink, and
+ * surfaces with the bright upper edge of a sheet of glass.
  */
 
 /* ---------- Colours ---------- */
@@ -40,6 +41,8 @@
 	--window-edge: #4a4168;
 	--window-bg: #1e1e1e;
 	--window-shadow: 0 1.5rem 3rem -1rem rgb(0 0 0 / 0.7);
+	--glass: linear-gradient(rgb(200 185 255 / 0.09), rgb(200 185 255 / 0.03) 60%);
+	--glass-edge: inset 0 1px 0 rgb(225 215 255 / 0.16);
 
 	/* The scene. The colours are a stand-in for the picture's sky and ground while it loads. */
 	--scene: image-set(url('./assets/scene/night.avif') type('image/avif'), url('./assets/scene/night.webp') type('image/webp'));
@@ -47,7 +50,7 @@
 	--scrim: 8 7 30;
 }
 
-/* Light: the moment in the icon. */
+/* Light: the last sun. */
 :root[data-theme='light'],
 [data-theme='light'] ::backdrop {
 	--sl-color-white: #1d1538;
@@ -83,6 +86,8 @@
 	--window-edge: #0c0a3e;
 	--window-bg: #ffffff;
 	--window-shadow: 0 1.5rem 3rem -1.25rem rgb(35 20 90 / 0.45);
+	--glass: linear-gradient(#fff, #f5f1fd);
+	--glass-edge: inset 0 1px 0 #fff, 0 1px 2px rgb(35 20 90 / 0.06);
 
 	--scene: image-set(url('./assets/scene/dusk.avif') type('image/avif'), url('./assets/scene/dusk.webp') type('image/webp'));
 	--scene-loading: linear-gradient(#2a1a5c, #7d3188 60%, #1f1446);
@@ -188,6 +193,15 @@
 }
 
 /* ---------- Header, sidebar, table of contents ---------- */
+
+/* A sheet of glass: the page shows through as it scrolls under. */
+@media (prefers-reduced-transparency: no-preference) {
+	.page > .header {
+		background: color-mix(in srgb, var(--sl-color-bg-nav) 76%, transparent);
+		backdrop-filter: blur(1.25rem) saturate(1.6);
+		-webkit-backdrop-filter: blur(1.25rem) saturate(1.6);
+	}
+}
 
 .site-title {
 	gap: 0.5rem;
@@ -567,6 +581,7 @@
 	border: 1px solid var(--code-border);
 	border-inline-start: 3px solid var(--sl-color-asides-border);
 	background: color-mix(in srgb, var(--sl-color-asides-border) 9%, var(--sl-color-black));
+	box-shadow: var(--glass-edge);
 	border-radius: 0.625rem;
 	padding: 1rem 1.25rem;
 }
@@ -582,8 +597,8 @@ site-search dialog input:focus-visible {
 .sl-link-card {
 	border: 1px solid var(--code-border);
 	border-radius: 0.625rem;
-	background: var(--tint);
-	box-shadow: none;
+	background: var(--glass);
+	box-shadow: var(--glass-edge);
 }
 .sl-link-card:hover {
 	border-color: var(--sl-color-accent);
@@ -595,7 +610,8 @@ site-search dialog input:focus-visible {
 .pagination-links a {
 	border: 1px solid var(--code-border);
 	border-radius: 0.625rem;
-	box-shadow: none;
+	background: var(--glass);
+	box-shadow: var(--glass-edge);
 	line-height: 1.5;
 }
 .pagination-links a:hover {
@@ -607,42 +623,42 @@ site-search dialog input:focus-visible {
 	font-weight: 650;
 }
 
-/* ---------- Home: the dusk scene ---------- */
+/* ---------- Home: the scene ---------- */
 
 /*
- * The pictures are 2000 x 900 units and are scaled by --dusk-scale. The nib touches the ground 232 units
- * right of their middle. --dusk-shift moves them left on narrow screens so that the sword stays in view.
+ * The pictures are 2000 x 900 units and are scaled by --scene-scale. The nib touches the ground 262 units
+ * right of their middle. --scene-shift moves them left on narrow screens so that the sword stays in view.
  */
 :root {
-	--dusk-height: 41rem;
-	--dusk-overlap: 2.25rem;
-	--dusk-scale: 0.73;
-	--dusk-shift: 8.25rem;
+	--scene-height: 41rem;
+	--scene-overlap: 2.25rem;
+	--scene-scale: 0.73;
+	--scene-shift: 9.6rem;
 }
 @media (min-width: 50rem) {
 	:root {
-		--dusk-height: 44.5rem;
-		--dusk-overlap: 3rem;
-		--dusk-scale: 0.8;
-		--dusk-shift: 7rem;
+		--scene-height: 44.5rem;
+		--scene-overlap: 3rem;
+		--scene-scale: 0.8;
+		--scene-shift: 8.5rem;
 	}
 }
 @media (min-width: 72rem) {
 	:root {
 		/* on very wide screens the picture grows to fill the width, and the scene grows with it */
-		--dusk-height: max(34rem, (100vw - var(--sl-sidebar-width)) * 0.272);
-		--dusk-overlap: 7rem;
-		--dusk-scale: 1;
-		--dusk-shift: 0rem;
+		--scene-height: max(34rem, (100vw - var(--sl-sidebar-width)) * 0.272);
+		--scene-overlap: 7rem;
+		--scene-scale: 1;
+		--scene-shift: 0rem;
 	}
 	[data-has-hero] {
 		--sl-content-width: 45rem;
 	}
 	/* The list of sections starts below the scene, then follows as usual. */
-	:root:has(.dusk) .right-sidebar-container {
-		padding-top: var(--dusk-height);
+	:root:has(.scene) .right-sidebar-container {
+		padding-top: var(--scene-height);
 	}
-	:root:has(.dusk) .right-sidebar {
+	:root:has(.scene) .right-sidebar {
 		position: sticky;
 		top: var(--sl-nav-height);
 		height: auto;
@@ -651,93 +667,102 @@ site-search dialog input:focus-visible {
 	}
 }
 
-.main-frame:has(.dusk) {
+.main-frame:has(.scene) {
 	position: relative;
 }
-.dusk {
+.scene {
 	position: absolute;
 	z-index: -1;
 	top: calc(var(--sl-nav-height) + var(--sl-mobile-toc-height));
 	inset-inline: var(--sl-content-inline-start, 0) 0;
-	height: var(--dusk-height);
+	height: var(--scene-height);
 	overflow: hidden;
 	background:
-		var(--scene) calc(50% - var(--dusk-shift)) 100% / max(125rem * var(--dusk-scale), 100%) auto no-repeat,
+		var(--scene) calc(50% - var(--scene-shift)) 100% / max(125rem * var(--scene-scale), 100%) auto no-repeat,
 		var(--scene-loading);
 }
 /* Film grain, and a little shade behind the words. */
-.dusk::after {
+.scene::after {
 	content: '';
 	position: absolute;
 	inset: 0;
-	background: url('./assets/scene/grain.webp') 0 0 / 10rem;
+	background:
+		url('./assets/scene/grain.webp') 0 0 / 10rem,
+		linear-gradient(rgb(var(--scrim) / 0.35), rgb(var(--scrim) / 0.6) 14rem 18rem, rgb(var(--scrim) / 0) 27rem);
 }
 @media (min-width: 72rem) {
-	.dusk::after {
+	.scene::after {
 		background:
 			url('./assets/scene/grain.webp') 0 0 / 10rem,
-			radial-gradient(20rem 17rem at calc(50% - 21rem) 11rem, rgb(var(--scrim) / 0.62) 30%, rgb(var(--scrim) / 0));
+			radial-gradient(28rem 20rem at calc(50% - 21rem) 12.5rem, rgb(var(--scrim) / 0.78) 40%, rgb(var(--scrim) / 0));
 	}
 }
 
-.dusk + .hero {
+.scene + .hero {
 	display: block;
-	height: calc(var(--dusk-height) - var(--dusk-overlap) - 1.5rem);
+	height: calc(var(--scene-height) - var(--scene-overlap) - 1.5rem);
 	margin: 0;
 	padding: 1rem 0 0;
 	--focus: #ffffff;
 }
-.dusk + .hero h1 {
+.scene + .hero h1 {
 	color: #fff;
 	font-size: clamp(3.25rem, 2rem + 4vw, 5rem);
 	font-weight: 800;
 	letter-spacing: -0.04em;
 	line-height: 1;
 }
-.dusk + .hero .tagline {
+.scene + .hero .tagline {
 	max-width: 27ch; /* two lines in every browser */
 	margin-top: 1rem;
 	color: #f3edff;
 	font-size: 1.25rem;
 	line-height: 1.45;
 }
-.dusk + .hero .actions {
+.scene + .hero :is(.tagline, .needs) {
+	text-shadow: 0 0 0.75rem rgb(var(--scrim) / 0.9), 0 0 0.25rem rgb(var(--scrim) / 0.6); /* where the words cross the snow */
+}
+.scene + .hero .actions {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.75rem 1.5rem;
+	gap: 0.75rem;
 	margin-top: 1.5rem;
 }
-.dusk + .hero .needs {
+.scene + .hero .needs {
 	max-width: 40ch;
 	margin-top: 1rem;
 	color: #f3edff;
 	font-size: 0.875rem;
 	line-height: 1.5;
 }
-.dusk + .hero .sl-link-button {
+.scene + .hero .sl-link-button {
 	border-radius: 0.5rem;
 	padding: 0.6875rem 1.125rem;
 	font-size: 1rem;
 	font-weight: 650;
 }
-.dusk + .hero .sl-link-button.primary {
+.scene + .hero .sl-link-button.primary {
 	border: 0;
-	background: #ffcb4d;
+	background: linear-gradient(#ffe08a, #ffbf3f);
+	box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7);
 	color: #14103f;
 }
-.dusk + .hero .sl-link-button.primary:hover {
+.scene + .hero .sl-link-button.primary:hover {
 	background: #ffd978;
 }
-.dusk + .hero .sl-link-button.minimal {
-	padding-inline: 0;
+.scene + .hero .sl-link-button.minimal {
+	border: 1px solid rgb(255 255 255 / 0.45);
+	background: linear-gradient(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.08));
+	box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4);
+	backdrop-filter: blur(0.5rem);
+	-webkit-backdrop-filter: blur(0.5rem);
 	color: #fff;
 }
-.dusk + .hero .sl-link-button.minimal:hover {
-	text-decoration: underline;
-	text-underline-offset: 0.25em;
+.scene + .hero .sl-link-button.minimal:hover {
+	background: rgb(255 255 255 / 0.22);
 }
 @media (min-width: 72rem) {
-	.dusk + .hero {
+	.scene + .hero {
 		padding-top: 1.5rem;
 	}
 }
@@ -755,13 +780,14 @@ site-search dialog input:focus-visible {
 }
 
 @media print {
-	.dusk {
+	.scene {
 		display: none;
 	}
-	.dusk + .hero {
+	.scene + .hero {
 		height: auto;
 	}
-	.dusk + .hero :is(h1, .tagline, .needs) {
+	.scene + .hero :is(h1, .tagline, .needs) {
 		color: #000;
+		text-shadow: none;
 	}
 }

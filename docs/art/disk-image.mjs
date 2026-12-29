@@ -11,8 +11,8 @@ const top = 4;
 
 let scene = readFileSync(`${import.meta.dirname}/dusk.svg`, 'utf8');
 // Without the sword and its ink, because the app's icon already shows them.
-const from = scene.indexOf('<path fill="url(#shadow)"');
-const to = scene.indexOf('<path fill="url(#near)"');
+const from = scene.indexOf('<!-- sword -->');
+const to = scene.indexOf('<!-- /sword -->');
 if (from < 0 || to < from) throw new Error('dusk.svg has changed: the sword was not found.');
 scene = scene.slice(0, from) + scene.slice(to);
 scene = scene.replace(/<path fill="#59c4ee"[^>]*>/, ''); // the ink's light on the ground
