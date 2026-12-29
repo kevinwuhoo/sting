@@ -156,6 +156,17 @@ import Testing
         view.unmarkText()
     }
 
+    @Test func comesUpForALongSelection() async throws {
+        let h = try await Harness(String(repeating: "- Some **words** to read.\n", count: 8_000)), view = h.editor.textView
+        defer { h.close() }
+        h.select(2, 99_000)
+        view.showBar()
+        #expect(view.isBarVisible)
+        h.select(2, 150_000)
+        view.showBar()
+        #expect(!view.isBarVisible) // too much to read at once
+    }
+
     @Test func staysInViewAndMovesWithTheText() async throws {
         let h = try await Harness(Self.text), view = h.editor.textView
         defer { h.close() }

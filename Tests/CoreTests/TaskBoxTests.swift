@@ -26,6 +26,8 @@ private func render(_ s: String) -> RenderedDocument {
         "[^1]: note\n    - [*] b\n\nx[^1]\n\n- [*] a\n\nend", "é 😀\n\n- a 😀\n  - [*] é [ ]\n- [*] b", "text\n| a |\n|---|\n- [*] a", "- [*] a\n---\n- [*] b\n***\n- [*] c",
         "> - [*] a\n> - [*] *b*\n>\n>   text\n>   - [*] c", "> [!NOTE]\n> - [*] a\n> 1. [*] b [ ]\n>    > * [*] c\n\n- [*] d", "- a\n  > - [*] b\n- [*] c\n\n> - [ ]a\n> - \\[ ] b\n> - a [ ] c", "[^1]: > - [*] a\n    > - [*] b\n\nx[^1]\n\n>- [*] c",
         "- <b>\n- [*] a\n\n</b>\n\n- [*] b", "- [*] a\nb\n[ ] c\n\n\n\n1. x\n   - [*] c",
+        "- - [*] a", "1. - [*] a\n   - [*] b\n2. [*] c", "- - - [*] a\n    - [*] b\n  - [*] c\n- [*] d", "* 1) [*] a\n\n  2) [*] b\n\n     text", "- - a\n  - [*] b", "- > - + [*] a\n\n-\t-\t[*]\ta",
+        "- - \\[ ] a\n- - [ ]a\n- - a [ ] b\n- - [*] c [ ]", "[^1]: - [*] a\n\nx[^1]",
     ])
     func everyBoxChangesItsOwnMark(pattern: String) {
         for marks in [" ", "x", "X"] {
