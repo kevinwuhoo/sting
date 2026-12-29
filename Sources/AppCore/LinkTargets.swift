@@ -82,8 +82,8 @@ struct LinkTarget: MenuRow, Sendable {
 
     private static let renderer = Renderer()
 
-    static func headings(of text: TextSnapshot, path: String = "") async -> [LinkTarget] {
-        let headings = await renderer.render(text, as: GFMDialect()).outline
+    static func headings(of text: TextSnapshot, as dialect: any Dialect, path: String = "") async -> [LinkTarget] {
+        let headings = await renderer.render(text, as: dialect).outline
         return await named(headings, path: escaped(path))
     }
 
@@ -98,11 +98,11 @@ struct LinkTarget: MenuRow, Sendable {
     }
 
     /// Of a file next to the document.
-    @concurrent static func headings(ofFile path: String, in folder: URL) async -> [LinkTarget] {
+    @concurrent static func headings(ofFile path: String, in folder: URL, as dialect: any Dialect) async -> [LinkTarget] {
         let file = folder.appending(path: path).resolvingSymlinksInPath()
         guard let info = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]), info.isRegularFile == true, info.fileSize ?? .max <= 5_000_000,
               let data = try? Data(contentsOf: file), let text = try? TextFile(decoding: data).text, !Task.isCancelled else { return [] }
-        return await headings(of: TextSnapshot(copying: text as NSString), path: path)
+        return await headings(of: TextSnapshot(copying: text as NSString), as: dialect, path: path)
     }
 
     /// The files in a folder, then its folders. Reads no more than `limit` entries.
@@ -177,15 +177,17 @@ extension SourceTextView {
     private func load(_ place: LinkTarget.Place) {
         typedLink?.loading?.cancel()
         insertMenu?.isHidden = true
-        let document = (window?.windowController?.document as? NSDocument)?.fileURL, folder = document?.deletingLastPathComponent()
+        let owner = window?.windowController?.document as? MarkdownDocument, document = owner?.fileURL, folder = document?.deletingLastPathComponent()
         let find: @Sendable () async -> [LinkTarget]
         switch place {
         case .headings(path: ""):
             guard let text = (delegate as? EditorView)?.snapshot() else { return closeInsertMenu() }
-            find = { await LinkTarget.headings(of: text) }
+            let dialect = owner?.dialect ?? MarkdownDocument.defaultDialect
+            find = { await LinkTarget.headings(of: text, as: dialect) }
         case .headings(let path):
             guard let folder else { return closeInsertMenu() }
-            find = { await LinkTarget.headings(ofFile: path, in: folder) }
+            let dialect = MarkdownDocument.defaultDialect // as when the link opens it
+            find = { await LinkTarget.headings(ofFile: path, in: folder, as: dialect) }
         case .files(let path, let areImages):
             guard let folder else { return closeInsertMenu() } // not saved yet
             find = { await LinkTarget.files(at: path, in: folder, areImages: areImages, except: document) }

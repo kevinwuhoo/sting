@@ -79,7 +79,7 @@ final class MemoryDefaults: UserDefaults {
     func select(_ location: Int, _ length: Int = 0) { editor.textView.setSelectedRange(NSRange(location: location, length: length)) }
     func js(_ s: String) async throws -> Any? { try await preview.call(s) }
 
-    func fullRender() -> RenderedDocument { TextSnapshot(copying: editor.text as NSString).withUTF8(GFMDialect().render) }
+    func fullRender() -> RenderedDocument { TextSnapshot(copying: editor.text as NSString).withUTF8(document.dialect.render) }
 
     /// The page must hold exactly what a from-scratch render of the current text would give, apart from the colours
     /// of code.
