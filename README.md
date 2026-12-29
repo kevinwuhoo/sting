@@ -126,7 +126,6 @@ The guide lists only the limits that people are likely to meet. This is the long
 
 **Easy (hours)**
 
-- A task right after another list marker, such as `- - [ ] a`, shows no checkbox, though GitHub shows one. `GFMDialect` works around this cmark-gfm behaviour only inside quotes; dropping the `quotes > 0` condition passed the tests in a trial.
 - Typing help looks at most 1,000 lines up for the start of a code block in a quote, or of one that starts on its list marker's line, so further down it takes code for text. A cap of 10,000 should cost about 1 ms; run `scripts/bench.sh`.
 
 **Moderate (days)**

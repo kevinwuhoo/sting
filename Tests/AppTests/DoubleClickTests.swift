@@ -21,8 +21,12 @@ import Testing
 
     private func doubleClick(_ h: Harness, modifiers: NSEvent.ModifierFlags = [], at findRect: String) async throws {
         var p = [0.0, 0]
-        try await h.until("laid out") { // nothing has a size until the page has been drawn once
-            p = try #require(try await h.js(findRect + "\nreturn r.width ? [r.x + r.width / 2, r.y + r.height / 2] : [0, 0]") as? [Double])
+        try await h.until("ready for clicks") { // text has a size a moment before WebKit has drawn it, and until then clicks miss it
+            p = try #require(try await h.js(findRect + """
+
+                const x = r.x + r.width / 2, y = r.y + r.height / 2;
+                return r.width && document.elementFromPoint(x, y)?.closest('.block') ? [x, y] : [0, 0];
+                """) as? [Double])
             return p[0] > 0
         }
         let place = h.preview.convert(NSPoint(x: p[0], y: p[1]), to: nil)

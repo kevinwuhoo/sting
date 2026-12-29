@@ -34,6 +34,7 @@ final class DocumentController: NSDocumentController {
 
     public func applicationWillFinishLaunching(_ notification: Notification) {
         _ = DocumentController() // the first one created becomes the shared controller
+        Appearance.apply()
         NSApp.mainMenu = MainMenu.make(recents: self, updater: Updater.shared)
     }
 
