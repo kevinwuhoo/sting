@@ -82,7 +82,7 @@ What the app does for its users is in the [user guide](https://sting.kevinformat
 git tag 1.1.0 && git push origin 1.1.0
 ```
 
-GitHub then runs `scripts/release.sh`, which builds, signs, notarizes and publishes that version. The tag has to be on `main`. The version comes from the tag, and the build number, which updates go by, is the number of commits. Releases are for Apple silicon only.
+GitHub then runs `scripts/release.sh`, which builds, signs, notarizes and publishes that version, and afterwards publishes the user guide from the same tag. The tag has to be on `main`. The version comes from the tag, and the build number, which updates go by, is the number of commits. Releases are for Apple silicon only.
 
 The app is published as `Sting.dmg`, for new users and for updates alike. The name has no version in it, because the website links to `releases/latest/download/Sting.dmg`. `scripts/make-dmg.sh` copies the app into `Resources/disk-image-template.dmg`, which holds the window's picture and layout; `scripts/dmg-template.py` explains how to change them. It is a disk image because an app opened in the Downloads folder runs from a read-only copy, where Sparkle cannot update it, and because people see where to drag it.
 
@@ -100,6 +100,8 @@ To test the keys on GitHub, push a tag such as `1.1.0-test`. It does everything 
 | `CERTIFICATE_PASSWORD` | The password of that file |
 | `NOTARY_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER` | An App Store Connect team API key (the text of the `.p8` file), its ID and the issuer ID |
 | `SPARKLE_KEY` | The private key that signs updates: `"$(scripts/sparkle.sh)/bin/generate_keys" --account sting -x file` |
+
+The guide needs no secrets. It is on GitHub Pages, with GitHub Actions as the source, and the environment `github-pages` accepts `main` and version tags.
 
 Keep a backup of the Sparkle key. Its public half is `update_key` in `scripts/build-app.sh`.
 
