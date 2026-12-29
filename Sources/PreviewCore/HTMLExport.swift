@@ -26,13 +26,13 @@ import WebKit
     nonisolated static let maxImageSize = 20_000_000, maxImagesSize = 100_000_000
     static var timeout = Duration.seconds(30)
 
-    package static func page(for text: TextSnapshot, as dialect: any Dialect, named name: String, folder: URL?, allowsRemoteImages: Bool) async throws -> Data {
+    package static func page(for text: TextSnapshot, as dialect: any Dialect, named name: String, folder: URL?, allowsRemoteImages: Bool, style: PreviewStyle = PreviewStyle()) async throws -> Data {
         let blocks = await Renderer().render(text, as: dialect).blocks.map(\.html)
-        return try await page(of: blocks, named: name, folder: folder, allowsRemoteImages: allowsRemoteImages)
+        return try await page(of: blocks, named: name, folder: folder, allowsRemoteImages: allowsRemoteImages, style: style)
     }
 
     /// The blocks need not be ones that the parser would make.
-    static func page(of blocks: [String], named name: String, folder: URL?, allowsRemoteImages: Bool) async throws -> Data {
+    static func page(of blocks: [String], named name: String, folder: URL?, allowsRemoteImages: Bool, style: PreviewStyle = PreviewStyle()) async throws -> Data {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
@@ -47,7 +47,7 @@ import WebKit
         let images = await load(wanted)
         let written = try await call(view, "return exporter.write(images, name);", ["images": images.map(\.address), "name": name])
         guard written.count == 3 else { throw Failure() }
-        return await assemble(title: written[0], body: written[1], mathCSS: written[2], images: images.map(\.data), allowsRemoteImages: allowsRemoteImages)
+        return await assemble(title: written[0], body: written[1], mathCSS: written[2], images: images.map(\.data), allowsRemoteImages: allowsRemoteImages, style: style)
     }
 
     @concurrent package static func write(_ page: Data, to url: URL) async throws { try page.write(to: url, options: .atomic) }
@@ -118,19 +118,20 @@ import WebKit
 
     private nonisolated static let css = PreviewPage.css.replacing(/\s*\/\*.*?\*\//, with: "")
 
-    @concurrent private static func assemble(title: String, body: String, mathCSS: String, images: [Data], allowsRemoteImages: Bool) async -> Data {
-        let css = css + mathCSS
-        let hash = Data(SHA256.hash(data: Data(css.utf8))).base64EncodedString()
+    @concurrent private static func assemble(title: String, body: String, mathCSS: String, images: [Data], allowsRemoteImages: Bool, style: PreviewStyle) async -> Data {
+        // An element for each, so that a mistake at the end of one leaves the next alone.
+        let sheets = [css + mathCSS] + style.sheets
+        let hashes = sheets.map { "'sha256-\(Data(SHA256.hash(data: Data($0.utf8))).base64EncodedString())'" }.joined(separator: " ")
         var page = Data("""
             <!DOCTYPE html>
             <html>
             <head>
             <meta charset="utf-8">
-            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-\(hash)'; img-src data:\(allowsRemoteImages ? " https:" : ""); base-uri 'none'; form-action 'none'">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src \(hashes); img-src data:\(allowsRemoteImages ? " https:" : ""); base-uri 'none'; form-action 'none'">
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <meta name="color-scheme" content="light dark">
             <title>\(title)</title>
-            <style>\(css)</style>
+            \(sheets.map { "<style>\($0)</style>" }.joined(separator: "\n"))
             </head>
             <body>
             <main><div>

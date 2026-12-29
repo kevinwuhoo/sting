@@ -12,7 +12,7 @@ import WebKit
     /// Nothing scrolls on paper, so everything has to fit its width.
     private static let css = WebFile.text(PackageResources.print_css)
 
-    package static func load(_ text: TextSnapshot, as dialect: any Dialect, folder: URL?, allowsRemoteImages: Bool, paper: NSSize) async throws -> PreviewView {
+    package static func load(_ text: TextSnapshot, as dialect: any Dialect, folder: URL?, allowsRemoteImages: Bool, style: PreviewStyle = PreviewStyle(), paper: NSSize) async throws -> PreviewView {
         let document = await Renderer().render(text, as: dialect)
         let view = PreviewView()
         // As on paper, so that what the script measures is right. Printing is blank without a size.
@@ -20,6 +20,7 @@ import WebKit
         view.appearance = NSAppearance(named: .aqua)
         view.pageZoom = 1
         view.configuration.preferences.shouldPrintBackgrounds = true
+        view.style = style
         try await view.loadPage(folder: folder, allowsRemoteImages: allowsRemoteImages, extraStyle: css)
         if let all = BlockSplice(from: [], to: document.blocks) { try await view.apply(all, toBlockCount: 0, revealing: nil) }
         if document.blocks.contains(where: { $0.html.contains("<pre lang=\"") }) { try await view.colorAllCode() }

@@ -59,6 +59,23 @@ package final class PreviewView: WKWebView, WKNavigationDelegate {
 
     // MARK: Content
 
+    /// Can change at any time. The page keeps its blocks, so to it this is like a resized window.
+    package var style = PreviewStyle() {
+        didSet {
+            guard style != oldValue else { return }
+            files.style = style
+            underPageBackgroundColor = style == PreviewStyle() ? .textBackgroundColor : nil // nil takes the page's own
+            updateStyle()
+        }
+    }
+
+    /// Does nothing while a page is loading: it may have been served already, so `loadPage` calls this afterwards.
+    private func updateStyle() {
+        guard pageLoad == nil, let served = files.servedStyle, served != style else { return }
+        files.servedStyle = style
+        callAsyncJavaScript("preview.restyle(sheets)", arguments: ["sheets": style.sheets], in: nil, in: Self.world)
+    }
+
     package func loadPage(folder: URL?, allowsRemoteImages: Bool, extraStyle: String = "") async throws {
         files.folder = folder
         files.allowsRemoteImages = allowsRemoteImages
@@ -72,6 +89,7 @@ package final class PreviewView: WKWebView, WKNavigationDelegate {
             allowsPageLoad = true
             load(URLRequest(url: files.pageURL))
         }
+        updateStyle()
     }
 
     private func finishPageLoad(_ result: Result<Void, any Error>) {

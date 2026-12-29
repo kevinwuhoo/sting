@@ -1,6 +1,6 @@
 globalThis.preview = (() => {
   const root = document.querySelector('main');
-  const page = document.documentElement;
+  const page = document.documentElement, head = document.head, styles = [...document.querySelectorAll('style')];
   let blocks = [], pinned = null, pinnedY = 0;
 
   const createElement = document.createElement.bind(document);
@@ -315,6 +315,21 @@ globalThis.preview = (() => {
     if (selected.length) showMatch(); // Find opens the <details> around a match, but too late to scroll there
     colorCode();
   }, true);
+  // The theme and the user's own CSS, which come after the page's own style.
+  function restyle(sheets) {
+    for (const old of styles.splice(1)) old.remove();
+    for (const text of sheets) {
+      const style = createElement('style');
+      style.nonce = styles[0].nonce;
+      style.textContent = text;
+      head.append(style);
+      styles.push(style);
+    }
+    remeasure(root.children);
+    realign();
+    colorCode();
+  }
+
   root.addEventListener('contentvisibilityautostatechange', colorCode, true); // a new group is skipped until WebKit has drawn once
   addEventListener('resize', () => { remeasure(root.children); realign(); colorCode(); });
   for (const e of ['wheel', 'mousedown', 'keydown']) addEventListener(e, () => { pinned = null; measureLater(); }, { passive: true });
@@ -515,7 +530,7 @@ globalThis.preview = (() => {
   const matches = (__FIND_MATCHES__)(() => blocks);
   const asWritten = b => sources.get(b) ?? b.innerHTML; // before anything was drawn
   return {
-    splice, drawn, countMatches: matches.count, scrollToBlock, position, allDrawn, closeZoom: diagramZoom.close, html: () => blocks.map(asWritten), clean: h => asWritten(make(h)),
+    splice, restyle, drawn, countMatches: matches.count, scrollToBlock, position, allDrawn, closeZoom: diagramZoom.close, html: () => blocks.map(asWritten), clean: h => asWritten(make(h)),
     startColors: start => { if (!colors) { colors = start({ createElement, createFragment, rect, coded, blocksInView }); colors.look(); } },
     colorAll: () => colors?.all(blocks), // for paper
   };

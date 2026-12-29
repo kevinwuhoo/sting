@@ -46,7 +46,7 @@ import AppKit
     ]
 }
 
-/// The appearance, where images go, a checkbox for every preference, and a button that opens the guide. Made when it is first opened.
+/// The appearance, how the preview and the source look, where images go, a checkbox for every preference, and a button that opens the guide. Made when it is first opened.
 final class SettingsWindow: NSWindow {
     private(set) static var shared: SettingsWindow?
 
@@ -58,6 +58,8 @@ final class SettingsWindow: NSWindow {
 
     let help = NSButton()
     let appearanceMenu = NSPopUpButton()
+    private(set) var look: PreviewLookSetting!
+    let sourceFont = SourceFontSetting()
     private(set) var imageFolder: ImageFolderSetting!
     private(set) var checkboxes: [(button: NSButton, preference: Preference)] = []
 
@@ -77,6 +79,17 @@ final class SettingsWindow: NSWindow {
         appearanceMenu.action = #selector(changeAppearance)
         appearanceMenu.setAccessibilityLabel("Appearance")
         grid.addRow(with: [NSTextField(labelWithString: "Appearance:"), appearanceMenu])
+        look = PreviewLookSetting { [unowned self, unowned grid] in
+            grid.cell(for: look.note)?.row?.isHidden = look.note.stringValue.isEmpty
+            fitContent()
+        }
+        grid.addRow(with: [NSTextField(labelWithString: "Preview theme:"), look.themeMenu])
+        grid.addRow(with: [NSTextField(labelWithString: "Your own CSS:"), look.fileMenu])
+        Self.style(look.note)
+        let noteRow = grid.addRow(with: [NSGridCell.emptyContentView, look.note])
+        noteRow.topPadding = -4
+        noteRow.isHidden = look.note.stringValue.isEmpty
+        grid.addRow(with: [NSTextField(labelWithString: "Source font:"), sourceFont.menu])
         for group in Preference.groups {
             for (j, preference) in group.preferences.enumerated() {
                 let button = NSButton(checkboxWithTitle: preference.title, target: self, action: #selector(toggle))
@@ -95,10 +108,7 @@ final class SettingsWindow: NSWindow {
         }
         imageFolder = ImageFolderSetting { [unowned self, unowned grid] in
             for i in 1...2 { grid.row(at: grid.numberOfRows - i).isHidden = !imageFolder.isCustom }
-            guard let contentView else { return }
-            let top = frame.maxY
-            setContentSize(contentView.fittingSize)
-            setFrameTopLeftPoint(NSPoint(x: frame.minX, y: top))
+            fitContent()
         }
         grid.addRow(with: [NSTextField(labelWithString: "Added images:"), imageFolder.menu]).topPadding = 12
         grid.addRow(with: [NSGridCell.emptyContentView, imageFolder.field])
@@ -129,6 +139,14 @@ final class SettingsWindow: NSWindow {
         contentView = content
         setContentSize(content.fittingSize)
         center()
+    }
+
+    /// After rows have come or gone.
+    private func fitContent() {
+        guard let contentView else { return }
+        let top = frame.maxY
+        setContentSize(contentView.fittingSize)
+        setFrameTopLeftPoint(NSPoint(x: frame.minX, y: top))
     }
 
     private static func style(_ note: NSTextField) {

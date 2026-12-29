@@ -129,6 +129,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     private func attachPreview() {
         guard preview == nil, !isStopped else { return }
         let preview = PreviewView()
+        preview.style = PreviewLook.current
         preview.alphaValue = 0 // until there is something to show, to avoid a white flash in dark mode
         previewPane.attach(preview)
         preview.onOpenDocument = { MarkdownDocument.open($0, atHeading: $1) }
@@ -218,6 +219,11 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             editor.applyTextSize()
             preview.applyTextSize()
         }
+    }
+
+    func applyPreviewStyle() {
+        guard let sync, let preview else { return } // the preview takes on the style when it is made
+        sync.keepPlace { preview.style = PreviewLook.current }
     }
 
     /// Reached when neither pane has the focus, but the table of contents, for example.

@@ -43,7 +43,7 @@ import WebKit
 }
 
 /// Counts the connections that a page makes.
-private final class Server: Sendable {
+final class Server: Sendable {
     let port: UInt16
     private let listener: NWListener
     private let count = Mutex(0)

@@ -2,10 +2,12 @@ import MarkdownCore
 
 /// The page the preview loads once. After that only changed blocks are sent to it.
 package enum PreviewPage {
-    static func html(nonce: String, extraStyle: String) -> String {
-        """
+    /// `extraStyle` comes after the theme and before the user's own CSS.
+    static func html(nonce: String, style: PreviewStyle, extraStyle: String) -> String {
+        let sheets = [style.theme.css, extraStyle.isEmpty ? nil : extraStyle, style.own?.text].compactMap(\.self)
+        return """
         <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">
-        <style nonce="\(nonce)">\(css)\n\(scrollingCSS)\n\(CopyButton.css)\n\(DiagramZoom.css)\(extraStyle)</style></head><body><main></main></body></html>
+        <style nonce="\(nonce)">\(css)\n\(scrollingCSS)\n\(CopyButton.css)\n\(DiagramZoom.css)</style>\(sheets.map { "<style nonce=\"\(nonce)\">\($0)</style>" }.joined())</head><body><main></main></body></html>
         """
     }
 

@@ -156,7 +156,8 @@ public final class MarkdownDocument: NSDocument {
         Task {
             do {
                 printPage = .success(try await PrintPage.load(text, as: dialect, folder: fileURL?.deletingLastPathComponent(),
-                                                              allowsRemoteImages: windowController?.pipeline?.allowsRemoteImages ?? false, paper: paper))
+                                                              allowsRemoteImages: windowController?.pipeline?.allowsRemoteImages ?? false,
+                                                              style: await PreviewLook.loaded(), paper: paper))
             } catch {
                 printPage = .failure(error)
             }
@@ -249,7 +250,7 @@ public final class MarkdownDocument: NSDocument {
         defer { isExporting = false }
         let text = TextSnapshot(copying: (windowController?.editor.text ?? file.text) as NSString)
         let page = try await HTMLExport.page(for: text, as: dialect, named: exportName, folder: fileURL?.deletingLastPathComponent(),
-                                             allowsRemoteImages: windowController?.pipeline?.allowsRemoteImages ?? false)
+                                             allowsRemoteImages: windowController?.pipeline?.allowsRemoteImages ?? false, style: await PreviewLook.loaded())
         try await HTMLExport.write(page, to: url)
     }
 
