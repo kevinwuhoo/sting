@@ -12,12 +12,12 @@ extension SourceTextView {
 
     func apply(_ format: Format) {
         applyKeepingBar { $0.toggling(format) }
-        if format == .link { addressTyped() }
+        if format == .link { insertMenuOverlay.addressTyped() }
     }
     func turn(into format: Format) { applyKeepingBar { $0.turning(into: format) } }
 
     private func applyKeepingBar(_ command: (Draft) -> TextChange?) {
-        let wasVisible = isBarVisible
+        let wasVisible = formatBarOverlay.isVisible
         edit(command)
         if wasVisible { hideBar(); showBar() }
     }
@@ -25,13 +25,13 @@ extension SourceTextView {
     public override func insertText(_ string: Any, replacementRange: NSRange) {
         if replacementRange.location == NSNotFound, let s = string as? String, s.utf16.count == 1, let c = s.utf16.first,
            Draft.reacts(to: c), complete({ $0.typing(c) }) {
-            if c == 40 || c == 91 { addressTyped() } // [ around text makes a link
+            if c == 40 || c == 91 { insertMenuOverlay.addressTyped() } // [ around text makes a link
             return
         }
         super.insertText(string, replacementRange: replacementRange)
         guard replacementRange.location == NSNotFound, let s = string as? String else { return }
-        if s == "/" { slashTyped() }
-        if s == "/" || s == "(" || s == "#" { addressTyped() }
+        if s == "/" { insertMenuOverlay.slashTyped() }
+        if s == "/" || s == "(" || s == "#" { insertMenuOverlay.addressTyped() }
     }
 
     /// An address pasted over text becomes that text's link. Dropping, Services and rectangular selections are left alone.
