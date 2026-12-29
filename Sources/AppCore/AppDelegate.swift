@@ -48,6 +48,17 @@ final class DocumentController: NSDocumentController {
 
     public func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
+    /// Lets a save to Notion or Google Docs finish, but not for long: the text is safe on this Mac.
+    public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard CloudSync.sending > 0 else { return .terminateNow }
+        Task {
+            let deadline = ContinuousClock.now + .seconds(10)
+            while CloudSync.sending > 0, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(50)) }
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
     public func applicationWillTerminate(_ notification: Notification) {
         for case let document as MarkdownDocument in NSDocumentController.shared.documents { document.storePosition() }
     }

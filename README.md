@@ -44,6 +44,7 @@ One full render runs at a time, always from the newest text, so slow documents r
 | `SourceHighlighting` | Incremental line index and tokenizer for the source pane |
 | `DocumentIO` | Reads and writes files without changing encoding, BOM or line endings |
 | `SourceEditing` | Typing help, formatting and table commands, as pure functions on the text |
+| `CloudDocuments` | Notion, Google Docs, signing in, and the working copies on this Mac |
 | `AppCore` | Windows, editor, preview, scroll sync, documents |
 | `Sting` | The app itself, which only starts `AppCore` |
 | `TestCorpus` | Makes the documents that tests and benchmarks use |
@@ -71,6 +72,23 @@ What the app does for its users is in the [user guide](https://sting.kevinformat
 - **Code gets its colours after it is shown.** Rendering knows nothing of them. The page colours only the code blocks near the visible part, a few lines at a time, and an edited block before it is drawn, so that its colours do not flash. The script for this is sent when a document first names a language it knows. `CodeTokenizer.swift` holds the languages: a small tokenizer of our own that needs no page, never guesses a language, and takes time in proportion to the text. `CodeColors.swift` explains why the colours are spans rather than CSS highlights.
 - **The preview lays out only what is near the visible part.** Blocks sit in groups with stated heights, which the page measures before it scrolls to a group and otherwise when idle, so scroll sync and the scrollbar stay exact. A group whose content reaches outside it is always laid out, because WebKit would cut that content off.
 - **Both panes have the same find bar.** `FindBar.swift` replaces AppKit's, which shows only a total, lets the text show through beside it, and does not line up its rows. `SourceFind.swift` searches the source; WebKit searches the preview. WebKit does not tell how many matches there are, so `FindMatches.swift` counts them by the same rules, and tests compare the two. The page only corrects the scroll position when a match lies where nothing has been measured yet.
+
+- **An online document is a file.** It is edited in a working copy in Application Support, so opening, typing, autosave and undo are the same as for any file, and work offline. Only ⌘S reaches the service. Beside the copy, `link.json` keeps the text that the service had last. If the service has another text by the next save, somebody changed it, and Sting asks. Neither service can refuse a save that is based on an old version, so a change made in the second between that check and the save is lost.
+- **Notion gets only the changed lines.** `TextEdits.swift` turns the difference into pieces to find and replace, because whatever an edit does not mention keeps its comments and colours. Google Docs can only be replaced as a whole, so Sting asks before it does that to a document it did not make.
+
+## Google Docs
+
+File > Google Docs is there only in an app built with a client ID from Google, because Google wants to know which app is asking. Notion needs no such thing: its users bring their own token.
+
+1. In the [Google Cloud console](https://console.cloud.google.com), make a project, turn on the Google Drive API and the Google Picker API, and fill in the consent screen with the scope `drive.file`. It covers only documents that Sting made or the user picked, and Google does not count it as sensitive.
+2. Make an OAuth client of the type "Desktop app".
+3. Build with its ID and secret. The secret ends up in the app, where anyone can read it; Google does not treat it as one for desktop apps.
+
+```bash
+STING_GOOGLE_CLIENT_ID=… STING_GOOGLE_CLIENT_SECRET=… scripts/build-app.sh
+```
+
+Releases take them from the variable `GOOGLE_CLIENT_ID` and the secret `GOOGLE_CLIENT_SECRET` of the GitHub environment. Set them only once Google Docs has been tried with real documents and is in the user guide.
 
 ## Releasing
 

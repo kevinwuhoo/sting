@@ -168,8 +168,14 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         var notes: [String] = []
         if format.encoding != .utf8 || format.hasBOM { notes.append(format.encoding.name + (format.encoding == .utf8 ? " with BOM" : "")) }
         if format.hadMixedLineEndings { notes.append("Mixed line endings, saved as \(format.lineEnding.name)") } else if format.lineEnding != .lf { notes.append(format.lineEnding.name) }
-        window?.subtitle = notes.joined(separator: " · ")
+        formatNotes = notes
+        showSubtitle()
     }
+
+    private var formatNotes: [String] = []
+    /// Where an online document lives, and whether it is up to date there.
+    var onlineStatus: String? { didSet { if onlineStatus != oldValue { showSubtitle() } } }
+    private func showSubtitle() { window?.subtitle = ([onlineStatus].compactMap { $0 } + formatNotes).joined(separator: " · ") }
 
     /// Present while the file has changes that are not shown.
     private(set) var changeNotice: ChangeNotice?

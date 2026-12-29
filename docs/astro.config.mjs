@@ -42,6 +42,7 @@ export default defineConfig({
 						'guides/writing-markdown',
 						'guides/images-and-links',
 						'guides/files',
+						'guides/notion',
 						'guides/settings',
 						'guides/updates',
 					],

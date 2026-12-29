@@ -44,6 +44,8 @@ jobs:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
           SPARKLE_KEY: ${{ secrets.SPARKLE_KEY }}
+          STING_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          STING_GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
           case "$GITHUB_REF_NAME" in
             *-test) scripts/release.sh "${GITHUB_REF_NAME%-test}" --no-publish ;;

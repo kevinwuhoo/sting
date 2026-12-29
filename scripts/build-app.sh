@@ -60,6 +60,11 @@ cat > "$app/Contents/Info.plist" <<PLIST
   </dict></array>
 </dict></plist>
 PLIST
+# Google Docs needs an ID from Google, see "Google Docs" in the README. Without it the app does not offer Google Docs.
+if [[ -n "${STING_GOOGLE_CLIENT_ID:-}" ]]; then
+  plutil -insert STGoogleClientID -string "$STING_GOOGLE_CLIENT_ID" "$app/Contents/Info.plist"
+  if [[ -n "${STING_GOOGLE_CLIENT_SECRET:-}" ]]; then plutil -insert STGoogleClientSecret -string "$STING_GOOGLE_CLIENT_SECRET" "$app/Contents/Info.plist"; fi
+fi
 if $release; then
   sparkle="$(scripts/sparkle.sh)"
   framework="$app/Contents/Frameworks/Sparkle.framework"
