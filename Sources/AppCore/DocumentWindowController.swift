@@ -1,6 +1,7 @@
 import AppKit
 import DocumentIO
 import MarkdownCore
+import PreviewCore
 
 public final class DocumentWindowController: NSWindowController, NSMenuItemValidation, NSToolbarDelegate {
     enum Layout: Int, CaseIterable {
@@ -10,7 +11,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     }
 
     public let editor = EditorView()
-    public private(set) var preview: PreviewView?
+    package private(set) var preview: PreviewView?
     public private(set) var pipeline: RenderPipeline?
     private(set) var sync: ScrollSync?
 
@@ -133,7 +134,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         preview.onOpenDocument = { MarkdownDocument.open($0, atHeading: $1) }
 
         preview.onDoubleClick = { [weak self] in
-            if let location = self?.pipeline?.sourceLocation(of: $0) { self?.edit(at: location) }
+            if Preference.doubleClick.isOn, let location = self?.pipeline?.sourceLocation(of: $0) { self?.edit(at: location) }
         }
 
         let pipeline = RenderPipeline(preview: preview, editor: editor, dialect: dialect)

@@ -1,4 +1,5 @@
 import AppKit
+import PreviewCore
 import DocumentIO
 
 /// Find in the source. The bar is the scroll view's own find bar, which AppKit places above the text.

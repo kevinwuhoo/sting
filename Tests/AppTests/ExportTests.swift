@@ -6,6 +6,7 @@ import TestCorpus
 import Testing
 import WebKit
 @testable import AppCore
+@testable import PreviewCore
 
 /// Opens exported files in a plain web view, which runs scripts and loads whatever a page asks for, as a browser does.
 @MainActor private final class Browser: NSObject, WKNavigationDelegate, WKUIDelegate {

@@ -1,7 +1,7 @@
 import MarkdownCore
 
 /// The page the preview loads once. After that only changed blocks are sent to it.
-enum PreviewPage {
+package enum PreviewPage {
     static func html(nonce: String, extraStyle: String) -> String {
         """
         <!DOCTYPE html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">
@@ -19,13 +19,16 @@ enum PreviewPage {
     /// reference rather than looked up.
     static let script = WebFile.text(PackageResources.preview_js, [
         "TASK_ATTRIBUTE": TaskBox.attribute,
-        "GLIDE_STIFFNESS": "\(Glide.stiffness)",
+        "GLIDE_STIFFNESS": "\(glideStiffness)",
         "DOUBLE_CLICK": DoubleClick.script,
         "DIAGRAM_ZOOM": DiagramZoom.script,
         "LINK_TIP": LinkTip.script,
         "COPY_BUTTON": CopyButton.script,
         "FIND_MATCHES": PreviewMatches.script,
     ])
+
+    /// Of the spring that moves the page when it follows the source. The source follows the page with the same one.
+    package static let glideStiffness = 16.0
 
     /// How a document looks. An exported file has the same, but not `scrollingCSS`.
     static let css = WebFile.text(PackageResources.preview_css)

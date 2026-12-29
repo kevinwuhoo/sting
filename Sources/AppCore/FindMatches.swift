@@ -1,12 +1,8 @@
 import AppKit
+import PreviewCore
 
-/// What Find looks for. All windows, and other apps, share it through the find pasteboard.
-struct FindRules: Equatable, Sendable {
-    enum Match: Int { case contains, startsWith, fullWord }
-    var query: String
-    var ignoresCase = true
-    var match = Match.contains
-
+/// All windows, and other apps, share what Find looks for through the find pasteboard.
+extension FindRules {
     private static var pasteboard: NSPasteboard { NSPasteboard(name: .find) }
     private typealias Key = NSPasteboard.PasteboardType.TextFinderOptionKey
 
@@ -14,7 +10,7 @@ struct FindRules: Equatable, Sendable {
 
     /// With the shared options, whatever they were last used for.
     init(query: String = Self.sharedQuery) {
-        self.query = query
+        self.init(query: query, ignoresCase: true, match: .contains)
         let options = Self.pasteboard.propertyList(forType: .textFinderOptions) as? [String: Any]
         if let ignores = options?[Key.textFinderCaseInsensitiveKey.rawValue] as? Bool { ignoresCase = ignores }
         if let type = options?[Key.textFinderMatchingTypeKey.rawValue] as? Int { match = Match(rawValue: type) ?? .contains }
@@ -36,22 +32,6 @@ struct FindRules: Equatable, Sendable {
         pasteboard.declareTypes([.string, .textFinderOptions], owner: nil)
         pasteboard.setString(query, forType: .string)
         pasteboard.setPropertyList([Key.textFinderCaseInsensitiveKey.rawValue: ignoresCase, Key.textFinderMatchingTypeKey.rawValue: match.rawValue], forType: .textFinderOptions)
-    }
-}
-
-/// Which match is selected, of how many.
-struct FindCount: Equatable, Sendable {
-    /// Counting ends after this many.
-    static let most = 1000
-    /// Counted from 1. Nil if the selection is not a match, or one after the last counted.
-    var index: Int?
-    var total: Int
-
-    var text: String {
-        if total == 0 { return "Not found" }
-        let all = min(total, Self.most).formatted() + (total > Self.most ? "+" : "")
-        if let index, index <= Self.most { return "\(index.formatted()) of \(all)" }
-        return "\(all) found"
     }
 }
 
@@ -130,13 +110,4 @@ enum SourceMatches {
         if isLetter(before), isLetter(after) { return false }
         return isLetter(before) && isGap(after) || isGap(before) && isLetter(after) ? true : nil
     }
-}
-
-// MARK: The preview
-
-enum PreviewMatches {
-    /// Finds what WebKit's search finds, which can't be asked for its matches either. WebKit ignores accents along with
-    /// case, sees text as it is laid out, and never looks across the edges of a paragraph, cell or line break.
-    /// Only the number in each block is kept.
-    static let script = WebFile.text(PackageResources.find_matches_js)
 }

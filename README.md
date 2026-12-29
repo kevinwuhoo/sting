@@ -16,7 +16,7 @@ The [user guide](https://sting.kevinformatics.com) is built from [docs/](docs/RE
 
 Run `scripts/build-app.sh`. It creates `build/Sting.app`, signed for use on your own Mac, which you can drag to Applications. An app you build does not update itself.
 
-Built for macOS 26 or later, but tested only on macOS 27 so far. Building needs Xcode 27. The only package it depends on is [swift-cmark](https://github.com/swiftlang/swift-cmark), the Swift project's copy of GitHub's parser. [Mermaid](https://mermaid.js.org) and [Temml](https://temml.org), which draw diagrams and formulas, are included as files in `Sources/AppCore/Resources/Drawing`; `VERSIONS.txt` there says where they come from. Released apps also contain [Sparkle](https://sparkle-project.org), which updates them; `scripts/sparkle.sh` downloads it when a release is built.
+Built for macOS 26 or later, but tested only on macOS 27 so far. Building needs Xcode 27. The only package it depends on is [swift-cmark](https://github.com/swiftlang/swift-cmark), the Swift project's copy of GitHub's parser. [Mermaid](https://mermaid.js.org) and [Temml](https://temml.org), which draw diagrams and formulas, are included as files in `Sources/PreviewCore/Resources/Drawing`; `VERSIONS.txt` there says where they come from. Released apps also contain [Sparkle](https://sparkle-project.org), which updates them; `scripts/sparkle.sh` downloads it when a release is built.
 
 ```bash
 scripts/build-app.sh   # builds "build/Sting.app"
@@ -44,7 +44,8 @@ One full render runs at a time, always from the newest text, so slow documents r
 | `SourceHighlighting` | Incremental line index and tokenizer for the source pane |
 | `DocumentIO` | Reads and writes files without changing encoding, BOM or line endings |
 | `SourceEditing` | Typing help, formatting and table commands, as pure functions on the text |
-| `AppCore` | Windows, editor, preview, scroll sync, documents |
+| `PreviewCore` | Shows, prints and exports a document: the page with its scripts and styles, diagrams, formulas, code colours |
+| `AppCore` | Windows, menus, settings, editor, scroll sync, documents, and what connects the editor to the preview |
 | `Sting` | The app itself, which only starts `AppCore` |
 | `TestCorpus` | Makes the documents that tests and benchmarks use |
 | `bench` | Benchmarks and their budgets |
@@ -53,7 +54,8 @@ One full render runs at a time, always from the newest text, so slow documents r
 
 What the app does for its users is in the [user guide](https://sting.kevinformatics.com). These are the choices behind it.
 
-- **The preview's scripts and styles are files, but the app does not read them.** They are in `Sources/AppCore/Resources/Web`, and SwiftPM compiles them into the program, so launch does not wait for the disk. The Swift code that loads a script says what it is for and fills in its values, such as `__MESSAGE__`. A test checks the syntax of every script.
+- **The preview knows nothing of the editor.** `PreviewCore` cannot see `AppCore`, so something else could show or export a document without an editor. It reads no settings either: `AppCore` hands it the zoom, what to search for and what to do on a click. `RenderPipeline` and `ScrollSync`, which join the two panes, are in `AppCore`.
+- **The preview's scripts and styles are files, but the app does not read them.** They are in `Sources/PreviewCore/Resources/Web`, and SwiftPM compiles them into the program, so launch does not wait for the disk. The Swift code that loads a script says what it is for and fills in its values, such as `__MESSAGE__`. A test checks the syntax of every script.
 - **Typing help is pure functions.** Return, Tab, the Format menu, the formatting bar, the menu behind `/` and the table tools all go through `Draft` in `SourceEditing`, which knows nothing about views: text, line index and selections in, edits for one undo step out. Numbers below a new list item are not updated, because GFM only looks at a list's first number, and leaving them alone keeps edits small. The bars and the menu are subviews of the text view, so they cannot take the keyboard. The table bar works out what it can do 0.2 seconds after the last key, so typing does not pay for it.
 - **Pasting asks the parser.** The clipboard's HTML is only read: nothing in it runs or loads. `MarkdownWriter.swift` escapes text only where the parser would otherwise read it differently.
 - **One rule decides what frontmatter is.** `FrontmatterRule.swift` holds it for the preview, the source colours and the typing help.
@@ -69,10 +71,10 @@ What the app does for its users is in the [user guide](https://sting.kevinformat
 - **Files reopen where they were left.** Closing a file or quitting stores its path, line numbers and a hash of those lines, never text, for the last 100 files. The source is scrolled before the window is first drawn, and the preview stays hidden until it is at the same line, so for such a file it does without the early first screen. AppKit's own window restoration would put back stale offsets, so the source pane ignores it.
 - **Changes made by other programs appear live**, unless you have unsaved edits. Then a bar offers to reload, and undo brings your edits back.
 - **Printing uses a page of its own.** The preview lays out only what is near the visible part, may be hidden and may be dark. So printing and PDF export load the same page, with the same rules, into a temporary web view and add the styles in `print.css`. It also keeps headings with their text and table rows in one piece, which WebKit does not do by itself.
-- **The pane that follows glides.** The same lines have different heights in the two panes, so an exact follower lurches at every heading and code block. It trails by about an eighth of a second instead; jumps from the table of contents are immediate. `Glide.swift` explains the motion, and `scripts/bench.sh scroll` measures how even it is.
+- **The pane that follows glides.** The same lines have different heights in the two panes, so an exact follower lurches at every heading and code block. It trails by about an eighth of a second instead; jumps from the table of contents are immediate. `Glide.swift` explains the motion, which the page repeats in `preview.js`, and `scripts/bench.sh scroll` measures how even it is.
 - **Code gets its colours after it is shown.** Rendering knows nothing of them. The page colours only the code blocks near the visible part, a few lines at a time, and an edited block before it is drawn, so that its colours do not flash. The script for this is sent when a document first names a language it knows. `CodeTokenizer.swift` holds the names of the languages and `code-tokenizer.js` their rules: a small tokenizer of our own that needs no page, never guesses a language, and takes time in proportion to the text. `CodeColors.swift` explains why the colours are spans rather than CSS highlights.
 - **The preview lays out only what is near the visible part.** Blocks sit in groups with stated heights, which the page measures before it scrolls to a group and otherwise when idle, so scroll sync and the scrollbar stay exact. A group whose content reaches outside it is always laid out, because WebKit would cut that content off.
-- **Both panes have the same find bar.** `FindBar.swift` replaces AppKit's, which shows only a total, lets the text show through beside it, and does not line up its rows. `SourceFind.swift` searches the source; WebKit searches the preview. WebKit does not tell how many matches there are, so `FindMatches.swift` counts them by the same rules, and tests compare the two. The page only corrects the scroll position when a match lies where nothing has been measured yet.
+- **Both panes have the same find bar.** `FindBar.swift` replaces AppKit's, which shows only a total, lets the text show through beside it, and does not line up its rows. `SourceFind.swift` searches the source; WebKit searches the preview. WebKit does not tell how many matches there are, so `find-matches.js` counts them by the same rules, and tests compare the two. The page only corrects the scroll position when a match lies where nothing has been measured yet.
 
 ## Releasing
 
@@ -155,4 +157,4 @@ The guide lists only the limits that people are likely to meet. This is the long
 
 ## License
 
-Sting is under the [MIT license](LICENSE). The copies of Mermaid and Temml in `Sources/AppCore/Resources/Drawing` keep their own licenses, which are in the same folder. swift-cmark keeps its own too, in the `COPYING` file of its repository; `scripts/build-app.sh` puts a copy into the app. A released app contains Sparkle's license in the same way.
+Sting is under the [MIT license](LICENSE). The copies of Mermaid and Temml in `Sources/PreviewCore/Resources/Drawing` keep their own licenses, which are in the same folder. swift-cmark keeps its own too, in the `COPYING` file of its repository; `scripts/build-app.sh` puts a copy into the app. A released app contains Sparkle's license in the same way.

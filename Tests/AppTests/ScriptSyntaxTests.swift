@@ -2,10 +2,11 @@ import Foundation
 import JavaScriptCore
 import Testing
 @testable import AppCore
+@testable import PreviewCore
 
 /// Parses every script of the app without running it, so that a typo names its file and line.
 @Suite struct ScriptSyntaxTests {
-    private static let folder = URL(filePath: #filePath).appending(path: "../../../Sources/AppCore/Resources/Web").standardized
+    private static let folder = URL(filePath: #filePath).appending(path: "../../../Sources/PreviewCore/Resources/Web").standardized
     /// These run as the body of an async function, so they may use `return` and `await` outside of any other.
     private static let bodies: Set = ["drawings.js", "print.js"]
 

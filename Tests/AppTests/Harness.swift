@@ -4,6 +4,7 @@ import TestCorpus
 import Testing
 import WebKit
 @testable import AppCore
+@testable import PreviewCore
 
 /// Settings of this process only. The suites run at the same time and would share the usual ones.
 final class MemoryDefaults: UserDefaults {

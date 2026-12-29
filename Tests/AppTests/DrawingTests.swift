@@ -4,6 +4,7 @@ import Synchronization
 import Testing
 import WebKit
 @testable import AppCore
+@testable import PreviewCore
 
 @MainActor @Suite(.serialized) struct DrawingTests {
     private static let diagram = "```mermaid\nflowchart LR\n  A[Start] --> B[End]\n```"

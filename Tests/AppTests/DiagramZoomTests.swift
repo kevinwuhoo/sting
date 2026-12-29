@@ -1,6 +1,7 @@
 import AppKit
 import Testing
 @testable import AppCore
+@testable import PreviewCore
 
 /// Clicks, keys and scrolling are events sent to the view, because the page ignores clicks that a script makes.
 @MainActor @Suite(.serialized) struct DiagramZoomTests {

@@ -170,7 +170,7 @@ import WebKit
     static func file(_ name: String) -> URL? {
         let folders = [Bundle.main.resourceURL, Bundle.main.bundleURL, Bundle(for: Drawings.self).bundleURL.deletingLastPathComponent()]
         return folders.lazy.compactMap(\.self).flatMap { folder in
-            ["Drawing", "Sting_AppCore.bundle/Drawing", "Sting_AppCore.bundle/Contents/Resources/Drawing"].map { folder.appending(path: "\($0)/\(name)") }
+            ["Drawing", "Sting_PreviewCore.bundle/Drawing", "Sting_PreviewCore.bundle/Contents/Resources/Drawing"].map { folder.appending(path: "\($0)/\(name)") }
         }.first { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }
     }
 

@@ -4,15 +4,15 @@ import WebKit
 
 /// The preview's page made ready for paper: the same document, styles and rules, in a web view of its own. The pane on
 /// screen stays as it is. It lays out only what is in view, may be hidden, and may be dark.
-@MainActor enum PrintPage {
-    static let margin = 54.0
+@MainActor package enum PrintPage {
+    package static let margin = 54.0
     /// WebKit fits this many of the page's pixels into a point.
     static let pixelsPerPoint = 1.25
 
     /// Nothing scrolls on paper, so everything has to fit its width.
     private static let css = WebFile.text(PackageResources.print_css)
 
-    static func load(_ text: TextSnapshot, as dialect: any Dialect, folder: URL?, allowsRemoteImages: Bool, paper: NSSize) async throws -> PreviewView {
+    package static func load(_ text: TextSnapshot, as dialect: any Dialect, folder: URL?, allowsRemoteImages: Bool, paper: NSSize) async throws -> PreviewView {
         let document = await Renderer().render(text, as: dialect)
         let view = PreviewView()
         // As on paper, so that what the script measures is right. Printing is blank without a size.

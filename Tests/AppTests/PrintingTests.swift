@@ -6,6 +6,7 @@ import Synchronization
 import TestCorpus
 import Testing
 @testable import AppCore
+@testable import PreviewCore
 
 /// Nothing here shows a panel or goes to a printer: every test prints to a file.
 @MainActor @Suite(.serialized) struct PrintingTests {

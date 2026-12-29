@@ -1,4 +1,5 @@
 import AppKit
+import PreviewCore
 
 /// The size of the text in every window, in points of the source font. The preview is zoomed by the same ratio.
 @MainActor enum TextSize {
@@ -26,4 +27,9 @@ import AppKit
         DocumentWindowController.defaults.set(size, forKey: key)
         for window in NSApp.windows { (window.windowController as? DocumentWindowController)?.applyTextSize() }
     }
+}
+
+extension PreviewView {
+    /// Zoom outlasts the page and its process. To the page it looks like a resized window.
+    func applyTextSize() { if pageZoom != TextSize.zoom { pageZoom = TextSize.zoom } }
 }

@@ -2,6 +2,7 @@ import AppKit
 import CryptoKit
 import DocumentIO
 import MarkdownCore
+import PreviewCore
 
 @objc(MarkdownDocument)
 public final class MarkdownDocument: NSDocument {
