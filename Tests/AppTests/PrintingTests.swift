@@ -228,12 +228,14 @@ private extension Harness {
 }
 
 extension MarkdownDocument {
-    /// Prints into a file, as Export as PDF does once its panel has closed.
-    func pdf(timeout: Duration = .seconds(20)) async throws -> PDFDocument {
+    /// Prints into a file, as Export as PDF does once its panel has closed. Without page numbers, so that a page's text
+    /// is the document's; `PageNumberTests` has them.
+    func pdf(timeout: Duration = .seconds(20), settings: [NSPrintInfo.AttributeKey: Any] = [.headerAndFooter: false]) async throws -> PDFDocument {
         let folder = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let url = folder.appending(path: "out.pdf"), printed = Printed(), deadline = ContinuousClock.now + timeout
-        print(withSettings: [.jobDisposition: NSPrintInfo.JobDisposition.save, .jobSavingURL: url], showPrintPanel: false,
+        let file: [NSPrintInfo.AttributeKey: Any] = [.jobDisposition: NSPrintInfo.JobDisposition.save, .jobSavingURL: url]
+        print(withSettings: file.merging(settings) { $1 }, showPrintPanel: false,
               delegate: printed, didPrint: #selector(Printed.document(_:didPrint:contextInfo:)), contextInfo: nil)
         while printed.succeeded == nil, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
         #expect(printed.succeeded == true)
