@@ -167,6 +167,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     var lineInView: Double { sync?.lineInView ?? editor.lineInView }
 
     func stop() {
+        editor.textView.vim?.stop()
         isStopped = true
         editor.stopGliding()
         pipeline?.isActive = false

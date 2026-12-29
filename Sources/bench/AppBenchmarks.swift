@@ -35,6 +35,10 @@ import TestCorpus
             report.add("fast typing: until its block is laid out, \(c.name)", fast.preview, budget: nil)
             report.add("key: until a full render confirms it, \(c.name)", try await session.confirm(count: 12), budget: nil)
         }
+        if usesVimKeys, ["1 MB", "10 MB"].contains(c.name) {
+            // `x` and `dd` first: they delete what the rows above typed, so every press has something to delete.
+            for command in ["x", "dd", "j", "w"] { report.add("Vim \(command): until drawn, \(c.name)", try await session.command(command, count: 40), budget: nil) }
+        }
         if c.name == "1 MB" {
             report.add("scroll: jump to a line and draw, \(c.name)", session.jump(count: 100), budget: 16.7)
             report.note(String(format: "memory with 1 MB open: app %.0f MB, preview process %.0f MB", footprint(getpid()), footprint(session.webProcess)))
@@ -64,7 +68,7 @@ import TestCorpus
     for run in 0...10 {
         let process = Process(), pipe = Pipe()
         process.executableURL = program
-        process.arguments = [file.path(percentEncoded: false)]
+        process.arguments = [file.path(percentEncoded: false)] + (usesVimKeys ? ["-usesVimKeys", "YES"] : [])
         process.environment = ProcessInfo.processInfo.environment.merging(["STING_TRACE_LAUNCH": "1"]) { $1 }
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
@@ -147,13 +151,17 @@ import TestCorpus
         let middle = (text.string as NSString).range(of: "\n", range: NSRange(location: length / 2, length: length - length / 2)).location - 2
         text.setSelectedRange(NSRange(location: middle, length: 0))
         text.scrollRangeToVisible(NSRange(location: middle, length: 0))
+        if usesVimKeys, !isInserting { press("i") }
+        isInserting = true
         draw()
         try await Task.sleep(for: .milliseconds(400))
         var keys = Keys()
         for i in -3..<count { // the first few warm up
             let start = now()
             pressed[controller.pipeline!.generation + 1] = start
-            autoreleasepool { text.insertText(key, replacementRange: NSRange(location: NSNotFound, length: 0)) }
+            autoreleasepool {
+                if sendsKeys, key.count == 1 { press(key) } else { text.insertText(key, replacementRange: NSRange(location: NSNotFound, length: 0)) }
+            }
             let main = now() - start
             draw()
             if i >= 0 { keys.main.append(main); keys.flush.append(now() - start) }
@@ -164,6 +172,34 @@ import TestCorpus
         try await settle()
         keys.preview = latencies
         return keys
+    }
+
+    /// With Vim keys: whether they are in insert mode.
+    private var isInserting = false
+
+    private func press(_ key: String) {
+        controller.editor.textView.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                                                                  characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: key == "\u{1b}" ? 53 : 7)!)
+    }
+
+    /// A command of Vim's in normal mode, all its keys together, as far apart as the keys above: what the app puts off
+    /// after an edit has to happen in between, or every second press would be quick and the next one slow.
+    /// Stops if a press does nothing, which would be quick and say nothing.
+    func command(_ keys: String, count: Int, every interval: Int = 100) async throws -> [Double] {
+        if isInserting { press("\u{1b}") }
+        isInserting = false
+        let text = controller.editor.textView
+        var times: [Double] = []
+        for _ in 0..<count {
+            let before = [text.selectedRange().location, text.string.utf16.count]
+            let start = now()
+            autoreleasepool { for key in keys { press(String(key)) } }
+            draw()
+            times.append(now() - start)
+            precondition([text.selectedRange().location, text.string.utf16.count] != before, "\(keys) did nothing")
+            try await Task.sleep(for: .milliseconds(max(1, interval - Int(now() - start))))
+        }
+        return times
     }
 
     func jump(count: Int) -> [Double] {

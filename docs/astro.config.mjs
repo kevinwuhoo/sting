@@ -42,6 +42,7 @@ export default defineConfig({
 						'guides/writing-markdown',
 						'guides/images-and-links',
 						'guides/files',
+						'guides/vim-keys',
 						'guides/settings',
 						'guides/updates',
 					],

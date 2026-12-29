@@ -1,22 +1,28 @@
 import AppKit
 
-/// Something the user can turn off. It is on until then, so what is stored says that it is off.
+/// Something the user can turn on or off. Nearly all are on at first, so what is stored says that they are off. For the
+/// others it says that they are on. Either way nothing is stored until the user chooses.
 @MainActor final class Preference {
     let title: String
     /// One line below the checkbox, for what the title does not say.
     let note: String?
-    private let offKey: String
+    private let key: String
+    let isOnAtFirst: Bool
     /// For what is on screen and has to follow at once.
     private let onChange: () -> Void
 
     init(_ title: String, note: String? = nil, offKey: String, onChange: @escaping () -> Void = {}) {
-        (self.title, self.note, self.offKey, self.onChange) = (title, note, offKey, onChange)
+        (self.title, self.note, self.key, self.isOnAtFirst, self.onChange) = (title, note, offKey, true, onChange)
+    }
+
+    init(_ title: String, note: String? = nil, onKey: String, onChange: @escaping () -> Void = {}) {
+        (self.title, self.note, self.key, self.isOnAtFirst, self.onChange) = (title, note, onKey, false, onChange)
     }
 
     var isOn: Bool {
-        get { !SourceTextView.defaults.bool(forKey: offKey) }
+        get { SourceTextView.defaults.bool(forKey: key) != isOnAtFirst }
         set {
-            SourceTextView.defaults.set(!newValue, forKey: offKey)
+            SourceTextView.defaults.set(newValue != isOnAtFirst, forKey: key)
             onChange()
         }
     }
@@ -34,13 +40,18 @@ import AppKit
     static let tableBar = Preference("Show table bar", offKey: "hidesTableBar", onChange: { eachEditor { $0.tableBarOverlay.settingChanged() } })
     static let markdownPaste = Preference("Paste web pages and tables as Markdown", offKey: "pastesWithoutMarkdown")
 
+    static let vimKeys: Preference = Preference("Vim keys", onKey: "usesVimKeys") {
+        eachEditor { $0.applyVimKeys() }
+        if !Preference.vimKeys.isOn { VimEngine.discard() }
+    }
+
     private static func eachEditor(_ change: (SourceTextView) -> Void) {
         for window in NSApplication.shared.windows { (window.windowController as? DocumentWindowController).map { change($0.editor.textView) } }
     }
 
     /// What the Settings window shows, in order.
     static let groups: [(title: String, preferences: [Preference])] = [
-        ("Editing", [completion, formatBar, insertMenu, linkTargets, tableBar, tableButtons, markdownPaste, listIndent]),
+        ("Editing", [completion, formatBar, insertMenu, linkTargets, tableBar, tableButtons, markdownPaste, listIndent, vimKeys]),
         ("Preview", [doubleClick]),
         ("Files", [resume]),
     ]
