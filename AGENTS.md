@@ -18,6 +18,26 @@ The user guide is a Starlight site in `docs/`; its pages are in `docs/src/conten
 
 Write for people who use the app, not for developers, and check each statement against the code.
 
+## A build for Kevin to try
+
+Tests only imitate hands. Before Kevin merges changes that users can see or do, offer him a test build and a document that walks him through them. Make one whenever he asks.
+
+- **Combine the branches** in a worktree of their own, on a branch that is never pushed: `origin/main`, then each open branch. Fix the conflicts there and leave the pull requests as they are. Note what only the combination needed, because the branch that is merged second needs it too.
+- **Check the combination** with `scripts/test.sh` and `scripts/bench.sh`. Then try what two of the changes do together, such as a lock in a folder window: no branch has a test for that.
+- **Build it** with `scripts/build-app.sh`. The app is `build/Sting.app` in that worktree, which Git ignores. It replaces no other copy and has no updates, but it shares its settings with every copy of Sting on the Mac.
+- **Write the document** in a folder of its own under `build/`, with every file its steps need beside it: a long document, pictures to drag, a folder to open, a file for a terminal command to change. Keep a copy of the folder, so that it can be put back.
+- **Open it** in the background: `open -g -a "$PWD/build/Sting.app" "$PWD/build/try/Try the changes.md"`. Look for a running copy first, with `pgrep -lf 'Sting.app/Contents'`, because `open` would hand the document to that one. Ask before you quit it, or add `-n` to start the test build beside it and say that two are running.
+
+The document has a section for each change:
+
+- **What it adds,** in a sentence, with a link to its pull request.
+- **Numbered steps that happen in the document itself** where they can: the words to select, the line to type on, the box to click. Say what should happen after each.
+- **What you could not check.** Real drags, real paper, other apps and VoiceOver are what he is there for.
+
+It starts with a table of what is in the build, and ends with what to put back. Whatever reaches beyond the app is his to click, such as the default app for Markdown files or the Trash: say what it changes and how to go back.
+
+When he reports back, fix each thing in its own branch, build again, and ask before you restart the copy he has open.
+
 ## Private notes
 
 If there is an `AGENTS.local.md` next to this file, read it too. In a Git worktree, look in the main checkout. It holds one person's own notes, so Git ignores it; carry on without it if it is not there.
