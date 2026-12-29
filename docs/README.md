@@ -16,4 +16,4 @@ Pages live in `src/content/docs/`. Use `.md` by default, so pages preview in Sti
 
 The short clips and pictures of the app are in `src/assets/clips/`, each in light and dark, and `src/components/Clip.astro` shows them. `scripts/guide-clips.sh` films the real app, following the steps in `Tests/AppTests/GuideClips.swift`. After changing something that a clip shows, make that one again, for example with `scripts/guide-clips.sh settings`. It needs `ffmpeg` and permission to record the screen, and opens windows while it films.
 
-The scene on the home page is `src/assets/scene/`: `dusk` for light mode and `night` for dark mode. The pictures are made from the drawings in `art/`. After changing a drawing, run `node art/render.mjs`, which needs Google Chrome and `npm install --no-save playwright-core`.
+The scene on the home page is `src/assets/scene/`: `dusk` for light mode and `night` for dark mode. The pictures are made from the drawings in `art/`. After changing a drawing, run `node art/render.mjs`, which needs Google Chrome and `npm install --no-save playwright-core`. The sword is the one in the app's icon; after changing that, run `python3 art/sword.py` first.
