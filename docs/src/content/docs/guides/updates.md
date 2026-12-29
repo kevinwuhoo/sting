@@ -10,6 +10,8 @@ A released copy of Sting checks for a new version about once a day. When there i
 
 To check, Sting downloads a small file from GitHub, where the updates are too. Nothing about you or your documents is sent. Every update is signed, and Sting refuses one that isn't.
 
+The [changelog](/reference/changelog/) lists what's new in each version.
+
 ## If an update can't be installed
 
 Sting can update itself only from a folder it can write to. If it says to move it to your Applications folder, it's still running from your Downloads folder or from the disk image it came in:
