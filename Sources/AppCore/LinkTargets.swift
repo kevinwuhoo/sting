@@ -130,7 +130,7 @@ struct LinkTarget: MenuRow, Sendable {
 
 // MARK: - When the list appears
 
-extension SourceTextView {
+extension InsertMenuOverlay {
     /// The link whose address is being typed, and what it could lead to.
     struct TypedLink {
         /// Where its opening parenthesis is.
@@ -143,53 +143,53 @@ extension SourceTextView {
 
     /// Call after a key or command that can start an address or a new part of one.
     func addressTyped() {
-        guard slash == nil, typedLink == nil, Preference.linkTargets.isOn, isEditable, !hasMarkedText(), let editor = delegate as? EditorView,
-              let draft, let address = draft.address() else { return }
-        typedLink = TypedLink(paren: editor.index.start(of: editor.index.line(at: selectedRange().location)) + address.paren)
-        updateLinkMenu()
+        guard !isOpen, Preference.linkTargets.isOn, textView.isEditable, !textView.hasMarkedText(), let editor,
+              let draft = textView.draft, let address = draft.address() else { return }
+        typedLink = TypedLink(paren: editor.index.start(of: editor.index.line(at: textView.selectedRange().location)) + address.paren)
+        updateLinks()
     }
 
     /// The address, if the caret is still in it.
     private var typedAddress: Draft.Address? {
-        guard let link = typedLink, let editor = delegate as? EditorView, let draft, let address = draft.addressAtCaret(),
-              editor.index.start(of: editor.index.line(at: selectedRange().location)) + address.paren == link.paren else { return nil }
+        guard let link = typedLink, let editor, let draft = textView.draft, let address = draft.addressAtCaret(),
+              editor.index.start(of: editor.index.line(at: textView.selectedRange().location)) + address.paren == link.paren else { return nil }
         return address
     }
 
     var isInTypedLink: Bool { typedAddress != nil }
 
     /// Call when the text has changed.
-    func updateLinkMenu(isNew: Bool = false) {
+    func updateLinks(isNew: Bool = false) {
         guard let link = typedLink else { return }
-        guard !hasMarkedText() else { insertMenu?.isHidden = true; return } // it returns when the input method has finished
-        guard let address = typedAddress, let storage = textStorage else { return closeInsertMenu() }
+        guard !textView.hasMarkedText() else { return hide() } // it returns when the input method has finished
+        guard let address = typedAddress, let storage = textView.textStorage else { return close() }
         let typed = storage.mutableString.substring(with: NSRange(location: link.paren + 1, length: address.caret - address.paren - 1))
-        guard let (place, query) = LinkTarget.Place.read(typed, isImage: address.isImage) else { return closeInsertMenu() }
+        guard let (place, query) = LinkTarget.Place.read(typed, isImage: address.isImage) else { return close() }
         guard place == link.place else { return load(place) }
         guard let targets = link.targets else { return }
         let found = LinkTarget.matching(query, in: targets)
         // Nothing is left to choose once an address is complete, and Return should be an ordinary one again.
-        guard !found.isEmpty, !found.contains(where: { $0.address == typed }) else { insertMenu?.isHidden = true; return }
-        showMenu(found, named: "Link to", isNew: isNew)
+        guard !found.isEmpty, !found.contains(where: { $0.address == typed }) else { return hide() }
+        show(found, named: "Link to", isNew: isNew)
     }
 
     /// Finds what is there, in the background. Leaving the place cancels it.
     private func load(_ place: LinkTarget.Place) {
         typedLink?.loading?.cancel()
-        insertMenu?.isHidden = true
-        let owner = window?.windowController?.document as? MarkdownDocument, document = owner?.fileURL, folder = document?.deletingLastPathComponent()
+        hide()
+        let owner = textView.window?.windowController?.document as? MarkdownDocument, document = owner?.fileURL, folder = document?.deletingLastPathComponent()
         let find: @Sendable () async -> [LinkTarget]
         switch place {
         case .headings(path: ""):
-            guard let text = (delegate as? EditorView)?.snapshot() else { return closeInsertMenu() }
+            guard let text = editor?.snapshot() else { return close() }
             let dialect = owner?.dialect ?? MarkdownDocument.defaultDialect
             find = { await LinkTarget.headings(of: text, as: dialect) }
         case .headings(let path):
-            guard let folder else { return closeInsertMenu() }
+            guard let folder else { return close() }
             let dialect = MarkdownDocument.defaultDialect // as when the link opens it
             find = { await LinkTarget.headings(ofFile: path, in: folder, as: dialect) }
         case .files(let path, let areImages):
-            guard let folder else { return closeInsertMenu() } // not saved yet
+            guard let folder else { return close() } // not saved yet
             find = { await LinkTarget.files(at: path, in: folder, areImages: areImages, except: document) }
         }
         typedLink?.place = place
@@ -198,13 +198,13 @@ extension SourceTextView {
             let targets = await find()
             guard !Task.isCancelled, let self else { return }
             typedLink?.targets = targets
-            updateLinkMenu(isNew: true)
+            updateLinks(isNew: true)
         }
     }
 
     func insert(_ target: LinkTarget) {
-        closeInsertMenu()
-        guard edit({ $0.linking(to: target.address, isFolder: target.kind == .folder) }), target.kind == .folder else { return }
+        close()
+        guard textView.edit({ $0.linking(to: target.address, isFolder: target.kind == .folder) }), target.kind == .folder else { return }
         addressTyped() // for what is in it
     }
 }

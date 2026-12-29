@@ -24,14 +24,14 @@ import AppKit
     static let completion = Preference("Complete lists and pairs while typing", offKey: "typesWithoutCompletion")
     static let formatBar = Preference("Show formatting bar on selection", offKey: "hidesFormatBar", onChange: { eachEditor { $0.hideBar() } })
     static let insertMenu = Preference("Show insert menu after typing /", offKey: "hidesInsertMenu", onChange: { eachEditor { $0.closeInsertMenu() } })
-    static let tableButtons = Preference("Show + buttons at tables", offKey: "hidesTableButtons", onChange: { eachEditor { $0.hideTableButtons() } })
+    static let tableButtons = Preference("Show + buttons at tables", offKey: "hidesTableButtons", onChange: { eachEditor { $0.tableButtonsOverlay.hide() } })
     static let doubleClick = Preference("Double-click the preview to edit that place", offKey: "ignoresDoubleClick")
     static let linkTargets = Preference("Suggest headings and files while typing a link", offKey: "hidesLinkTargets", onChange: { eachEditor { $0.closeInsertMenu() } })
     static let listIndent = Preference("Line up wrapped list items", offKey: "leavesWrappedListItems", onChange: { EditorView.applyListIndent() })
     static let resume: Preference = Preference("Reopen files where you left off", offKey: "opensFilesAtTheTop") {
         if !Preference.resume.isOn { ResumePosition.forgetAll() }
     }
-    static let tableBar = Preference("Show table bar", offKey: "hidesTableBar", onChange: { eachEditor { $0.tableBarSettingChanged() } })
+    static let tableBar = Preference("Show table bar", offKey: "hidesTableBar", onChange: { eachEditor { $0.tableBarOverlay.settingChanged() } })
     static let markdownPaste = Preference("Paste web pages and tables as Markdown", offKey: "pastesWithoutMarkdown")
 
     private static func eachEditor(_ change: (SourceTextView) -> Void) {

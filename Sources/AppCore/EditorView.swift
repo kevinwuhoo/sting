@@ -194,7 +194,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     /// Takes on the size in `SyntaxTheme.base`, with the same line at the sync point. Not an edit: nothing to undo or save.
     func applyTextSize() {
         let line = heldLine ?? syncLine, scrolls = maxScroll > 0
-        textView.hideTableButtons()
+        for overlay in textView.overlays { overlay.layoutWillChange() }
         storage.setAttributes(SyntaxTheme.base, range: NSRange(location: 0, length: storage.length))
         useBaseForTyping()
         undoHoldsOldSizes = true
@@ -208,7 +208,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         guard container.lineUpListItems != Preference.listIndent.isOn else { return }
         let line = heldLine ?? syncLine, scrolls = maxScroll > 0
         container.lineUpListItems.toggle()
-        textView.hideTableButtons()
+        for overlay in textView.overlays { overlay.layoutWillChange() }
         layoutManager.invalidateLayout(forCharacterRange: NSRange(location: 0, length: storage.length), actualCharacterRange: nil)
         if scrolls { scroll(toSyncLine: line) }
         placeOverlays()
@@ -246,27 +246,22 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
             storage.setAttributes(SyntaxTheme.base, range: range)
         }
         colorVisibleLines()
-        textView.hideTableButtons()
-        if isUpdating { textView.closeInsertMenu() } else { textView.updateInsertMenu() }
+        for overlay in textView.overlays { overlay.textChanged(byUser: !isUpdating) }
         if isFindBarVisible {
             if documentUndoManager?.isUndoing != true, documentUndoManager?.isRedoing != true { findBar?.textWasEdited() }
             findBar?.refresh(after: .milliseconds(150))
         }
-        if !isUpdating || textView.barTable != nil { textView.tableBarMayChange() }
         onEdit(!isUpdating)
     }
 
     /// Covers typing, clicking and Find. `scrollRangeToVisible` would be no use as a signal, because TextKit also
     /// calls it while refining layout.
     public func textViewDidChangeSelection(_ notification: Notification) {
-        textView.hideBar()
-        textView.checkSlash()
+        let byUser = !isLoading && !isUpdating
+        for overlay in textView.overlays { overlay.selectionChanged(byUser: byUser) }
         if isFindBarVisible { noteFoundMatch() }
         if isFindBarVisible { findBar?.refresh(after: found?.version == version ? .zero : .milliseconds(150)) }
-        if !isLoading, !isUpdating {
-            userWillScroll()
-            textView.tableBarMayChange()
-        }
+        if byUser { userWillScroll() }
     }
 
     /// Only bookkeeping happens here. Changing attributes at this point would widen the edited range and
@@ -370,10 +365,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
     @objc private func didScroll() {
         colorVisibleLines()
-        textView.barDidScroll()
-        textView.insertMenuDidScroll()
-        textView.hideTableButtons()
-        textView.placeTableBar()
+        for overlay in textView.overlays { overlay.scrolled() }
         onScroll()
     }
 
@@ -403,17 +395,16 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     }
 
     private func placeOverlays() {
-        guard textView.isBarVisible || textView.isInsertMenuVisible || textView.isTableBarVisible else { return }
+        guard textView.overlays.contains(where: { $0.followsLayout }) else { return }
         DispatchQueue.main.async { [weak self] in
-            self?.textView.placeBar()
-            self?.textView.placeInsertMenu()
-            self?.textView.placeTableBar()
+            guard let self else { return }
+            for overlay in textView.overlays { overlay.layoutChanged() }
         }
     }
 
     public override func scrollWheel(with event: NSEvent) {
         userWillScroll()
-        if event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0 { textView.releaseTableBar() }
+        if event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0 { for overlay in textView.overlays { overlay.userWillAct() } }
         super.scrollWheel(with: event)
     }
 
@@ -575,23 +566,18 @@ public final class SourceTextView: NSTextView {
     /// Whether Escape closed something outside the source.
     var onEscape: () -> Bool = { false }
     fileprivate var beforeDrawing: () -> Void = {}
-    var formatBar: FormatBar?
-    var isBarDue = false
-    var insertMenu: InsertMenu?
-    var slash: Slash?
-    var typedLink: TypedLink?
-    var tableButtons: [TableButton] = []
-    var hovered: HoveredTable?
-    var tableState: TableState?
-    var tableBar: TableBar?
-    var barTable: BarTable?
-    var isTableBarDue = false, isTableBarHeld = false, hasLostFocus = false
-    /// The first line of the table where Escape has hidden the bar.
-    var dismissedTable: Int?
 
-    /// The text wraps anew, so the buttons at a table would be in the wrong place.
+    /// What floats over the text. They hear of events in this order, so the table bar already knows whether a menu is
+    /// open. Keys and commands are offered in the opposite order, to the one in front first.
+    private(set) lazy var overlays: [SourceOverlay] = [formatBarOverlay, insertMenuOverlay, tableBarOverlay, tableButtonsOverlay]
+    // These have names because they make room for each other, and because commands use them.
+    private(set) lazy var formatBarOverlay = FormatBarOverlay(over: self)
+    private(set) lazy var insertMenuOverlay = InsertMenuOverlay(over: self)
+    private(set) lazy var tableBarOverlay = TableBarOverlay(over: self)
+    private(set) lazy var tableButtonsOverlay = TableButtonsOverlay(over: self)
+
     public override func setFrameSize(_ size: NSSize) {
-        if size.width != frame.width { hideTableButtons() }
+        if size.width != frame.width { for overlay in overlays { overlay.layoutWillChange() } }
         super.setFrameSize(size)
     }
 
@@ -600,57 +586,59 @@ public final class SourceTextView: NSTextView {
         super.viewWillDraw()
     }
 
-    public override func keyDown(with event: NSEvent) { onUserInput(); releaseTableBar(); super.keyDown(with: event) }
+    public override func keyDown(with event: NSEvent) {
+        onUserInput()
+        for overlay in overlays { overlay.userWillAct() }
+        for overlay in overlays.reversed() where overlay.handles(key: event) { return }
+        super.keyDown(with: event)
+    }
     public override func mouseDown(with event: NSEvent) {
         onUserInput()
-        hideBar()
-        closeInsertMenu()
-        hideTableButtons()
+        for overlay in overlays { overlay.pointerPressed() }
         super.mouseDown(with: event) // returns when the button is released
-        selectionMade()
-        tableBarMayChange()
+        for overlay in overlays { overlay.pointerReleased() }
     }
 
-    public override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) { hideBar(); closeInsertMenu(); super.willOpenMenu(menu, with: event) }
-    public override func resignFirstResponder() -> Bool { hideBar(); closeInsertMenu(); hideTableBar(); hasLostFocus = true; return super.resignFirstResponder() }
-    /// Back from the Find bar, say. Not when a document opens: then nobody has put the caret anywhere yet.
+    public override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        for overlay in overlays { overlay.contextMenuWillOpen() }
+        super.willOpenMenu(menu, with: event)
+    }
+    public override func resignFirstResponder() -> Bool {
+        for overlay in overlays { overlay.focusLost() }
+        return super.resignFirstResponder()
+    }
     public override func becomeFirstResponder() -> Bool {
         guard super.becomeFirstResponder() else { return false }
-        if hasLostFocus { tableBarMayChange() }
+        for overlay in overlays { overlay.focusGained() }
         return true
     }
 
     public override func doCommand(by selector: Selector) {
-        if insertMenuHandles(selector) { return }
-        if selector == #selector(cancelOperation(_:)), isBarVisible || isBarDue { return hideBar() }
-        if selector == #selector(cancelOperation(_:)), onEscape() { return }
+        for overlay in overlays.reversed() where overlay.handles(selector) { return }
         if selector == #selector(cancelOperation(_:)) {
-            if isTableBarDue { updateTableBar() } // about to appear
-            if isTableBarVisible { return dismissTableBar() }
+            if onEscape() { return }
+            for overlay in overlays.reversed() where overlay.handlesEscape() { return }
         }
         super.doCommand(by: selector)
     }
 
-    private var overlays: [NSView] { ([formatBar, tableBar, insertMenu].compactMap { $0 } + tableButtons).filter { !$0.isHidden } }
-
     /// `NSTextView` leaves its subviews out, so VoiceOver would not find them.
     public override func accessibilityChildren() -> [Any]? {
-        overlays.isEmpty ? super.accessibilityChildren() : (super.accessibilityChildren() ?? []) + overlays
+        let shown = overlays.flatMap(\.shown)
+        return shown.isEmpty ? super.accessibilityChildren() : (super.accessibilityChildren() ?? []) + shown
     }
 
     /// `NSTextView` sets its own pointer even over a subview.
     public override func mouseMoved(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        if overlays.contains(where: { $0.frame.contains(point) }) { return NSCursor.arrow.set() }
-        releaseTableBar()
+        if overlays.contains(where: { $0.shown.contains { $0.frame.contains(point) } }) { return NSCursor.arrow.set() }
         super.mouseMoved(with: event)
-        updateTableButtons(at: point)
+        for overlay in overlays { overlay.pointerMoved(to: point) }
     }
 
     public override func mouseExited(with event: NSEvent) {
         super.mouseExited(with: event)
-        releaseTableBar()
-        hideTableButtons()
+        for overlay in overlays { overlay.pointerLeft() }
     }
     public override func performFindPanelAction(_ sender: Any?) { (enclosingScrollView as? EditorView)?.performFind(sender) }
     public override func performTextFinderAction(_ sender: Any?) { performFindPanelAction(sender) }
@@ -668,7 +656,7 @@ public final class SourceTextView: NSTextView {
 
     public override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
         super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
-        updateInsertMenu() // AppKit does not always say that the text has changed
+        for overlay in overlays { overlay.compositionChanged() }
     }
 
     /// Committing a composition may leave the text unchanged, so AppKit sends no change notification.
