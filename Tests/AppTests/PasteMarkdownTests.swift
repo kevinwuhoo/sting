@@ -5,7 +5,7 @@ import Testing
 @testable import AppCore
 
 /// The clipboard belongs to the user, and the commands always use it. So in this process it is a private one.
-@MainActor private let ownClipboard: Void = {
+@MainActor let ownClipboard: Void = {
     let own = NSPasteboard.withUniqueName()
     let replacement: @convention(block) (AnyObject) -> NSPasteboard = { _ in own }
     method_setImplementation(class_getClassMethod(NSPasteboard.self, NSSelectorFromString("generalPasteboard"))!, imp_implementationWithBlock(replacement))

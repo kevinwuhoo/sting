@@ -101,6 +101,27 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         return TextSnapshot(copying: storage.mutableString, range: NSRange(location: start, length: end - start))
     }
 
+    /// Where images go once they are saved. The places move along with the text around them.
+    private var places: [Int: NSRange] = [:]
+    private var lastPlace = 0
+    var savingImages: Task<Void, Never>?
+
+    func hold(_ range: NSRange) -> Int {
+        lastPlace += 1
+        places[lastPlace] = range
+        return lastPlace
+    }
+    func release(_ place: Int) -> NSRange { places.removeValue(forKey: place)! }
+    func movePlaces(at old: NSRange, to new: Int) { places = places.mapValues { $0 == old ? NSRange(location: new, length: 0) : $0 } }
+
+    private func movePlaces(past range: NSRange, delta: Int) {
+        let start = range.location, end = range.upperBound - delta // before the change
+        places = places.mapValues { place in
+            if start >= place.upperBound, end > place.location || start == end { return place }
+            return end <= place.location ? NSRange(location: place.location + delta, length: place.length) : NSRange(location: range.upperBound, length: 0)
+        }
+    }
+
     var isComposing: Bool { textView.hasMarkedText() }
 
     func takeEdits() -> LineChange? {
@@ -253,6 +274,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     public func textStorage(_ storage: NSTextStorage, willProcessEditing mask: NSTextStorageEditActions, range: NSRange, changeInLength delta: Int) {
         if mask.contains(.editedCharacters) { version += 1 }
         guard !isLoading, mask.contains(.editedCharacters) else { return }
+        if !places.isEmpty { movePlaces(past: range, delta: delta) }
         if undoHoldsOldSizes, let undo = documentUndoManager, undo.isUndoing || undo.isRedoing { noteRestored(range, delta: delta) }
         let change = index.edit(location: range.location, newLength: range.length, delta: delta, read: read)
         if change.replaced.count != change.insertedCount {

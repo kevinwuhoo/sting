@@ -17,6 +17,26 @@ Images on your Mac appear in the preview. Paths are relative to the document's f
 
 Save a new document first. Until then it has no folder, so local images can't be found.
 
+### Paste or drop an image
+
+Sting saves the image next to your document and writes the Markdown for it where your cursor is:
+
+| What you do | What Sting does |
+|---|---|
+| Paste a screenshot, or an image copied in a browser or another app | Saves it as a new file named after the document, such as `Trip-plan-image-1.png` |
+| Paste an image file copied in Finder, or drop one on the source | Copies the file next to the document, under the same name. If it's already in the document's folder, or in a folder inside it, Sting only refers to it |
+
+The cursor is then where the description goes. For a file, the file's name is filled in and selected, so you can type over it. If you select text before you paste, that text becomes the description.
+
+- **Existing files are never replaced.** If a name is taken, the new file gets a number.
+- **Several files** go side by side on one line, also in a list item or a table cell.
+- **⌘Z** removes the reference. The image file stays in the folder, so delete it in Finder if you don't want it.
+- **Formats:** pasted PNG, JPEG and GIF images are saved as they are, and others, such as TIFF, as PNG. Image files keep their format. You can add PNG, JPEG, GIF, WebP, HEIC, TIFF, BMP, ICO, SVG and AVIF files.
+
+Save a new document first, or Sting asks you to. In code, formulas, HTML and frontmatter, images can't be added.
+
+If you copied text along with a picture, as spreadsheets do, you get the text. Sting never fetches the image from the web: one that you drag from a browser is not saved, so use **Copy Image** there and paste.
+
 ## Remote images
 
 Images from the web are blocked at first. When a document has some, a notice above the preview says so. Click **Load Images** there, or choose **View > Load Remote Images** at any time. If you close the notice, it doesn't come back while the document is open.
