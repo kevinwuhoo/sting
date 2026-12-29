@@ -26,7 +26,7 @@ import ToolRequest
         @objc func open(_ event: NSAppleEventDescriptor, withReply reply: NSAppleEventDescriptor) {
             let list = event.paramDescriptor(forKeyword: keyDirectObject)!, files = (1...list.numberOfItems).map { list.atIndex($0)!.fileURLValue! }
             Task {
-                if waits { try await Task.sleep(for: .milliseconds(50)) }
+                if waits { try? await Task.sleep(for: .milliseconds(50)) }
                 for file in files { NSDocumentController.shared.openDocument(withContentsOf: file, display: true) { _, _, error in #expect(error == nil) } }
             }
         }
