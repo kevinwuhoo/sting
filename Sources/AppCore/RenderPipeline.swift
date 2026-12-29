@@ -249,6 +249,15 @@ import PreviewCore
         return true
     }
 
+    /// The source of whole blocks. Nil if the page is behind the text, or their lines cannot be told.
+    func source(of part: PreviewView.Part) -> String? {
+        guard showsCurrentText(inBlocks: part.blockCount), !part.blocks.isEmpty, let editor, !editor.isComposing else { return nil }
+        let lines = part.blocks.map(shown.sourceLines(ofBlock:))
+        guard lines.allSatisfy({ !$0.isEmpty }) else { return nil } // footnotes, which may be anywhere
+        let start = editor.index.start(of: lines.first!.lowerBound), end = editor.index.start(of: lines.last!.upperBound)
+        return editor.text(in: NSRange(location: start, length: end - start)).trimmingCharacters(in: .newlines)
+    }
+
     /// Where in the source a double-click was. Nil if the page is behind the text, or the place cannot be told.
     func sourceLocation(of click: DoubleClick) -> Int? {
         guard showsCurrentText(inBlocks: click.blockCount), shown.blocks.indices.contains(click.block), let editor, !editor.isComposing else { return nil }

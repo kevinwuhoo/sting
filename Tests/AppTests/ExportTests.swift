@@ -9,7 +9,7 @@ import WebKit
 @testable import PreviewCore
 
 /// Opens exported files in a plain web view, which runs scripts and loads whatever a page asks for, as a browser does.
-@MainActor private final class Browser: NSObject, WKNavigationDelegate, WKUIDelegate {
+@MainActor final class Browser: NSObject, WKNavigationDelegate, WKUIDelegate {
     let view: WKWebView
     private var loaded: CheckedContinuation<Void, Never>?
     /// Dialogs, new windows, and any page other than the file.
@@ -43,7 +43,7 @@ import WebKit
 }
 
 /// Counts the connections that a page makes.
-private final class Server: Sendable {
+final class Server: Sendable {
     let port: UInt16
     private let listener: NWListener
     private let count = Mutex(0)
@@ -382,7 +382,7 @@ private func png(_ width: Int, _ height: Int) -> Data {
 
 @MainActor @Suite(.serialized) struct ExportSecurityTests {
     /// "PWN" stands for a script that leaves a trace (without "=", or the parser would make text of a tag), and "WEB" for the address of a server that counts connections.
-    private static let hostile = [
+    static let hostile = [
         "<script>PWN</script>", "<SCRIPT SRC=//WEB/x.js></SCRIPT>", "<img src=x onerror=PWN>", "<img src=x onerror=PWN//", "<svg onload=PWN>", "<svg/onload=PWN>",
         "<svg><script>PWN</script></svg>", "<svg><script href='data:text/javascript,PWN'/></svg>", "<svg><g onload=PWN></g><animate onbegin=PWN attributeName=x dur=1s></svg>",
         "<svg><set attributeName=onmouseover to=PWN /></svg>", "<svg><a href='javascript:PWN'><text y=9>x</text></a></svg>",
@@ -425,7 +425,7 @@ private func png(_ width: Int, _ height: Int) -> Data {
     ]
 
     /// Loads a page, then touches everything in it. Returns what was run or asked for.
-    private func provoke(_ page: String, _ server: Server) async throws -> [String] {
+    func provoke(_ page: String, _ server: Server) async throws -> [String] {
         let folder = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appending(path: "a.html")
@@ -446,7 +446,7 @@ private func png(_ width: Int, _ height: Int) -> Data {
         return browser.surprises + (traces ?? ["the page is gone"]) + (server.connections > before ? ["the network"] : [])
     }
 
-    private func armed(_ server: Server) -> [String] {
+    func armed(_ server: Server) -> [String] {
         Self.hostile.enumerated().map { $1.replacingOccurrences(of: "PWN", with: "window.pwned\($0)++").replacingOccurrences(of: "WEB", with: "127.0.0.1:\(server.port)") }
     }
 
