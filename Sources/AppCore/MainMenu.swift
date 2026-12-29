@@ -14,6 +14,7 @@ import SourceEditing
         add(to: main, name, [item("About \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))] + updates + [
             .separator(),
             item("Settings…", #selector(AppDelegate.showSettings(_:)), ","),
+            item("Install Command Line Tool…", #selector(AppDelegate.installCommandLineTool(_:))),
             .separator(),
             item("Hide \(name)", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),

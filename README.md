@@ -47,6 +47,8 @@ One full render runs at a time, always from the newest text, so slow documents r
 | `PreviewCore` | Shows, prints and exports a document: the page with its scripts and styles, diagrams, formulas, code colours |
 | `AppCore` | Windows, menus, settings, editor, scroll sync, documents, and what connects the editor to the preview |
 | `Sting` | The app itself, which only starts `AppCore` |
+| `ToolRequest` | The arguments of the `sting` command, and what it and the app send each other |
+| `StingTool` | The `sting` command, which is in the app at `Contents/Helpers/sting` |
 | `TestCorpus` | Makes the documents that tests and benchmarks use |
 | `bench` | Benchmarks and their budgets |
 
@@ -74,6 +76,8 @@ What the app does for its users is in the [user guide](https://sting.kevinformat
 - **The pane that follows glides.** The same lines have different heights in the two panes, so an exact follower lurches at every heading and code block. It trails by about an eighth of a second instead; jumps from the table of contents are immediate. `Glide.swift` explains the motion, which the page repeats in `preview.js`, and `scripts/bench.sh scroll` measures how even it is.
 - **Code gets its colours after it is shown.** Rendering knows nothing of them. The page colours only the code blocks near the visible part, a few lines at a time, and an edited block before it is drawn, so that its colours do not flash. The script for this is sent when a document first names a language it knows. `CodeTokenizer.swift` holds the names of the languages and `code-tokenizer.js` their rules: a small tokenizer of our own that needs no page, never guesses a language, and takes time in proportion to the text. `CodeColors.swift` explains why the colours are spans rather than CSS highlights.
 - **The preview lays out only what is near the visible part.** Blocks sit in groups with stated heights, which the page measures before it scrolls to a group and otherwise when idle, so scroll sync and the scrollbar stay exact. A group whose content reaches outside it is always laid out, because WebKit would cut that content off.
+- **The `sting` command sends an ordinary Apple event.** It is the one with which Finder opens files, with an extra parameter for lines, piped text and waiting. Launch Services starts the app if needed, and drops events of any other kind. A URL scheme would let web pages open local files, so there is none. `ToolRequests.swift` notices the parameter and otherwise leaves the event to AppKit. Any program of the same user can send such an event, so a request can do nothing that opening a file could not: it opens documents, moves the caret, and writes one byte to a pipe that the user owns.
+- **A waiting `sting` reads from a named pipe.** It makes the pipe in a new folder that only the user can enter. The app holds the other end until the documents are closed, and the system closes it if the app crashes, which ends the wait too.
 - **Both panes have the same find bar.** `FindBar.swift` replaces AppKit's, which shows only a total, lets the text show through beside it, and does not line up its rows. `SourceFind.swift` searches the source; WebKit searches the preview. WebKit does not tell how many matches there are, so `find-matches.js` counts them by the same rules, and tests compare the two. The page only corrects the scroll position when a match lies where nothing has been measured yet.
 
 ## Releasing

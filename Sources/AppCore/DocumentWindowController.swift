@@ -119,8 +119,15 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         }
     }
 
-    /// For a document that opens further down, whatever size its window has by now.
-    private func keepOpeningLine() { if let line = editor.heldLine { editor.scroll(toSyncLine: line) } }
+    /// For a document that opens further down, whatever size its window has by now. In a new window the first attempt can
+    /// end far too early, while the heights of short lines are still estimates.
+    private func keepOpeningLine() {
+        guard let line = editor.heldLine else { return }
+        for _ in 0..<3 {
+            editor.scroll(toSyncLine: line)
+            if abs(editor.syncLine - line) < 1 { return }
+        }
+    }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
 
@@ -330,9 +337,10 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         updateOutline()
     }
 
-    func jump(toLine line: Int) {
+    /// The caret goes to the start of the line, or to the place given.
+    func jump(toLine line: Int, caret: Int? = nil) {
         // Typing goes on from there. While an input method is composing, that would end it.
-        if !editor.isComposing { editor.textView.setSelectedRange(NSRange(location: editor.index.start(of: line), length: 0)) }
+        if !editor.isComposing { editor.textView.setSelectedRange(NSRange(location: caret ?? editor.index.start(of: line), length: 0)) }
         preview?.closeZoom()
         if let sync { sync.jump(to: line) } else { editor.scroll(toSyncLine: Double(line)) } // the preview will follow
     }
