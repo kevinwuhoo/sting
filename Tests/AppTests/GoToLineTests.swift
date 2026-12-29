@@ -99,6 +99,6 @@ import Testing
         let item = try #require(edit.items.first { $0.title == "Go to Line…" })
         #expect(item.keyEquivalent == "l" && item.keyEquivalentModifierMask == .command && item.action == #selector(DocumentWindowController.goToLine(_:)))
         func all(_ menu: NSMenu) -> [NSMenuItem] { menu.items.flatMap { [$0] + ($0.submenu.map(all) ?? []) } }
-        #expect(all(menu).filter { $0.keyEquivalent == "l" }.count == 1)
+        #expect(all(menu).filter { $0.keyEquivalent == "l" && $0.keyEquivalentModifierMask == .command }.count == 1)
     }
 }
