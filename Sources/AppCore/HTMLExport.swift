@@ -26,8 +26,8 @@ import WebKit
     nonisolated static let maxImageSize = 20_000_000, maxImagesSize = 100_000_000
     static var timeout = Duration.seconds(30)
 
-    static func page(for text: TextSnapshot, named name: String, folder: URL?, allowsRemoteImages: Bool) async throws -> Data {
-        let blocks = await Renderer().render(text, as: GFMDialect()).blocks.map(\.html)
+    static func page(for text: TextSnapshot, as dialect: any Dialect, named name: String, folder: URL?, allowsRemoteImages: Bool) async throws -> Data {
+        let blocks = await Renderer().render(text, as: dialect).blocks.map(\.html)
         return try await page(of: blocks, named: name, folder: folder, allowsRemoteImages: allowsRemoteImages)
     }
 

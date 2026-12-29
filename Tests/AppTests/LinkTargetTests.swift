@@ -43,7 +43,7 @@ import Testing
 
     @Test func headingAnchorsAreThoseOfThePreview() async {
         let text = "# What's new?\n\n## Setup\n\n### Setup\n\n# C++ & C\n\n# Über **uns**\n\n# 🎉\n\n> # Quoted"
-        let targets = await LinkTarget.headings(of: snapshot(text))
+        let targets = await LinkTarget.headings(of: snapshot(text), as: GFMDialect())
         #expect(targets.map(\.address) == ["#whats-new", "#setup", "#setup-1", "#c--c", "#über-uns"])
         #expect(targets.map(\.hint) == ["#", "#setup", "#setup-1", "#", "#"])
         for target in targets { #expect(html(text).contains("id=\"\(target.address.dropFirst())\"")) }
@@ -70,9 +70,9 @@ import Testing
         #expect(await LinkTarget.files(at: "im ages/../", in: folder, areImages: true).count == 3)
         #expect(await LinkTarget.files(at: "none/", in: folder, areImages: false).isEmpty)
         #expect(await LinkTarget.files(at: "", in: folder, areImages: false, limit: 2).count <= 2)
-        #expect(await LinkTarget.headings(ofFile: "im ages/one.md", in: folder).map(\.address) == ["im%20ages/one.md#one", "im%20ages/one.md#one-1"])
-        #expect(await LinkTarget.headings(ofFile: "none.md", in: folder).isEmpty)
-        #expect(await LinkTarget.headings(ofFile: "im ages/", in: folder).isEmpty)
+        #expect(await LinkTarget.headings(ofFile: "im ages/one.md", in: folder, as: GFMDialect()).map(\.address) == ["im%20ages/one.md#one", "im%20ages/one.md#one-1"])
+        #expect(await LinkTarget.headings(ofFile: "none.md", in: folder, as: GFMDialect()).isEmpty)
+        #expect(await LinkTarget.headings(ofFile: "im ages/", in: folder, as: GFMDialect()).isEmpty)
     }
 
     @Test func escapedAddressesSurviveMarkdown() throws {

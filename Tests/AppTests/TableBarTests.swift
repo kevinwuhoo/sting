@@ -183,7 +183,7 @@ import Testing
 
     @Test func aLongTableWithoutAHeaderPrintsItsColumns() async throws {
         let text = "|  |  |\n|---|---|\n" + String(repeating: "| some words | here |\n", count: 200)
-        let page = try await PrintPage.load(TextSnapshot(copying: text as NSString), folder: nil, allowsRemoteImages: false, paper: NSSize(width: 595, height: 842))
+        let page = try await PrintPage.load(TextSnapshot(copying: text as NSString), as: GFMDialect(), folder: nil, allowsRemoteImages: false, paper: NSSize(width: 595, height: 842))
         let widths = try await page.call("return [...document.querySelectorAll('table.rows tbody tr:first-child td')].map(c => c.getBoundingClientRect().width)") as? [Double]
         #expect(widths?.count == 2 && widths?.allSatisfy { $0 > 40 } == true, "\(widths ?? [])")
         #expect(try await page.call("return document.querySelector('thead').getClientRects().length") as? Int == 0)

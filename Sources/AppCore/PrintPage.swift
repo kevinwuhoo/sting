@@ -28,8 +28,8 @@ import WebKit
     .drawn { break-inside: avoid; }
     """
 
-    static func load(_ text: TextSnapshot, folder: URL?, allowsRemoteImages: Bool, paper: NSSize) async throws -> PreviewView {
-        let document = await Renderer().render(text, as: GFMDialect())
+    static func load(_ text: TextSnapshot, as dialect: any Dialect, folder: URL?, allowsRemoteImages: Bool, paper: NSSize) async throws -> PreviewView {
+        let document = await Renderer().render(text, as: dialect)
         let view = PreviewView()
         // As on paper, so that what the script measures is right. Printing is blank without a size.
         view.frame.size = NSSize(width: (paper.width - 2 * margin) * pixelsPerPoint, height: (paper.height - 2 * margin) * pixelsPerPoint)
