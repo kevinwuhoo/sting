@@ -1,6 +1,6 @@
 ---
 title: Editing and preview
-description: Switch layouts, change the text size, move around with the table of contents, sync scrolling, move lines, and find text.
+description: Switch layouts, change the text size, move around with the table of contents, go to a line by its number, sync scrolling, move lines, and find text.
 ---
 
 import Clip from '../../../components/Clip.astro';
@@ -42,6 +42,14 @@ Press **⌃⌘S**, use the button in the toolbar, or choose **View > Table of Co
 The list highlights the section you're reading, and you can fold sections to shorten it. It works in all three layouts. Headings inside quotes, lists and HTML tags aren't listed.
 
 If you leave the table of contents open, it's also open in documents you open later.
+
+## Go to a line by its number
+
+Press **⌘L** or choose **Edit > Go to Line**, type a line number such as `120`, and press **Return**. The cursor goes to the start of that line, and both panes scroll there. To go to a column too, type it after a colon: `120:7` puts the cursor before the seventh character. A number past the end goes to the last line. **Escape** closes the field and leaves the cursor where it was.
+
+If you only see the preview, it scrolls to that place, and the cursor is there when you go back to the source.
+
+To see the numbers, choose **View > Line Numbers**. They appear at the left of the source in every window, and the number of the line you're on stands out. A long line that wraps has one number, at its first row. The numbers aren't part of the text, so they're never copied, printed or saved.
 
 ## Scroll both panes together
 
