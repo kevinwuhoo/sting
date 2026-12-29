@@ -14,7 +14,8 @@ import PreviewCore
 @MainActor public final class RenderPipeline {
     private struct FullRender { var document: RenderedDocument; var generation: Int }
 
-    private let preview: PreviewView
+    /// A new one has no page yet, so call `reload` as well.
+    var preview: PreviewView { didSet { connect() } }
     private weak var editor: EditorView?
     private let renderer = Renderer()
     /// Separate, so that an edited block never waits for a full render.
@@ -63,11 +64,17 @@ import PreviewCore
     public var onShown: (Int) -> Void = { _ in }
     /// The page is about to be replaced, which loses its scroll position.
     var onReload: () -> Void = {}
+    /// The line that a page which was replaced goes back to.
+    var lineToRestore: () -> Double? = { nil }
 
     init(preview: PreviewView, editor: EditorView, dialect: any Dialect) {
         self.dialect = dialect
         self.preview = preview
         self.editor = editor
+        connect()
+    }
+
+    private func connect() {
         preview.onCrash = { [weak self] in self?.reload() }
         preview.onFirstScreen = LaunchTrace.firstScreenWasDrawn
         preview.onToggleTask = { [weak self] in self?.toggleTask($0, inBlock: $1, of: $2) ?? false }
@@ -87,6 +94,9 @@ import PreviewCore
         needsPage = true
         pump()
     }
+
+    /// Whether the page shows the current text and nothing is on its way there. While inactive the text may be newer.
+    var isIdle: Bool { !isRunning && !isRenderingAll && (!isActive || confirmedGeneration == generation) }
 
     private func pump() {
         guard !isRunning, isActive else { return }
@@ -269,8 +279,8 @@ import PreviewCore
     private func update(_ splice: BlockSplice, from count: Int, to document: RenderedDocument) async throws {
         let caret = followsCaret ? editor?.visibleCaretLine.flatMap { document.position(forLine: Double($0)) } : nil
         followsCaret = false
-        // A document that opens further down stays hidden until it is there.
-        let opening = preview.alphaValue == 0 ? editor?.heldLine.flatMap { $0 > 0 ? document.position(forLine: $0) : nil } : nil
+        // A document that opens or comes back further down stays hidden until it is there.
+        let opening = preview.alphaValue == 0 ? (lineToRestore() ?? editor?.heldLine).flatMap { $0 > 0 ? document.position(forLine: $0) : nil } : nil
         try await preview.apply(splice, toBlockCount: count, revealing: caret, openingAt: opening)
     }
 

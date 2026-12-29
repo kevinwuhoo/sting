@@ -45,6 +45,7 @@ public final class MarkdownDocument: NSDocument {
     public override func makeWindowControllers() {
         let controller = DocumentWindowController(text: file.text, dialect: dialect, undoManager: undoManager)
         windowController = controller
+        controller.isBusy = { [weak self] in self?.isPrintingOrExporting == true }
         file.text = "" // the editor owns the text from here on
         addWindowController(controller)
         controller.show(format: file.format)
@@ -119,6 +120,8 @@ public final class MarkdownDocument: NSDocument {
         if item.action == #selector(convertToUTF8) { return file.format.encoding != .utf8 || file.format.hasBOM }
         return super.validateUserInterfaceItem(item)
     }
+
+    private var isPrintingOrExporting: Bool { isPreparingToPrint || isExporting || windowForSheet?.attachedSheet != nil }
 
     // MARK: Printing
 

@@ -10,6 +10,7 @@ package final class PreviewView: WKWebView, WKNavigationDelegate {
     private let files = PreviewSchemeHandler()
     private var pageLoad: CheckedContinuation<Void, any Error>?
     private var allowsPageLoad = false
+    private var hasPage = false
 
     package var onScroll: (BlockPosition) -> Void = { _ in }
     package var onUserInput: () -> Void = {}
@@ -66,6 +67,7 @@ package final class PreviewView: WKWebView, WKNavigationDelegate {
         onPointAtLink(nil)
         isZoomed = false
         files.extraStyle = extraStyle
+        hasPage = true
         pageLoad?.resume(throwing: CancellationError())
         try await withCheckedThrowingContinuation { continuation in
             pageLoad = continuation
@@ -132,9 +134,11 @@ package final class PreviewView: WKWebView, WKNavigationDelegate {
         return BlockPosition(block: Int(p[0]), fraction: p[1])
     }
 
+    /// Without a page there is nothing to ask, and WebKit would start a process to find that out.
     @discardableResult
     func call(_ script: String, _ arguments: [String: Any] = [:]) async throws -> Any? {
-        try await callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: Self.world)
+        guard hasPage else { throw OutOfStep() }
+        return try await callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: Self.world)
     }
 
     package func selectFirstMatch(_ rules: FindRules?) async {
