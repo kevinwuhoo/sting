@@ -4,10 +4,22 @@ import Testing
 import UniformTypeIdentifiers
 @testable import AppCore
 
-private func picture(_ width: Int, _ height: Int, as type: UTType = .png, orientation: Int? = nil) -> Data {
+private func picture(_ width: Int, _ height: Int, as type: UTType = .png, orientation: Int? = nil, isPlaced: Bool = false) -> Data {
     let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     let data = NSMutableData(), destination = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil)!
-    CGImageDestinationAddImage(destination, context.makeImage()!, orientation.map { [kCGImagePropertyOrientation: $0] as CFDictionary })
+    if isPlaced { // something to compare
+        context.setFillColor(red: 1, green: 0.4, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width / 2, height: height / 3))
+    }
+    var info: [CFString: Any] = orientation.map { [kCGImagePropertyOrientation: $0] } ?? [:]
+    if isPlaced {
+        info[kCGImagePropertyGPSDictionary] = [kCGImagePropertyGPSLatitude: 37.5, kCGImagePropertyGPSLatitudeRef: "N", kCGImagePropertyGPSLongitude: 122.1, kCGImagePropertyGPSLongitudeRef: "W"] as [CFString: Any]
+        info[kCGImagePropertyDPIWidth] = 144
+        info[kCGImagePropertyDPIHeight] = 144
+        info[kCGImagePropertyExifDictionary] = [kCGImagePropertyExifDateTimeOriginal: "2026:01:02 10:00:00"]
+        info[kCGImagePropertyIPTCDictionary] = [kCGImagePropertyIPTCCity: "Paris"]
+    }
+    CGImageDestinationAddImage(destination, context.makeImage()!, info as CFDictionary)
     CGImageDestinationFinalize(destination)
     return data as Data
 }
@@ -39,6 +51,7 @@ private func picture(_ width: Int, _ height: Int, as type: UTType = .png, orient
     init() {
         useOwnSettings()
         _ = ownClipboard
+        ImageFolder.current = .own // but for the tests of the folder
         precondition(NSPasteboard.general.name != NSPasteboard.Name("Apple CFPasteboard general"))
     }
 
@@ -329,7 +342,7 @@ private func picture(_ width: Int, _ height: Int, as type: UTType = .png, orient
             try picture(4, 4).write(to: gone)
             let images = PastedImages.files([outside, gone])
             try FileManager.default.removeItem(at: gone)
-            await #expect(throws: (any Error).self) { try await images.save(besides: folder.appending(path: "My notes.md")) }
+            await #expect(throws: (any Error).self) { try await images.save(for: folder.appending(path: "My notes.md"), in: .own) }
             #expect(try names(folder) == ["in.png"])
         }
     }
@@ -361,5 +374,164 @@ private func picture(_ width: Int, _ height: Int, as type: UTType = .png, orient
             #expect(h.editor.text == "```\n\n```")
             #expect(try names(folder) == ["My-notes-image-1.png", "My-notes-image-2.png"])
         }
+    }
+
+    // MARK: The folder
+
+    @Test func imagesGoIntoTheirOwnFolder() async throws {
+        SourceTextView.defaults.removeObject(forKey: "imageFolder")
+        #expect(ImageFolder.current == .images)
+        try await document("") { h, folder in
+            let images = folder.appending(path: "images"), outside = folder.deletingLastPathComponent().appending(path: "out.png")
+            copy([.png: picture(9, 5)])
+            h.editor.textView.paste(nil)
+            try await h.until("pasted") { h.editor.text == "![](images/My-notes-image-1.png)" }
+            #expect(try names(folder) == ["images"] && names(images) == ["My-notes-image-1.png"])
+            try picture(7, 5).write(to: outside)
+            copy(files: [outside, images.appending(path: "My-notes-image-1.png")])
+            h.editor.load("")
+            h.editor.textView.paste(nil)
+            try await h.until("pasted") { h.editor.text == "![out](images/out.png) ![My-notes-image-1](images/My-notes-image-1.png)" }
+            #expect(try await widths(h, 2) == [7, 9])
+            #expect(try names(images) == ["My-notes-image-1.png", "out.png"])
+        }
+    }
+
+    @Test(arguments: [
+        ("assets/my pics", "docs/assets/my pics", "assets/my%20pics/"), ("./assets//", "docs/assets", "assets/"), ("../shared/a:b", "shared/a:b", "../shared/a%3Ab/"), ("..", "", "../"), (".", "docs", ""), ("../docs", "docs", ""),
+    ]) func folderOfTheUsersOwn(path: String, place: String, address: String) async throws {
+        ImageFolder.current = ImageFolder(path: path)
+        try await document("") { h, folder in
+            let images = folder.deletingLastPathComponent().appending(path: place)
+            copy([.png: picture(9, 5)])
+            h.editor.textView.paste(nil)
+            try await h.until("pasted") { h.editor.text == "![](\(address)My-notes-image-1.png)" }
+            #expect(FileManager.default.fileExists(atPath: images.appending(path: "My-notes-image-1.png").path))
+            #expect(try await widths(h, 1) == [9])
+            // One that is there already
+            copy(files: [images.appending(path: "My-notes-image-1.png")])
+            h.editor.load("")
+            h.editor.textView.paste(nil)
+            try await h.until("pasted") { h.editor.text == "![My-notes-image-1](\(address)My-notes-image-1.png)" }
+        }
+    }
+
+    /// Other computers tell `images` from `Images`.
+    @Test func addressHasTheNameOnTheDisk() async throws {
+        ImageFolder.current = .images
+        try await document("") { h, folder in
+            try FileManager.default.createDirectory(at: folder.appending(path: "Images"), withIntermediateDirectories: true)
+            guard FileManager.default.fileExists(atPath: folder.appending(path: "images").path) else { return } // a disk that does too
+            copy([.png: picture(9, 5)])
+            h.editor.textView.paste(nil)
+            try await h.until("pasted") { h.editor.text == "![](Images/My-notes-image-1.png)" }
+            #expect(ImageFolder.way(from: folder, to: URL(filePath: folder.path.replacing("/docs", with: "/DOCS") + "/images")) == "Images/")
+        }
+    }
+
+    @Test func foldersFromTheTopOfTheDisk() async throws {
+        let document = URL(filePath: "/a/b/c.md"), home = NSHomeDirectory()
+        #expect(ImageFolder(path: "~/Pictures").url(for: document).path == home + "/Pictures")
+        #expect(ImageFolder(path: "/a/x").url(for: document).path == "/a/x" && ImageFolder(path: "../../../x").url(for: document).path == "/x")
+        for (end, way) in [("/a/b", ""), ("/a/b/c d", "c d/"), ("/a/x", "../x/"), ("/", "../../"), ("/x/y", "../../x/y/")] { #expect(ImageFolder.way(from: URL(filePath: "/a/b"), to: URL(filePath: end)) == way) }
+    }
+
+    @Test func folderThatCannotBeMadeOrIsNotNeeded() async throws {
+        ImageFolder.current = ImageFolder(path: "one/two")
+        try await document("a") { h, folder in
+            let file = folder.appending(path: "My notes.md"), outside = folder.deletingLastPathComponent().appending(path: "out.png")
+            try picture(4, 4).write(to: outside)
+            // The second one fails, so nothing is left of the first.
+            await #expect(throws: (any Error).self) { try await PastedImages.files([outside, folder.appending(path: "../gone.png")]).save(for: file, in: .init(path: "one/two")) }
+            #expect(try names(folder).isEmpty)
+            // Files of the user's own stay, and so do their folders.
+            let one = folder.appending(path: "one")
+            try FileManager.default.createDirectory(at: one, withIntermediateDirectories: true)
+            let saved = try await PastedImages.files([outside, outside]).save(for: file, in: .init(path: "one/two"))
+            #expect(saved.map(\.address) == ["one/two/out.png", "one/two/out%202.png"])
+            saved.discard()
+            #expect(try names(folder) == ["one"] && names(one).isEmpty)
+            // Never the document's own folder
+            await #expect(throws: (any Error).self) { try await PastedImages.files([outside]).save(for: folder.appending(path: "none/a.md"), in: .images) }
+            #expect(try names(folder) == ["one"])
+
+            ImageFolder.current = .images
+            try Data("x".utf8).write(to: folder.appending(path: "images"))
+            copy([.png: picture(4, 4)])
+            h.editor.textView.paste(nil)
+            #expect(try await sheetText(h).contains("it is a file and not a folder"))
+            #expect(h.editor.text == "a")
+        }
+    }
+
+    @Test func folderIsChosenInTheSettings() throws {
+        ImageFolder.current = .images
+        let window = SettingsWindow(), setting = window.imageFolder!, height = window.frame.height, top = window.frame.maxY
+        func choose(_ index: Int) {
+            setting.menu.selectItem(at: index)
+            setting.menu.sendAction(setting.menu.action, to: setting.menu.target)
+        }
+        func type(_ path: String) {
+            setting.field.stringValue = path
+            setting.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: setting.field))
+        }
+        #expect(setting.menu.indexOfSelectedItem == 0 && setting.field.isHiddenOrHasHiddenAncestor)
+        choose(1)
+        #expect(ImageFolder.current == .own && window.frame.height == height)
+        choose(2)
+        #expect(ImageFolder.current.path == "assets" && !setting.field.isHiddenOrHasHiddenAncestor && window.frame.height > height && window.frame.maxY == top)
+        if let path = ProcessInfo.processInfo.environment["STING_SHOTS"], let view = window.contentView, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+            view.cacheDisplay(in: view.bounds, to: image)
+            try image.representation(using: .png, properties: [:])!.write(to: URL(filePath: path + "/settings-folder.png"))
+        }
+        type(" ../pics ")
+        #expect(ImageFolder.current.path == "../pics")
+        type("")
+        setting.controlTextDidEndEditing(Notification(name: NSControl.textDidEndEditingNotification, object: setting.field))
+        #expect(ImageFolder.current.path == "../pics" && setting.field.stringValue == "../pics")
+        // Emptied, and then another choice or a closed window
+        type("")
+        choose(0)
+        choose(2)
+        #expect(ImageFolder.current.path == "assets" && setting.field.stringValue == "assets")
+        type("../pics")
+        window.makeFirstResponder(setting.field)
+        window.fieldEditor(true, for: setting.field)?.insertText("")
+        window.close()
+        #expect(ImageFolder.current.path == "../pics" && setting.field.stringValue == "../pics")
+        let again = SettingsWindow().imageFolder!
+        #expect(again.isCustom && again.field.stringValue == "../pics" && !again.field.isHidden)
+        choose(0)
+        #expect(ImageFolder.current == .images && window.frame.height == height)
+    }
+
+    // MARK: Where a photo was taken
+
+    @Test(arguments: [UTType.jpeg, .png, .heic, .tiff]) func placeOfAPhotoIsRemovedFromTheCopy(type: UTType) async throws {
+        func info(_ data: Data) -> [CFString: Any] { CGImageSourceCopyPropertiesAtIndex(CGImageSourceCreateWithData(data as CFData, nil)!, 0, nil) as! [CFString: Any] }
+        func pixels(_ data: Data) -> Data { CGImageSourceCreateImageAtIndex(CGImageSourceCreateWithData(data as CFData, nil)!, 0, nil)!.dataProvider!.data! as Data }
+        try await document("") { h, folder in
+            let photo = picture(64, 32, as: type, orientation: 6, isPlaced: true), outside = folder.deletingLastPathComponent().appending(path: "photo.\(type.preferredFilenameExtension!)")
+            #expect(info(photo)[kCGImagePropertyGPSDictionary] != nil)
+            try photo.write(to: outside)
+            copy(files: [outside])
+            h.editor.textView.paste(nil)
+            try await h.until("pasted") { h.editor.text.hasPrefix("![photo](photo.") }
+            copy([.init(type.identifier): photo])
+            h.editor.textView.paste(nil)
+            try await h.until("pasted") { h.editor.text.contains("image-1.") }
+            for name in try names(folder) {
+                let new = try Data(contentsOf: folder.appending(path: name)), now = info(new), source = CGImageSourceCreateWithData(new as CFData, nil)!
+                #expect(!PhotoLocation.isIn(source) && new.range(of: Data("GPS".utf8)) == nil, "\(name)")
+                guard name.hasPrefix("photo") else { continue } // others can be turned upright, as a PNG
+                #expect(now[kCGImagePropertyOrientation] as? Int == 6 && (now[kCGImagePropertyExifDictionary] as? [CFString: Any])?[kCGImagePropertyExifDateTimeOriginal] as? String == "2026:01:02 10:00:00")
+                #expect(pixels(new) == pixels(photo))
+                #expect((now[kCGImagePropertyDPIWidth] as? Double)?.rounded() == (info(photo)[kCGImagePropertyDPIWidth] as? Double)?.rounded())
+            }
+            #expect(try names(folder).count == 2)
+            #expect(try Data(contentsOf: outside) == photo)
+        }
+        let plain = picture(8, 8, as: type)
+        #expect(PhotoLocation.removed(from: plain) == plain)
     }
 }

@@ -1,6 +1,7 @@
 import Foundation
 import MarkdownCore
 import os
+import PreviewCore
 
 /// Carries edits to the preview, off the main thread except for copying text.
 ///
@@ -32,6 +33,8 @@ import os
 
     private var isRenderingAll = false
     private var finishedRender: FullRender?
+    /// The first generation of the current dialect. A full render of an earlier one was made with the old dialect.
+    private var dialectGeneration = 0
     /// The newest text whose edits could not be rendered by themselves.
     private var declinedGeneration = -1
     private var lastEdit = ContinuousClock.now
@@ -45,6 +48,14 @@ import os
     private var isShowingRender = false
     private var failures = 0
 
+    /// A new one starts over with a fresh page, because edited blocks may only be added to what the same dialect made.
+    var dialect: any Dialect {
+        didSet {
+            generation += 1
+            dialectGeneration = generation
+            reload()
+        }
+    }
     var folder: URL? { didSet { if folder != oldValue { reload() } } }
     var allowsRemoteImages = false { didSet { if allowsRemoteImages != oldValue { reload() } } }
     /// False while the preview is hidden. Edits then cost nothing here.
@@ -53,10 +64,12 @@ import os
     /// The page is about to be replaced, which loses its scroll position.
     var onReload: () -> Void = {}
 
-    init(preview: PreviewView, editor: EditorView) {
+    init(preview: PreviewView, editor: EditorView, dialect: any Dialect) {
+        self.dialect = dialect
         self.preview = preview
         self.editor = editor
         preview.onCrash = { [weak self] in self?.reload() }
+        preview.onFirstScreen = LaunchTrace.firstScreenWasDrawn
         preview.onToggleTask = { [weak self] in self?.toggleTask($0, inBlock: $1, of: $2) ?? false }
     }
 
@@ -153,7 +166,7 @@ import os
 
     private func patch(for edits: LineChange, in document: RenderedDocument) async -> BlockPatch? {
         guard let region = document.region(for: edits), let text = editor?.snapshot(ofLines: region.sourceLines) else { return nil }
-        return await blockRenderer.render(text, for: region, in: document, as: GFMDialect())
+        return await blockRenderer.render(text, for: region, in: document, as: dialect)
     }
 
     // MARK: Full renders
@@ -174,10 +187,10 @@ import os
         collectEdits()
         editsSinceFullRender = nil
         isRenderingAll = true
-        let target = generation
+        let target = generation, dialect = dialect
         Task {
             let started = ContinuousClock.now
-            let document = await renderer.render(text, as: GFMDialect())
+            let document = await renderer.render(text, as: dialect)
             if let rest = Self.rest(after: started) { restEnd = .now + min(rest * 2, .seconds(1)) }
             isRenderingAll = false
             finishedRender = FullRender(document: document, generation: target)
@@ -188,6 +201,7 @@ import os
     /// Shows a full render even if more typing has happened since; dropping it would freeze the preview while the
     /// user types. Newer edits are added to it if possible.
     private func show(_ render: FullRender) async throws {
+        guard render.generation >= dialectGeneration else { return } // another one follows
         isShowingRender = true
         defer { isShowingRender = false }
         var document = render.document, target = render.generation

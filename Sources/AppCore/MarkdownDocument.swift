@@ -2,10 +2,17 @@ import AppKit
 import CryptoKit
 import DocumentIO
 import MarkdownCore
+import PreviewCore
 
 @objc(MarkdownDocument)
 public final class MarkdownDocument: NSDocument {
     public nonisolated static let typeName = "net.daringfireball.markdown"
+
+    /// What a document is rendered as unless it is told otherwise, and so also a file that is only read for its headings.
+    /// Options of the dialect belong here: everything else is handed the document's own.
+    static var defaultDialect: any Dialect { GFMDialect() }
+    /// The flavour of Markdown for everything made from this document's text. It can change while the document is open.
+    var dialect: any Dialect = MarkdownDocument.defaultDialect { didSet { windowController?.dialect = dialect } }
 
     private var file = TextFile(text: "")
     private var watcher: FileWatcher?
@@ -36,7 +43,7 @@ public final class MarkdownDocument: NSDocument {
     }
 
     public override func makeWindowControllers() {
-        let controller = DocumentWindowController(text: file.text, undoManager: undoManager)
+        let controller = DocumentWindowController(text: file.text, dialect: dialect, undoManager: undoManager)
         windowController = controller
         file.text = "" // the editor owns the text from here on
         addWindowController(controller)
@@ -148,7 +155,7 @@ public final class MarkdownDocument: NSDocument {
         let paper = printInfo(with: settings).paperSize
         Task {
             do {
-                printPage = .success(try await PrintPage.load(text, folder: fileURL?.deletingLastPathComponent(),
+                printPage = .success(try await PrintPage.load(text, as: dialect, folder: fileURL?.deletingLastPathComponent(),
                                                               allowsRemoteImages: windowController?.pipeline?.allowsRemoteImages ?? false, paper: paper))
             } catch {
                 printPage = .failure(error)
@@ -241,7 +248,7 @@ public final class MarkdownDocument: NSDocument {
         isExporting = true
         defer { isExporting = false }
         let text = TextSnapshot(copying: (windowController?.editor.text ?? file.text) as NSString)
-        let page = try await HTMLExport.page(for: text, named: exportName, folder: fileURL?.deletingLastPathComponent(),
+        let page = try await HTMLExport.page(for: text, as: dialect, named: exportName, folder: fileURL?.deletingLastPathComponent(),
                                              allowsRemoteImages: windowController?.pipeline?.allowsRemoteImages ?? false)
         try await HTMLExport.write(page, to: url)
     }

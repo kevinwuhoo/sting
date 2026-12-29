@@ -3,6 +3,7 @@ import MarkdownCore
 import TestCorpus
 import Testing
 @testable import AppCore
+@testable import PreviewCore
 
 @MainActor @Suite(.serialized) struct FileTests {
     @Test func previewRecoversWhenWebKitCrashes() async throws {

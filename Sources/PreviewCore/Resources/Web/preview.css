@@ -1,0 +1,86 @@
+:root { --text: #1f2328; --muted: #59636e; --line: #d1d9e0; --soft: #f6f8fa; --code: #818b981f; --link: #0969da; --page: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root { --text: #f0f6fc; --muted: #9198a1; --line: #3d444d; --soft: #151b23; --code: #656c7633; --link: #4493f8; --page: #1e1e1e; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px 0; background: var(--page); color: var(--text); font: 15px/1.55 -apple-system, system-ui, sans-serif; overflow-wrap: break-word; }
+body > main::after { content: ""; display: table; } /* keeps the margin of the last group inside */
+/* A group of blocks. The full path, because a document can hold a <main> of its own. */
+body > main > div { padding: 0 max(28px, 50% - 450px); }
+.block { display: flow-root; }
+/* Lets the text after a floated logo sit beside it. */
+.beside { display: block; }
+h1, h2, h3, h4, h5, h6 { margin: 20px 0 14px; font-weight: 600; line-height: 1.25; }
+body > main > :first-child > .block:first-child > :first-child { margin-top: 0; }
+h1 { font-size: 2em; } h2 { font-size: 1.5em; } h3 { font-size: 1.25em; } h4 { font-size: 1em; } h5 { font-size: .875em; } h6 { font-size: .85em; color: var(--muted); }
+h1, h2 { padding-bottom: .3em; border-bottom: 1px solid var(--line); }
+p, ul, ol, dl, table, pre, blockquote, details { margin: 0 0 16px; }
+ul, ol { padding-left: 2em; } li > ul, li > ol { margin-bottom: 0; } li + li { margin-top: .25em; }
+li:has(> input[type=checkbox]), li:has(> p > input[type=checkbox]) { list-style: none; }
+li > input[type=checkbox], li > p > input[type=checkbox] { margin: 0 .35em 0 -1.4em; vertical-align: middle; }
+a { color: var(--link); text-decoration: none; } a:hover { text-decoration: underline; }
+code, kbd { font: 85% ui-monospace, Menlo, Consolas, monospace; background: var(--code); padding: .2em .4em; border-radius: 6px; }
+kbd { border: 1px solid var(--line); }
+pre { padding: 14px 16px; overflow: auto; background: var(--soft); border-radius: 6px; line-height: 1.45; }
+pre code { padding: 0; background: none; font-size: 85%; }
+/* As on GitHub, and at least 4.5:1 against --soft. */
+:root { --comment: #59636e; --keyword: #cf222e; --string: #0a3069; --constant: #0550ae; --function: #6639ba; --type: #953800; --name: #116329; --deleted: #82071e; }
+@media (prefers-color-scheme: dark) {
+  :root { --comment: #9198a1; --keyword: #ff7b72; --string: #a5d6ff; --constant: #79c0ff; --function: #d2a8ff; --type: #ffa657; --name: #7ee787; --deleted: #ffa198; }
+}
+pre[lang] > code > .code-comment { color: var(--comment); }
+    pre[lang] > code > .code-keyword { color: var(--keyword); }
+    pre[lang] > code > .code-string { color: var(--string); }
+    pre[lang] > code > .code-constant { color: var(--constant); }
+    pre[lang] > code > .code-function { color: var(--function); }
+    pre[lang] > code > .code-type { color: var(--type); }
+    pre[lang] > code > .code-name { color: var(--name); }
+    pre[lang] > code > .code-inserted { color: var(--name); }
+    pre[lang] > code > .code-deleted { color: var(--deleted); }
+blockquote { padding: 0 1em; color: var(--muted); border-left: .25em solid var(--line); }
+blockquote > :last-child, li > :last-child { margin-bottom: 0; }
+table { display: block; width: max-content; max-width: 100%; overflow: auto; border-collapse: collapse; }
+th, td { padding: 6px 13px; border: 1px solid var(--line); } th { font-weight: 600; }
+/* Markdown has no table without a header, so an empty one stands for none. */
+table:has(tbody td:not(:empty)) > thead:not(:has(:is(th, td):not(:empty), [width])) { display: none; }
+tr:nth-child(2n) { background: var(--soft); }
+.frontmatter { font-size: .85em; color: var(--muted); border-bottom: 1px solid var(--line); }
+table.frontmatter { width: auto; padding-bottom: 12px; }
+.frontmatter tr { background: none; }
+.frontmatter th, .frontmatter td { padding: 2px 20px 2px 0; border: 0; text-align: left; vertical-align: top; font-weight: 400; overflow-wrap: anywhere; }
+.frontmatter th { min-width: 7em; } .frontmatter td { color: var(--text); }
+.frontmatter ul { margin: 0; padding: 0; } .frontmatter li { display: inline-block; margin: 0 6px 2px 0; padding: 0 7px; background: var(--code); border-radius: 6px; }
+pre.frontmatter { border: 0; }
+hr { height: 3px; margin: 24px 0; border: 0; background: var(--line); }
+img { max-width: 100%; }
+.drawing { max-width: 100%; }
+div.drawing { margin: 0 0 16px; }
+.drawing > pre { margin: 0; }
+.drawing > small { color: var(--muted); font-size: .8em; } .drawing > :not(pre) + small { margin-left: .5em; }
+span.display:not(.drawn) { white-space: pre-wrap; }
+.diagram.drawn { text-align: center; }
+.diagram > img { display: block; margin: 0 auto; height: auto; }
+/* Nothing in a formula can draw outside its box. The room is for accents, which reach a little beyond it. */
+.inline.drawn { display: inline-block; max-width: none; contain: paint; padding: .4em .15em; margin: -.4em -.15em; }
+.display.drawn { display: block; contain: paint; overflow: auto hidden; padding: .4em 0; text-align: center; }
+.drawn math { font-family: math; font-size: 1.1em; line-height: normal; } .drawn math * { border-color: currentColor; }
+.display.drawn > math { display: block; width: max-content; min-width: 100%; }
+.display.drawn > math:has(> mtable[style*="width: 100%"]) { width: 100%; } .tml-tageqn > :last-child { text-align: right; } /* numbered */
+/* The system's font has these too high up. */
+.tml-prime { transform: translateY(.3em) scale(1.25); } .tml-overline > mo { transform: translateY(.4em); }
+/* From Temml's style sheet. */
+.drawn :is(mfrac > :nth-child(2), msqrt, mover > :first-child) { math-shift: compact; }
+.tml-right { text-align: right; } .tml-left { text-align: left; }
+.tml-sml-pad { padding-left: .05em; } .tml-med-pad { padding-left: .1em; } .tml-lrg-pad { padding-left: .15em; }
+.tml-jot > mtr > mtd { padding-top: .7ex; padding-bottom: .7ex; } .tml-small mtd { padding-top: .35ex; padding-bottom: .35ex; }
+.wbk-acc { transform: translate(0, .431em); } .wbk-sml { transform: translate(.07em, 0); } .wbk-med { transform: translate(.14em, 0); } .wbk-lrg { transform: translate(.21em, 0); }
+.wbk-sml-acc { transform: translate(.07em, .431em); } .wbk-med-acc { transform: translate(.14em, .431em); } .wbk-lrg-acc { transform: translate(.21em, .431em); }
+.wbk-sml-vec { transform: scale(.75) translate(.07em, 0); } .wbk-med-vec { transform: scale(.75) translate(.14em, 0); } .wbk-lrg-vec { transform: scale(.75) translate(.21em, 0); }
+.footnotes { font-size: .85em; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+.alert { color: inherit; border-color: var(--accent); }
+.alert-title { margin-bottom: 4px; font-weight: 600; color: var(--accent); }
+.note { --accent: #0969da; } .tip { --accent: #1a7f37; } .important { --accent: #8250df; } .warning { --accent: #9a6700; } .caution { --accent: #cf222e; }
+@media (prefers-color-scheme: dark) {
+  .note { --accent: #4493f8; } .tip { --accent: #3fb950; } .important { --accent: #ab7df8; } .warning { --accent: #d29922; } .caution { --accent: #f85149; }
+}
+.notice { padding: 10px 14px; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; color: var(--muted); }

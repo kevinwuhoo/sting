@@ -2,6 +2,7 @@ import Foundation
 import JavaScriptCore
 import Testing
 @testable import AppCore
+@testable import PreviewCore
 
 /// Runs the tokenizer without a page.
 @Suite(.serialized) struct CodeTokenizerTests {

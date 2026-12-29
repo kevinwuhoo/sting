@@ -1,4 +1,5 @@
 import MarkdownCore
+import PreviewCore
 
 /// Keeps the panes on the same source line.
 ///

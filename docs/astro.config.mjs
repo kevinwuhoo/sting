@@ -48,7 +48,7 @@ export default defineConfig({
 				},
 				{
 					label: 'Reference',
-					items: ['reference/keyboard-shortcuts', 'reference/speed', 'reference/known-limits'],
+					items: ['reference/keyboard-shortcuts', 'reference/speed', 'reference/known-limits', 'reference/changelog'],
 				},
 			],
 		}),

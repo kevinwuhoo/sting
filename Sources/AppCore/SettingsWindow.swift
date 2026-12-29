@@ -24,14 +24,14 @@ import AppKit
     static let completion = Preference("Complete lists and pairs while typing", offKey: "typesWithoutCompletion")
     static let formatBar = Preference("Show formatting bar on selection", offKey: "hidesFormatBar", onChange: { eachEditor { $0.hideBar() } })
     static let insertMenu = Preference("Show insert menu after typing /", offKey: "hidesInsertMenu", onChange: { eachEditor { $0.closeInsertMenu() } })
-    static let tableButtons = Preference("Show + buttons at tables", offKey: "hidesTableButtons", onChange: { eachEditor { $0.hideTableButtons() } })
+    static let tableButtons = Preference("Show + buttons at tables", offKey: "hidesTableButtons", onChange: { eachEditor { $0.tableButtonsOverlay.hide() } })
     static let doubleClick = Preference("Double-click the preview to edit that place", offKey: "ignoresDoubleClick")
     static let linkTargets = Preference("Suggest headings and files while typing a link", offKey: "hidesLinkTargets", onChange: { eachEditor { $0.closeInsertMenu() } })
     static let listIndent = Preference("Line up wrapped list items", offKey: "leavesWrappedListItems", onChange: { EditorView.applyListIndent() })
     static let resume: Preference = Preference("Reopen files where you left off", offKey: "opensFilesAtTheTop") {
         if !Preference.resume.isOn { ResumePosition.forgetAll() }
     }
-    static let tableBar = Preference("Show table bar", offKey: "hidesTableBar", onChange: { eachEditor { $0.tableBarSettingChanged() } })
+    static let tableBar = Preference("Show table bar", offKey: "hidesTableBar", onChange: { eachEditor { $0.tableBarOverlay.settingChanged() } })
     static let markdownPaste = Preference("Paste web pages and tables as Markdown", offKey: "pastesWithoutMarkdown")
 
     private static func eachEditor(_ change: (SourceTextView) -> Void) {
@@ -46,7 +46,7 @@ import AppKit
     ]
 }
 
-/// The appearance, a checkbox for every preference, and a button that opens the guide. Made when it is first opened.
+/// The appearance, where images go, a checkbox for every preference, and a button that opens the guide. Made when it is first opened.
 final class SettingsWindow: NSWindow {
     private(set) static var shared: SettingsWindow?
 
@@ -58,6 +58,7 @@ final class SettingsWindow: NSWindow {
 
     let help = NSButton()
     let appearanceMenu = NSPopUpButton()
+    private(set) var imageFolder: ImageFolderSetting!
     private(set) var checkboxes: [(button: NSButton, preference: Preference)] = []
 
     init() {
@@ -85,16 +86,25 @@ final class SettingsWindow: NSWindow {
                 if j == 0 { row.topPadding = 12 }
                 guard let text = preference.note else { continue }
                 let note = NSTextField(wrappingLabelWithString: text)
-                note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-                note.textColor = .secondaryLabelColor
-                note.isSelectable = false
-                note.preferredMaxLayoutWidth = 320
+                Self.style(note)
                 let noteRow = grid.addRow(with: [NSGridCell.emptyContentView, note])
                 noteRow.topPadding = -4
                 noteRow.cell(at: 1).customPlacementConstraints = [note.leadingAnchor.constraint(equalTo: button.leadingAnchor, constant: 20)]
                 button.setAccessibilityHelp(text)
             }
         }
+        imageFolder = ImageFolderSetting { [unowned self, unowned grid] in
+            for i in 1...2 { grid.row(at: grid.numberOfRows - i).isHidden = !imageFolder.isCustom }
+            guard let contentView else { return }
+            let top = frame.maxY
+            setContentSize(contentView.fittingSize)
+            setFrameTopLeftPoint(NSPoint(x: frame.minX, y: top))
+        }
+        grid.addRow(with: [NSTextField(labelWithString: "Added images:"), imageFolder.menu]).topPadding = 12
+        grid.addRow(with: [NSGridCell.emptyContentView, imageFolder.field])
+        Self.style(imageFolder.note)
+        grid.addRow(with: [NSGridCell.emptyContentView, imageFolder.note]).topPadding = -4
+        for i in 1...2 { grid.row(at: grid.numberOfRows - i).isHidden = !imageFolder.isCustom }
         grid.column(at: 0).xPlacement = .trailing
         grid.rowAlignment = .firstBaseline
 
@@ -121,6 +131,13 @@ final class SettingsWindow: NSWindow {
         center()
     }
 
+    private static func style(_ note: NSTextField) {
+        note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        note.textColor = .secondaryLabelColor
+        note.isSelectable = false
+        note.preferredMaxLayoutWidth = 320
+    }
+
     @objc private func changeAppearance(_ menu: NSPopUpButton) {
         Appearance.current = Appearance.allCases[menu.indexOfSelectedItem]
     }
@@ -130,4 +147,9 @@ final class SettingsWindow: NSWindow {
     }
 
     override func cancelOperation(_ sender: Any?) { close() }
+
+    override func close() {
+        makeFirstResponder(nil) // ends typing in the field
+        super.close()
+    }
 }

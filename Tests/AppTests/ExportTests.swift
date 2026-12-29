@@ -6,6 +6,7 @@ import TestCorpus
 import Testing
 import WebKit
 @testable import AppCore
+@testable import PreviewCore
 
 /// Opens exported files in a plain web view, which runs scripts and loads whatever a page asks for, as a browser does.
 @MainActor private final class Browser: NSObject, WKNavigationDelegate, WKUIDelegate {
@@ -71,7 +72,7 @@ extension Harness {
 
 /// Exports `text` as an unsaved document.
 @MainActor private func export(_ text: String, remote: Bool = false) async throws -> String {
-    String(decoding: try await HTMLExport.page(for: TextSnapshot(copying: text as NSString), named: "Name", folder: nil, allowsRemoteImages: remote), as: UTF8.self)
+    String(decoding: try await HTMLExport.page(for: TextSnapshot(copying: text as NSString), as: GFMDialect(), named: "Name", folder: nil, allowsRemoteImages: remote), as: UTF8.self)
 }
 /// Exports HTML as it is, without the Markdown parser, which makes text of some of it.
 @MainActor private func export(blocks: [String]) async throws -> String {

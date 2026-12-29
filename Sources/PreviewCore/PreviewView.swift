@@ -3,7 +3,7 @@ import MarkdownCore
 import WebKit
 
 /// The rendered pane. Loads one page, then patches the blocks that changed.
-public final class PreviewView: WKWebView, WKNavigationDelegate {
+package final class PreviewView: WKWebView, WKNavigationDelegate {
     struct OutOfStep: Error {}
 
     private static let world = WKContentWorld.world(name: "app")
@@ -11,29 +11,31 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     private var pageLoad: CheckedContinuation<Void, any Error>?
     private var allowsPageLoad = false
 
-    var onScroll: (BlockPosition) -> Void = { _ in }
-    var onUserInput: () -> Void = {}
+    package var onScroll: (BlockPosition) -> Void = { _ in }
+    package var onUserInput: () -> Void = {}
     /// The user or Find selected something, or nothing any more.
-    var onSelect: () -> Void = {}
+    package var onSelect: () -> Void = {}
     /// The user clicked a task box. Returns false if that changed nothing.
-    var onToggleTask: (_ note: String, _ block: Int, _ blockCount: Int) -> Bool = { _, _, _ in false }
+    package var onToggleTask: (_ note: String, _ block: Int, _ blockCount: Int) -> Bool = { _, _, _ in false }
     /// Where the button at a code block copies to. Tests use their own.
     var pasteboard = NSPasteboard.general
     /// The pointer is on a link with this address, or on none. The place is in the view.
-    var onPointAtLink: ((address: String, place: NSRect)?) -> Void = { _ in }
-    var onDoubleClick: (DoubleClick) -> Void = { _ in }
+    package var onPointAtLink: ((address: String, place: NSRect)?) -> Void = { _ in }
+    package var onDoubleClick: (DoubleClick) -> Void = { _ in }
     /// The page has left out at least one image that it would show if remote images were allowed. Once per page.
-    var onBlockedImage: () -> Void = {}
+    package var onBlockedImage: () -> Void = {}
+    /// The first screen of a long document is drawn, and the rest is still to come.
+    package var onFirstScreen: () -> Void = {}
     /// WebKit's process died, and the page with it.
-    var onCrash: () -> Void = {}
+    package var onCrash: () -> Void = {}
     /// Whether any text in the page is selected.
-    private(set) var hasSelection = false
+    package private(set) var hasSelection = false
     /// Whether a diagram is enlarged.
-    private(set) var isZoomed = false
+    package private(set) var isZoomed = false
     /// With the anchor of the heading to show, if the link has one.
-    var onOpenDocument: (URL, _ anchor: String?) -> Void = { _, _ in }
+    package var onOpenDocument: (URL, _ anchor: String?) -> Void = { _, _ in }
 
-    public init() {
+    package init() {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         // Covers scripts in the document. Ours run in their own world and are unaffected.
@@ -51,17 +53,13 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         navigationDelegate = self
         underPageBackgroundColor = .textBackgroundColor
         setAccessibilityLabel("Preview")
-        applyTextSize()
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
 
-    /// Zoom outlasts the page and its process. To the page it looks like a resized window.
-    func applyTextSize() { if pageZoom != TextSize.zoom { pageZoom = TextSize.zoom } }
-
     // MARK: Content
 
-    func loadPage(folder: URL?, allowsRemoteImages: Bool, extraStyle: String = "") async throws {
+    package func loadPage(folder: URL?, allowsRemoteImages: Bool, extraStyle: String = "") async throws {
         files.folder = folder
         files.allowsRemoteImages = allowsRemoteImages
         hasSelection = false
@@ -82,7 +80,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     }
 
     /// Returns once the change is in the page and laid out. Throws if the page did not hold `count` blocks.
-    func apply(_ splice: BlockSplice, toBlockCount count: Int, revealing position: BlockPosition?, openingAt opening: BlockPosition? = nil) async throws {
+    package func apply(_ splice: BlockSplice, toBlockCount count: Int, revealing position: BlockPosition?, openingAt opening: BlockPosition? = nil) async throws {
         // Show the first screen of a long document before sending the rest. A page that holds text already changes
         // in one step, because it would lose its place if it were short for a moment.
         var sent = 0, removed = splice.removed, count = count
@@ -99,7 +97,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
             if !isLast, alphaValue == 0 {
                 alphaValue = 1
                 try await call("await preview.drawn()") // before the page is busy again
-                LaunchTrace.firstScreenWasDrawn()
+                onFirstScreen()
             }
             count += chunk.count - removed
             removed = 0
@@ -114,7 +112,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
 
     /// False when the page holds different blocks from the ones `position` refers to.
     /// A glide is still on its way when this returns.
-    func scroll(to position: BlockPosition, blockCount: Int, glides: Bool = false) async -> Bool {
+    package func scroll(to position: BlockPosition, blockCount: Int, glides: Bool = false) async -> Bool {
         let done = try? await call("return preview.scrollToBlock(count, block, fraction, glides)",
                                    ["count": blockCount, "block": position.block, "fraction": position.fraction, "glides": glides])
         return done as? Bool ?? false
@@ -125,9 +123,9 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     func finishDrawings() async throws { try await call("await preview.allDrawn()") }
 
     /// Puts an enlarged diagram away, before something behind it is shown.
-    func closeZoom() { callAsyncJavaScript("preview.closeZoom()", arguments: [:], in: nil, in: Self.world) }
+    package func closeZoom() { callAsyncJavaScript("preview.closeZoom()", arguments: [:], in: nil, in: Self.world) }
 
-    func position() async -> BlockPosition? { Self.position(try? await call("return preview.position()")) }
+    package func position() async -> BlockPosition? { Self.position(try? await call("return preview.position()")) }
 
     private static func position(_ value: Any?) -> BlockPosition? {
         guard let p = value as? [Double], p.count == 2 else { return nil }
@@ -139,14 +137,14 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         try await callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: Self.world)
     }
 
-    func selectFirstMatch(_ rules: FindRules?) async {
+    package func selectFirstMatch(_ rules: FindRules?) async {
         guard !Task.isCancelled else { return }
         _ = try? await call("if (getSelection().rangeCount) getSelection().collapseToStart()")
         if let rules, !Task.isCancelled { await selectNextMatch(rules) }
     }
 
     /// Goes on at the other end.
-    func selectNextMatch(_ rules: FindRules, backwards: Bool = false) async {
+    package func selectNextMatch(_ rules: FindRules, backwards: Bool = false) async {
         let configuration = WKFindConfiguration()
         configuration.caseSensitive = !rules.ignoresCase
         configuration.backwards = backwards
@@ -154,14 +152,14 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
     }
 
     /// Nil if the page changed meanwhile.
-    func countMatches(_ rules: FindRules) async -> FindCount? {
+    package func countMatches(_ rules: FindRules) async -> FindCount? {
         let found = try? await call("return preview.countMatches(query, ignoresCase, most)",
                                     ["query": rules.query, "ignoresCase": rules.ignoresCase, "most": FindCount.most]) as? [Int]
         guard let found, found.count == 2 else { return nil }
         return FindCount(index: found[0] > 0 ? found[0] : nil, total: found[1])
     }
 
-    func selectedText() async -> String? {
+    package func selectedText() async -> String? {
         // The first is empty where the page is not laid out.
         try? await call("const s = getSelection(); return s.toString() || (s.rangeCount ? s.getRangeAt(0).toString() : '')") as? String
     }
@@ -174,9 +172,9 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
 
     // MARK: User input
 
-    public override func scrollWheel(with event: NSEvent) { onUserInput(); super.scrollWheel(with: event) }
-    public override func mouseDown(with event: NSEvent) { onUserInput(); super.mouseDown(with: event) }
-    public override func keyDown(with event: NSEvent) { onUserInput(); super.keyDown(with: event) }
+    package override func scrollWheel(with event: NSEvent) { onUserInput(); super.scrollWheel(with: event) }
+    package override func mouseDown(with event: NSEvent) { onUserInput(); super.mouseDown(with: event) }
+    package override func keyDown(with event: NSEvent) { onUserInput(); super.keyDown(with: event) }
 
     /// The content controller retains its handlers, so it must not hold the view itself.
     private final class Messages: NSObject, WKScriptMessageHandler {
@@ -193,7 +191,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
                 return
             }
             if message.name == DoubleClick.messageName {
-                if Preference.doubleClick.isOn, let click = DoubleClick(message.body) { view?.onDoubleClick(click) }
+                if let click = DoubleClick(message.body) { view?.onDoubleClick(click) }
                 return
             }
             if message.name == "blocked" {
@@ -224,7 +222,7 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
 
     // MARK: Navigation
 
-    public func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
+    package func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
         if allowsPageLoad, url == files.pageURL {
             allowsPageLoad = false
@@ -261,10 +259,10 @@ public final class PreviewView: WKWebView, WKNavigationDelegate {
         }
     }
 
-    public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finishPageLoad(.success(())) }
-    public func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { finishPageLoad(.failure(error)) }
-    public func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { finishPageLoad(.failure(error)) }
-    public func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    package func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finishPageLoad(.success(())) }
+    package func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { finishPageLoad(.failure(error)) }
+    package func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { finishPageLoad(.failure(error)) }
+    package func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         finishPageLoad(.failure(CancellationError()))
         onCrash()
     }

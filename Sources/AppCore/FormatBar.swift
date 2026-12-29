@@ -174,78 +174,105 @@ extension SourceTextView {
     }
     /// Long enough that a third click does not make it flicker.
     static let barDelay = 0.2
-    /// Reading the formatting of more text than this is not worth the wait, and nobody formats that much at once.
-    private static let barLimit = 100_000
 
-    var isBarVisible: Bool { formatBar?.isHidden == false }
+    @objc func showBar() { formatBarOverlay.show() }
+    @objc func hideBar() { formatBarOverlay.hide() }
+}
+
+final class FormatBarOverlay: SourceOverlay {
+    /// Reading the formatting of more text than this is not worth the wait, and nobody formats that much at once.
+    private static let limit = 100_000
+
+    private(set) var bar: FormatBar?
+    /// It is about to appear.
+    var isDue = false
+    var isVisible: Bool { bar?.isHidden == false }
+
+    override func selectionChanged(byUser: Bool) { hide() }
+    override func pointerPressed() { hide() }
+    override func pointerReleased() { selectionMade() }
+    override func contextMenuWillOpen() { hide() }
+    override func focusLost() { hide() }
+    override func handles(_ command: Selector) -> Bool {
+        guard command == #selector(NSResponder.cancelOperation(_:)), isVisible || isDue else { return false }
+        hide()
+        return true
+    }
+    override var shown: [NSView] { bar.map { $0.isHidden ? [] : [$0] } ?? [] }
 
     /// Call after the user has selected something with the mouse. The keyboard does not count: whoever uses it has the
     /// shortcuts, and the bar would come and go between presses of Shift-arrow.
     func selectionMade() {
-        guard selectedRange().length > 0, Self.showsBar else { return }
-        hideBar()
-        _ = bar // now, so that it notices when the window goes to the back
-        isBarDue = true
-        perform(#selector(showBar), with: nil, afterDelay: Self.barDelay)
+        guard textView.selectedRange().length > 0, SourceTextView.showsBar else { return }
+        hide()
+        _ = madeBar // now, so that it notices when the window goes to the back
+        isDue = true
+        textView.perform(#selector(SourceTextView.showBar), with: nil, afterDelay: SourceTextView.barDelay)
     }
 
     /// Runs on every key, so it does nothing unless there is something to hide.
-    @objc func hideBar() {
-        if isBarDue {
-            isBarDue = false
-            NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(showBar), object: nil)
+    func hide() {
+        if isDue {
+            isDue = false
+            NSObject.cancelPreviousPerformRequests(withTarget: textView, selector: #selector(SourceTextView.showBar), object: nil)
         }
-        if isBarVisible { formatBar?.isHidden = true }
+        if isVisible { bar?.isHidden = true }
     }
 
-    @objc func showBar() {
-        isBarDue = false
-        guard window?.firstResponder === self, isEditable, !hasMarkedText(), !isWritingToolsActive, let now = selectedDraft?.activeFormats() else { return updateTableBar() }
+    func show() {
+        isDue = false
+        guard textView.window?.firstResponder === textView, textView.isEditable, !textView.hasMarkedText(), !textView.isWritingToolsActive,
+              let now = selectedDraft?.activeFormats() else { return textView.tableBarOverlay.update() }
+        let bar = madeBar
         bar.update(now.formats, available: now.available)
-        hideTableButtons()
-        hideTableBar()
+        textView.tableButtonsOverlay.hide()
+        textView.tableBarOverlay.hide()
         bar.isHidden = false
-        placeBar()
+        layoutChanged()
     }
 
-    private var bar: FormatBar {
-        if let formatBar { return formatBar }
-        let bar = FormatBar(for: self)
+    private var madeBar: FormatBar {
+        if let bar { return bar }
+        let bar = FormatBar(for: textView)
         bar.isHidden = true
-        formatBar = bar
-        addSubview(bar)
-        NotificationCenter.default.addObserver(self, selector: #selector(hideBar), name: NSWindow.didResignKeyNotification, object: window)
+        self.bar = bar
+        textView.addSubview(bar)
+        NotificationCenter.default.addObserver(textView, selector: #selector(SourceTextView.hideBar), name: NSWindow.didResignKeyNotification, object: textView.window)
         return bar
     }
 
-    /// Call when the layout has changed. The bar goes away with its selection instead of staying at the edge.
-    func placeBar() {
-        guard isBarVisible, let bar = formatBar, let layoutManager, let textContainer, let range = selectedText else { return }
-        let glyphs = layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil), origin = textContainerOrigin
+    override var followsLayout: Bool { isVisible }
+
+    /// The bar goes away with its selection instead of staying at the edge.
+    override func layoutChanged() {
+        guard isVisible, let bar, let layoutManager = textView.layoutManager, let textContainer = textView.textContainer, let range = selectedText else { return }
+        let glyphs = layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil), origin = textView.textContainerOrigin
         var first: NSRect?, last = NSRect.zero
         layoutManager.enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: textContainer) { rect, _ in
             last = rect.offsetBy(dx: origin.x, dy: origin.y)
             first = first ?? last
         }
-        guard let first, first.minY < visibleRect.maxY, last.maxY > visibleRect.minY else { return hideBar() }
-        bar.place(first: first, last: last, in: visibleRect)
+        let visible = textView.visibleRect
+        guard let first, first.minY < visible.maxY, last.maxY > visible.minY else { return hide() }
+        bar.place(first: first, last: last, in: visible)
     }
 
     /// Once out of view, the bar does not come back.
-    func barDidScroll() {
-        if let formatBar, isBarVisible, !visibleRect.intersects(formatBar.frame) { hideBar() }
+    override func scrolled() {
+        if let bar, isVisible, !textView.visibleRect.intersects(bar.frame) { hide() }
     }
 
     /// From the start of the first selection to the end of the last.
     private var selectedText: NSRange? {
-        guard let first = selectedRanges.first?.rangeValue, let last = selectedRanges.last?.rangeValue, last.upperBound > first.location else { return nil }
+        let ranges = textView.selectedRanges
+        guard let first = ranges.first?.rangeValue, let last = ranges.last?.rangeValue, last.upperBound > first.location else { return nil }
         return NSRange(location: first.location, length: last.upperBound - first.location)
     }
 
     private var selectedDraft: Draft? {
-        guard let range = selectedText, let editor = delegate as? EditorView, let storage = textStorage else { return nil }
+        guard let range = selectedText, let editor, let storage = textView.textStorage else { return nil }
         let index = editor.index
-        guard index.start(of: index.line(at: range.upperBound) + 1) - index.start(of: index.line(at: range.location)) <= Self.barLimit else { return nil }
-        return Draft(storage.mutableString, index, selections: selectedRanges.map(\.rangeValue))
+        guard index.start(of: index.line(at: range.upperBound) + 1) - index.start(of: index.line(at: range.location)) <= Self.limit else { return nil }
+        return Draft(storage.mutableString, index, selections: textView.selectedRanges.map(\.rangeValue))
     }
 }

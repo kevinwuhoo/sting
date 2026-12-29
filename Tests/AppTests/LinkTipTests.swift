@@ -2,6 +2,7 @@ import AppKit
 import MarkdownCore
 import Testing
 @testable import AppCore
+@testable import PreviewCore
 
 @MainActor @Suite(.serialized) struct LinkTipTests {
     private func shown(_ h: Harness) -> String? { h.controller.previewPane.linkTip.flatMap { $0.isHidden ? nil : $0.text } }

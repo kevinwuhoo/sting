@@ -1,6 +1,7 @@
 import AppKit
 import DocumentIO
 import MarkdownCore
+import PreviewCore
 
 public final class DocumentWindowController: NSWindowController, NSMenuItemValidation, NSToolbarDelegate {
     enum Layout: Int, CaseIterable {
@@ -10,7 +11,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     }
 
     public let editor = EditorView()
-    public private(set) var preview: PreviewView?
+    package private(set) var preview: PreviewView?
     public private(set) var pipeline: RenderPipeline?
     private(set) var sync: ScrollSync?
 
@@ -31,6 +32,15 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     private var isHighlightDue = false
 
     var folder: URL? { didSet { pipeline?.folder = folder } }
+    /// The document's, which sets it.
+    var dialect: any Dialect {
+        didSet {
+            dialectChanges += 1
+            pipeline?.dialect = dialect
+            if layout == .editor { updateOutline() } // otherwise the preview reports back
+        }
+    }
+    private var dialectChanges = 0
 
     private(set) var layout = Layout.split {
         didSet {
@@ -47,7 +57,8 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         }
     }
 
-    init(text: String, undoManager: UndoManager?) {
+    init(text: String, dialect: any Dialect, undoManager: UndoManager?) {
+        self.dialect = dialect
         func item(_ view: NSView) -> NSSplitViewItem {
             let controller = NSViewController()
             controller.view = view
@@ -123,10 +134,10 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         preview.onOpenDocument = { MarkdownDocument.open($0, atHeading: $1) }
 
         preview.onDoubleClick = { [weak self] in
-            if let location = self?.pipeline?.sourceLocation(of: $0) { self?.edit(at: location) }
+            if Preference.doubleClick.isOn, let location = self?.pipeline?.sourceLocation(of: $0) { self?.edit(at: location) }
         }
 
-        let pipeline = RenderPipeline(preview: preview, editor: editor)
+        let pipeline = RenderPipeline(preview: preview, editor: editor, dialect: dialect)
         let sync = ScrollSync(editor: editor, preview: preview, shown: { [weak pipeline] in pipeline?.shown ?? .empty })
         pipeline.onShown = { [weak self, weak preview, weak sync] _ in
             preview?.alphaValue = 1
@@ -328,7 +339,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     /// Renders the text for this, because the preview may be hidden, behind, or not there yet. False without the heading.
     func jump(toHeading anchor: String) async -> Bool {
-        guard let text = editor.snapshot(), let line = await Renderer().render(text, as: GFMDialect()).line(ofHeading: anchor),
+        guard let text = editor.snapshot(), let line = await Renderer().render(text, as: dialect).line(ofHeading: anchor),
               !isStopped else { return false }
         jump(toLine: line)
         return true
@@ -354,20 +365,20 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             outline.show(pipeline.shown.outline)
             return highlightSection()
         }
-        guard outlineTask == nil else { return } // it notices the edit
+        guard outlineTask == nil else { return } // it notices the change
         outlineTask = Task {
             defer { outlineTask = nil }
             var mayWait = afterPause
             while showsOutline, layout == .editor, !isStopped {
-                let edit = editor.editCount
+                let edit = editor.editCount, change = dialectChanges
                 if mayWait {
                     try? await Task.sleep(for: .milliseconds(200))
                     guard edit == editor.editCount else { continue }
                 }
                 mayWait = true
                 guard let text = editor.snapshot() else { return } // composing; the commit is another edit
-                let document = await outlineRenderer.render(text, as: GFMDialect())
-                guard layout == .editor, edit == editor.editCount else { continue }
+                let document = await outlineRenderer.render(text, as: dialect)
+                guard layout == .editor, edit == editor.editCount, change == dialectChanges else { continue }
                 outline.show(document.outline)
                 return highlightSection()
             }

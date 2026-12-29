@@ -1,0 +1,6 @@
+body > main { isolation: isolate; }
+/* A group's room above and below lies over its neighbours, but takes no space, no clicks, and covers nothing. */
+body > main > div:not(.loose, :has(> .loose, > .beside), :has(> .beside) + div) {
+  content-visibility: auto; position: relative; z-index: -1; top: -20px; margin-bottom: -40px; padding-top: 20px; padding-bottom: 20px; pointer-events: none;
+}
+.block { pointer-events: auto; }
