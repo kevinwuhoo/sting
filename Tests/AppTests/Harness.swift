@@ -13,6 +13,7 @@ final class MemoryDefaults: UserDefaults {
     override func double(forKey key: String) -> Double { numbers[key] ?? 0 }
     override func set(_ value: Double, forKey key: String) { numbers[key] = value }
     override func dictionary(forKey key: String) -> [String: Any]? { objects[key] as? [String: Any] }
+    override func string(forKey key: String) -> String? { objects[key] as? String }
     override func set(_ value: Any?, forKey key: String) { objects[key] = value }
     override func removeObject(forKey key: String) { values[key] = nil; numbers[key] = nil; objects[key] = nil }
 }

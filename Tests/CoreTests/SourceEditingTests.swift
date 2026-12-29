@@ -52,6 +52,33 @@ import Testing
         #expect(run(before) { $0.indented(outward: outward) } == after)
     }
 
+    @Test(arguments: [
+        ("a ^b", "a ![^](x.png)b"), ("a ‹b c› d", "a ![b c](x.png)^ d"), ("‹a]b›", "![a\\]b](x.png)^"), ("‹a [b] c›", "![a [b] c](x.png)^"), ("‹a\nb› c", "![^](x.png) c"),
+        // Behind the marks of the line
+        ("^- a", "- ![^](x.png)a"), ("-^", "- ![^](x.png)"), ("- [ ]^", "- [ ] ![^](x.png)"), ("^- [ ] a", "- [ ] ![^](x.png)a"), ("^> # a", "> # ![^](x.png)a"), ("- a\n  ^", "- a\n  ![^](x.png)"), ("‹- a›", "- ![a](x.png)^"),
+        // Not in the one that was added before
+        ("![^](a.png)", "![](a.png) ![^](x.png)"), ("![‹a›](a.png) b", "![a](a.png) ![^](x.png) b"), ("![a](a.^png)", "![a](a.png) ![^](x.png)"),
+        // The cells of a table
+        ("| a | b |\n|---|---|\n| c^ | d |", "| a | b |\n|---|---|\n| c![^](x.png) | d |"), ("| a | b |\n|---|---|\n^| c | d |", "| a | b |\n|---|---|\n|![^](x.png) c | d |"),
+        ("| a | b |\n|---|---|\n| c | d |^", "| a | b |\n|---|---|\n| c | d ![^](x.png)|"), ("| a | b |\n|---|---|\n| ‹c \\| c› | d |", "| a | b |\n|---|---|\n| ![c \\| c](x.png)^ | d |"),
+    ]) func imageGoesWhereItFits(before: String, after: String) {
+        #expect(run(before) { $0.placing([(address: "x.png", description: "")]) } == after)
+    }
+
+    @Test(arguments: ["```\n^\n```", "    ^a", "a\n\n    ^", "`a^b`", "$a^b$", "$$\n^\n$$", "---\na: ^\n---", "<div>\n^\n</div>", "[a](b^c)", "| a | b |\n|--^-|---|\n| c | d |", "| a | b |\n|---|---|\n| ‹c | d› |"])
+    func imageStaysOutOfCode(text: String) {
+        #expect(run(text) { $0.placing([(address: "x.png", description: "")]) } == nil)
+    }
+
+    @Test func imagesGetTheirDescriptions() {
+        let one = [(address: "x.png", description: "my_photo [1]")], two = one + [(address: "y.png", description: "a|b")]
+        #expect(run("- ^") { $0.placing(one) } == "- ![‹my_photo [1]›](x.png)")
+        #expect(run("a ‹b› c") { $0.placing(one) } == "a ![b](x.png)^ c")
+        #expect(run("a ‹b› c") { $0.placing(two) } == "a ![my_photo [1]](x.png) ![a|b](y.png)^ c")
+        #expect(run("| ^ |\n|---|") { $0.placing(two) } == "| ![my_photo [1]](x.png) ![a\\|b](y.png)^ |\n|---|")
+        #expect(run("^") { $0.placing([(address: "x.png", description: "*a* ]")]) } == "![‹\\*a\\* \\]›](x.png)")
+    }
+
     @Test func bracketsAndBackticksComeInPairs() {
         #expect(Draft.reacts(to: 40) && !Draft.reacts(to: 97)) // ( and a
         #expect(run("- ^") { $0.typing(40) } == "- (^)")

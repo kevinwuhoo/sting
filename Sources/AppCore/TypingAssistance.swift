@@ -35,7 +35,7 @@ extension SourceTextView {
     }
 
     /// An address pasted over text becomes that text's link. Dropping, Services and rectangular selections are left alone.
-    public override func paste(_ sender: Any?) { if !pasteLink(from: .general), !pasteMarkdown(from: .general), !pasteInCell(from: .general) { super.paste(sender) } }
+    public override func paste(_ sender: Any?) { if !pasteImages(from: .general), !pasteLink(from: .general), !pasteMarkdown(from: .general), !pasteInCell(from: .general) { super.paste(sender) } }
 
     func pasteLink(from board: NSPasteboard) -> Bool {
         guard selectedRange().length > 0, let address = board.string(forType: .string).flatMap(LinkAddress.init(pasted:)) else { return false }
@@ -52,15 +52,19 @@ extension SourceTextView {
         case #selector(applyTableCommand(_:)): return validateTableItem(item)
         case #selector(moveLineUp(_:)), #selector(moveLineDown(_:)): return canMoveLines(down: item.action == #selector(moveLineDown(_:)))
         case #selector(applyFormat(_:)): return isEditable && !hasMarkedText()
+        case #selector(paste(_:)): return super.validateMenuItem(item) || (isEditable && PastedImages.pictureType(on: .general) != nil)
+        case #selector(performFindPanelAction(_:)): return (enclosingScrollView as? EditorView)?.canPerformFind(item) == true
         default: return super.validateMenuItem(item)
         }
     }
 
     private func complete(_ command: (Draft) -> TextChange?) -> Bool { Self.completes && edit(command) }
 
-    var draft: Draft? {
+    var draft: Draft? { draft(at: selectedRanges.map(\.rangeValue)) }
+
+    func draft(at selections: [NSRange]) -> Draft? {
         guard let editor = delegate as? EditorView, let storage = textStorage else { return nil }
-        return Draft(storage.mutableString, editor.index, selections: selectedRanges.map(\.rangeValue))
+        return Draft(storage.mutableString, editor.index, selections: selections)
     }
 
     /// Separate from `edit`, so that no copy of the line index is alive when the text changes.

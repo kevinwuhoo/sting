@@ -132,6 +132,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             preview?.alphaValue = 1
             sync?.previewDidUpdate()
             self?.updateOutline()
+            self?.previewPane.findBar?.refresh(after: .milliseconds(150))
         }
         sync.onMove = { [weak self] in self?.highlightSection() }
         pipeline.onReload = { [weak self, weak sync] in
@@ -158,7 +159,8 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         isStopped = true
         editor.stopGliding()
         pipeline?.isActive = false
-        previewPane.detachFinder()
+        previewPane.stopFinding()
+        editor.findBar?.stop()
     }
 
     /// Mentions the file's format only when it is out of the ordinary.

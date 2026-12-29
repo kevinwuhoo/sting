@@ -10,7 +10,7 @@ import SourceHighlighting
 public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency NSTextStorageDelegate {
     public let textView: SourceTextView
     private let storage = NSTextStorage()
-    private let layoutManager = NSLayoutManager()
+    private let layoutManager = SourceLayoutManager()
     private let container = SourceContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
 
     private(set) var index = LineIndex()
@@ -44,8 +44,6 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
         textView.isRichText = false
         textView.allowsUndo = true
-        textView.usesFindBar = true
-        textView.isIncrementalSearchingEnabled = true
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.isAutomaticTextReplacementEnabled = false
@@ -63,13 +61,17 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         useBaseForTyping()
         textView.font = SyntaxTheme.base[.font] as? NSFont
         textView.setAccessibilityLabel("Markdown source")
+        usualSelection = textView.selectedTextAttributes
         textView.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: textView))
 
         hasVerticalScroller = true
         documentView = textView
         textView.delegate = self
         storage.delegate = self
-        textView.beforeDrawing = { [weak self] in self?.colorVisibleLines() }
+        textView.beforeDrawing = { [weak self] in
+            self?.colorVisibleLines()
+            self?.highlightMatches()
+        }
         textView.onUserInput = { [weak self] in self?.userWillScroll() }
 
         contentView.postsBoundsChangedNotifications = true
@@ -97,6 +99,27 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     func snapshot(ofLines lines: Range<Int>) -> TextSnapshot {
         let start = index.start(of: lines.lowerBound), end = index.start(of: lines.upperBound)
         return TextSnapshot(copying: storage.mutableString, range: NSRange(location: start, length: end - start))
+    }
+
+    /// Where images go once they are saved. The places move along with the text around them.
+    private var places: [Int: NSRange] = [:]
+    private var lastPlace = 0
+    var savingImages: Task<Void, Never>?
+
+    func hold(_ range: NSRange) -> Int {
+        lastPlace += 1
+        places[lastPlace] = range
+        return lastPlace
+    }
+    func release(_ place: Int) -> NSRange { places.removeValue(forKey: place)! }
+    func movePlaces(at old: NSRange, to new: Int) { places = places.mapValues { $0 == old ? NSRange(location: new, length: 0) : $0 } }
+
+    private func movePlaces(past range: NSRange, delta: Int) {
+        let start = range.location, end = range.upperBound - delta // before the change
+        places = places.mapValues { place in
+            if start >= place.upperBound, end > place.location || start == end { return place }
+            return end <= place.location ? NSRange(location: place.location + delta, length: place.length) : NSRange(location: range.upperBound, length: 0)
+        }
     }
 
     var isComposing: Bool { textView.hasMarkedText() }
@@ -225,6 +248,10 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         colorVisibleLines()
         textView.hideTableButtons()
         if isUpdating { textView.closeInsertMenu() } else { textView.updateInsertMenu() }
+        if isFindBarVisible {
+            if documentUndoManager?.isUndoing != true, documentUndoManager?.isRedoing != true { findBar?.textWasEdited() }
+            findBar?.refresh(after: .milliseconds(150))
+        }
         if !isUpdating || textView.barTable != nil { textView.tableBarMayChange() }
         onEdit(!isUpdating)
     }
@@ -234,6 +261,8 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     public func textViewDidChangeSelection(_ notification: Notification) {
         textView.hideBar()
         textView.checkSlash()
+        if isFindBarVisible { noteFoundMatch() }
+        if isFindBarVisible { findBar?.refresh(after: found?.version == version ? .zero : .milliseconds(150)) }
         if !isLoading, !isUpdating {
             userWillScroll()
             textView.tableBarMayChange()
@@ -243,7 +272,9 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     /// Only bookkeeping happens here. Changing attributes at this point would widen the edited range and
     /// make `NSTextView` move the caret.
     public func textStorage(_ storage: NSTextStorage, willProcessEditing mask: NSTextStorageEditActions, range: NSRange, changeInLength delta: Int) {
+        if mask.contains(.editedCharacters) { version += 1 }
         guard !isLoading, mask.contains(.editedCharacters) else { return }
+        if !places.isEmpty { movePlaces(past: range, delta: delta) }
         if undoHoldsOldSizes, let undo = documentUndoManager, undo.isUndoing || undo.isRedoing { noteRestored(range, delta: delta) }
         let change = index.edit(location: range.location, newLength: range.length, delta: delta, read: read)
         if change.replaced.count != change.insertedCount {
@@ -261,6 +292,17 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         guard storage.length <= 2_000_000 else { return } // too long a stall
         storage.ensureAttributesAreFixed(in: NSRange(location: 0, length: storage.length))
     }
+
+    // MARK: Find, see SourceFind.swift
+
+    /// Goes up with every change, unlike `editCount` also while an input method composes.
+    private(set) var version = 0
+    /// The matches in that version of the text.
+    var found: (rules: FindRules, version: Int, matches: [NSRange])?
+    /// How a selection looks when it is not a match.
+    private(set) var usualSelection: [NSAttributedString.Key: Any] = [:]
+    /// Where matches are marked.
+    var marked: (rules: FindRules, version: Int, range: NSRange)?
 
     // MARK: Highlighting
 
@@ -288,6 +330,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
             layoutManager.addTemporaryAttribute(.foregroundColor, value: color, forCharacterRange: NSRange(location: token.location, length: token.length))
         }
         for line in lines { isColored[line] = true }
+        darkenFoundMatch(in: NSRange(location: start, length: index.start(of: lines.upperBound) - start))
     }
 
     func visibleLines() -> Range<Int> {
@@ -295,6 +338,22 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         let glyphs = layoutManager.glyphRange(forBoundingRect: textView.visibleRect.offsetBy(dx: -origin.x, dy: -origin.y), in: container)
         let characters = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
         return index.line(at: characters.location)..<index.line(at: max(characters.location, characters.upperBound - 1)) + 1
+    }
+
+    /// The match that Find is at stands out, with black text as in the preview. Nil for none.
+    func showFoundMatch(_ match: NSRange?) {
+        guard match != layoutManager.foundMatch else { return }
+        let old = layoutManager.foundMatch
+        layoutManager.foundMatch = match
+        for range in [old, match].compactMap({ $0 }) where range.upperBound <= storage.length {
+            color(index.line(at: range.location)..<index.line(at: range.upperBound) + 1)
+            layoutManager.invalidateDisplay(forCharacterRange: range)
+        }
+    }
+
+    private func darkenFoundMatch(in range: NSRange) {
+        guard let match = layoutManager.foundMatch?.intersection(range), match.length > 0 else { return }
+        layoutManager.addTemporaryAttribute(.foregroundColor, value: NSColor.black, forCharacterRange: match)
     }
 
     /// The colour shown at a character, for tests.
@@ -431,6 +490,20 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         }
         reflectScrolledClipView(contentView)
     }
+
+    /// Shows a line this far below the top of the pane.
+    func scroll(line: Int, toOffset offset: CGFloat) {
+        stopGliding()
+        heldLine = nil
+        for _ in 0..<5 { // as above
+            let target = min(max(y(ofLine: Double(line)) - offset, 0), maxScroll).rounded()
+            if abs(contentView.bounds.minY - target) <= 1 { break }
+            contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: target))
+        }
+        reflectScrolledClipView(contentView)
+    }
+
+    func offset(ofLine line: Int) -> CGFloat { y(ofLine: Double(line)) - contentView.bounds.minY }
 
     /// Scrolls only if the caret is out of view.
     func revealCaret() {
@@ -579,7 +652,8 @@ public final class SourceTextView: NSTextView {
         releaseTableBar()
         hideTableButtons()
     }
-    public override func performFindPanelAction(_ sender: Any?) { onUserInput(); super.performFindPanelAction(sender) }
+    public override func performFindPanelAction(_ sender: Any?) { (enclosingScrollView as? EditorView)?.performFind(sender) }
+    public override func performTextFinderAction(_ sender: Any?) { performFindPanelAction(sender) }
 
     /// Cleans up line endings before AppKit starts the paste, so that rectangular selections and undo work as usual.
     public override func readSelection(from pasteboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {

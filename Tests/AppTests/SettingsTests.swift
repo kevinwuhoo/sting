@@ -39,6 +39,27 @@ import Testing
         #expect(SettingsWindow().checkboxes.filter { $0.button.state == .off }.count == 2)
     }
 
+    @Test func theAppearanceChangesBothPanesAndIsRemembered() async throws {
+        let h = try await Harness("Hello\n"), app = NSApplication.shared, settings = SettingsWindow()
+        defer { h.close(); Appearance.current = .system }
+        func choose(_ appearance: Appearance) {
+            settings.appearanceMenu.selectItem(withTitle: appearance.title)
+            settings.appearanceMenu.sendAction(settings.appearanceMenu.action, to: settings.appearanceMenu.target)
+        }
+        #expect(settings.appearanceMenu.titleOfSelectedItem == Appearance.system.title && app.appearance == nil)
+        for (appearance, name) in [(Appearance.dark, NSAppearance.Name.darkAqua), (.light, .aqua)] {
+            choose(appearance)
+            try await h.until("the windows") { h.editor.textView.effectiveAppearance.name == name && settings.effectiveAppearance.name == name }
+            try await h.until("the preview") { try await h.js("return matchMedia('(prefers-color-scheme: dark)').matches") as? Bool == (appearance == .dark) }
+            app.appearance = nil
+            Appearance.apply() // as at launch
+            #expect(app.appearance?.name == name)
+            #expect(SettingsWindow().appearanceMenu.titleOfSelectedItem == appearance.title)
+        }
+        choose(.system)
+        #expect(app.appearance == nil)
+    }
+
     @Test func opensFromTheMenuWithoutADocument() throws {
         let app = NSApplication.shared, delegate = AppDelegate()
         app.delegate = delegate

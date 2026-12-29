@@ -312,11 +312,7 @@ public final class MarkdownDocument: NSDocument {
             fileModificationDate = date
             file.format = new.format
             windowController?.show(format: new.format)
-            // In an idle app the usual per-event undo group stays open until the next event, so use our own.
-            let ownsGroup = undoManager?.groupingLevel == 0
-            if ownsGroup { undoManager?.groupsByEvent = false; undoManager?.beginUndoGrouping() }
-            editor.update(to: new.text)
-            if ownsGroup { undoManager?.endUndoGrouping(); undoManager?.groupsByEvent = true }
+            undoManager?.asOneStep { editor.update(to: new.text) }
             await clearEditedMark(after: editor.editCount)
         }
     }
