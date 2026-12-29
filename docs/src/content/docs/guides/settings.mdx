@@ -1,13 +1,13 @@
 ---
 title: Settings
-description: What each setting does, and what changes when you turn it off.
+description: What each setting does, and what changes when you turn it off or choose something else.
 ---
 
 import Clip from '../../../components/Clip.astro';
 
 Open the settings with **Sting > Settings** (**⌘,**). Every checkbox is on at first. A change applies at once, in every window, and Sting remembers it.
 
-<Clip still name="settings" alt="The Settings window: a menu for the appearance, a list of checkboxes under Editing, Preview and Files, and a round help button." />
+<Clip still name="settings" alt="The Settings window: a menu for the appearance, a list of checkboxes under Editing, Preview and Files, a menu for where added images are saved, and a round help button." />
 
 ## Appearance
 
@@ -112,3 +112,22 @@ When you open a file again, the cursor and both panes are [where they were](/gui
 <Clip name="reopening" alt="A file is scrolled down to day 5, then closed. When it is opened again, both panes are at day 5 and the cursor is where it was." />
 
 **When it's off,** files open at the top. Turning it off also deletes what Sting has remembered.
+
+## Added images
+
+Choose where Sting saves the images you [paste or drop](/guides/images-and-links/#paste-or-drop-an-image):
+
+- **Save in "images" folder** uses a folder called `images` next to the document. This is the setting at first.
+- **Save next to the document** uses no folder of its own.
+- **Save in another folder** lets you type a name or a path. It starts at the document's folder:
+
+| You type | Images for `Trips/Plan.md` go to |
+|---|---|
+| `assets` | `Trips/assets` |
+| `assets/photos` | `Trips/assets/photos` |
+| `../images` | `images`, next to the `Trips` folder |
+| `~/Pictures/Notes` | `Notes` in your own Pictures folder, for every document |
+
+Sting makes the folder when you add the first image. If you move or share a document, its images have to go along, which is easiest with a folder next to it.
+
+Changing this doesn't move images you've already added, and they still show.

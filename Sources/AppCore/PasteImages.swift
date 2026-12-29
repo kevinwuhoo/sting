@@ -54,34 +54,59 @@ enum PastedImages: Sendable {
 
     // MARK: Saving
 
-    /// Puts them in the document's folder, unless they are there or in a folder below it. If one fails, none is left behind.
-    @concurrent func save(besides document: URL) async throws -> [SavedImage] {
-        let folder = document.deletingLastPathComponent()
-        var saved: [SavedImage] = []
+    /// Puts them in the folder for images, unless they are there, or in the document's folder or one below it.
+    /// If one fails, none is left behind.
+    @concurrent func save(for document: URL, in choice: ImageFolder) async throws -> [SavedImage] {
+        let own = document.deletingLastPathComponent(), folder = choice.url(for: document), way = ImageFolder.way(from: own, to: folder)
+        var saved: [SavedImage] = [], made: [URL] = []
+        /// Without where a photo was taken: people share a document's folder, and would not know that this is in it.
+        func add(_ data: Data, description: String = "", named name: (Int) -> String) throws {
+            if saved.allSatisfy({ $0.copy == nil }) { made = try Self.make(folder, for: own) }
+            let copy = try Self.create(PhotoLocation.removed(from: data), in: folder, named: name)
+            saved.append(SavedImage(address: LinkTarget.escaped(way + copy.lastPathComponent), description: description, copy: copy, folders: made))
+        }
         do {
             switch self {
             case .files(let files):
                 for file in files {
                     let name = file.deletingPathExtension().lastPathComponent.precomposedStringWithCanonicalMapping
-                    if let path = Self.path(of: file, in: folder) {
+                    if let path = Self.path(of: file, in: own) ?? Self.path(of: file, in: folder).map({ way + $0 }) {
                         saved.append(SavedImage(address: LinkTarget.escaped(path), description: name))
                     } else {
-                        let copy = try Self.create(Data(contentsOf: file, options: .mappedIfSafe), in: folder) { ($0 == 1 ? name : "\(name) \($0)") + "." + file.pathExtension }
-                        saved.append(SavedImage(address: LinkTarget.escaped(copy.lastPathComponent), description: name, copy: copy))
+                        try add(Data(contentsOf: file, options: .mappedIfSafe), description: name) { ($0 == 1 ? name : "\(name) \($0)") + "." + file.pathExtension }
                     }
                 }
             case .data(let data, let type):
                 // Without spaces, which an address would show as %20.
                 let name = document.deletingPathExtension().lastPathComponent.prefix(60).split(whereSeparator: \.isWhitespace).joined(separator: "-")
                 let (image, format) = try Self.image(data, type)
-                let file = try Self.create(image, in: folder) { "\(name)-image-\($0).\(format)" }
-                saved.append(SavedImage(address: LinkTarget.escaped(file.lastPathComponent), copy: file))
+                try add(image) { "\(name)-image-\($0).\(format)" }
             }
         } catch {
-            saved.forEach { $0.discard() }
+            saved.discard()
+            SavedImage.remove(made)
             throw error
         }
         return saved
+    }
+
+    /// Returns the folders that were missing, the innermost first. Never makes one for a document whose own folder is gone.
+    private static func make(_ folder: URL, for own: URL) throws -> [URL] {
+        var isFolder: ObjCBool = false
+        func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) }
+        guard exists(own) else { throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: own.path]) }
+        var missing: [URL] = [], next = folder
+        while !exists(next), next.pathComponents.count > 1 {
+            missing.append(next)
+            next.deleteLastPathComponent()
+        }
+        guard isFolder.boolValue else {
+            throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "Images can’t be saved in “\(next.lastPathComponent)”, because it is a file and not a folder."])
+        }
+        if !missing.isEmpty {
+            do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } catch { SavedImage.remove(missing); throw error }
+        }
+        return missing
     }
 
     private static func path(of file: URL, in folder: URL) -> String? {
@@ -151,8 +176,56 @@ struct SavedImage: Sendable {
     var address: String, description = ""
     /// The file that was made for it.
     var copy: URL?
+    /// The folders that were made for it and the images saved with it, the innermost first.
+    var folders: [URL] = []
 
-    func discard() { if let copy { unlink(copy.path(percentEncoded: false)) } }
+    /// Only while they are empty.
+    static func remove(_ folders: [URL]) { for folder in folders { rmdir(folder.path(percentEncoded: false)) } }
+}
+
+extension [SavedImage] {
+    func discard() {
+        for image in self { if let copy = image.copy { unlink(copy.path(percentEncoded: false)) } }
+        SavedImage.remove(first { $0.copy != nil }?.folders ?? [])
+    }
+}
+
+/// Where a photo was taken, which cameras and phones write into the file.
+enum PhotoLocation {
+    /// The rest of the file stays as it is. Only PNG has to be written again, with the same pixels.
+    /// Formats that macOS cannot change this in, such as WebP, are returned as they are, and so are animated PNGs. Of a TIFF only the first page changes.
+    static func removed(from data: Data) -> Data {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let type = CGImageSourceGetType(source), isIn(source),
+              let old = CGImageSourceCopyMetadataAtIndex(source, 0, nil), let metadata = CGImageMetadataCreateMutableCopy(old) else { return data }
+        for tag in tags(old) { CGImageMetadataRemoveTagWithPath(metadata, nil, tag as CFString) }
+        let new = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(new, type, CGImageSourceGetCount(source), nil) else { return data }
+        if type as String == UTType.png.identifier {
+            guard CGImageSourceGetCount(source) == 1, let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return data }
+            let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
+            CGImageDestinationAddImageAndMetadata(destination, image, metadata, info.filter { [kCGImagePropertyDPIWidth, kCGImagePropertyDPIHeight].contains($0.key) } as CFDictionary)
+            guard CGImageDestinationFinalize(destination) else { return data }
+        } else {
+            guard CGImageDestinationCopyImageSource(destination, source, [kCGImageDestinationMetadata: metadata, kCGImageDestinationMergeMetadata: false] as CFDictionary, nil) else { return data }
+        }
+        return new as Data
+    }
+
+    static func isIn(_ source: CGImageSource) -> Bool {
+        if let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any], info[kCGImagePropertyGPSDictionary] != nil { return true }
+        return CGImageSourceCopyMetadataAtIndex(source, 0, nil).map { !tags($0).isEmpty } ?? false
+    }
+
+    private static func tags(_ metadata: CGImageMetadata) -> [String] {
+        let places: Set = ["photoshop:City", "photoshop:State", "photoshop:Country", "Iptc4xmpCore:Location", "Iptc4xmpCore:CountryCode", "Iptc4xmpExt:LocationCreated", "Iptc4xmpExt:LocationShown"]
+        var found: [String] = []
+        CGImageMetadataEnumerateTagsUsingBlock(metadata, nil, nil) { path, _ in
+            let path = path as String
+            if path.hasPrefix("exif:GPS") || places.contains(path) { found.append(path) }
+            return true
+        }
+        return found
+    }
 }
 
 extension SourceTextView {
@@ -183,26 +256,26 @@ extension SourceTextView {
         guard var file = document?.fileURL else {
             show(CocoaError(.fileWriteUnknown, userInfo: [
                 NSLocalizedDescriptionKey: "Save the document before you add images.",
-                NSLocalizedRecoverySuggestionErrorKey: "Sting keeps images in the document’s folder, and this document has no folder yet.",
+                NSLocalizedRecoverySuggestionErrorKey: "The place where Sting saves images depends on the document’s folder, and this document has no folder yet.",
             ]), in: document)
             return true
         }
-        let selection = selectedRange(), version = editor.version, place = editor.hold(selection)
+        let folder = ImageFolder.current, selection = selectedRange(), version = editor.version, place = editor.hold(selection)
         let earlier = editor.savingImages
         editor.savingImages = Task {
             await earlier?.value // so that they stay in order
             do {
                 var saved: [SavedImage]
                 while true {
-                    saved = try await images.save(besides: file)
+                    saved = try await images.save(for: file, in: folder)
                     while hasMarkedText() { try? await Task.sleep(for: .milliseconds(30)) }
                     guard let now = document?.fileURL, now.deletingLastPathComponent() != file.deletingLastPathComponent() else { break }
-                    saved.forEach { $0.discard() } // the document has moved meanwhile
+                    saved.discard() // the document has moved meanwhile
                     file = now
                 }
                 let range = editor.release(place), isOpen = window?.windowController?.document === document
                 if !isOpen || !refer(to: saved, at: range, movesCaret: editor.version == version && selectedRange() == selection) {
-                    saved.forEach { $0.discard() }
+                    saved.discard()
                     if isOpen { NSSound.beep() }
                 }
             } catch {
