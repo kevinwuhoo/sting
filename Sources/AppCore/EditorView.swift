@@ -1,6 +1,7 @@
 import AppKit
 import DocumentIO
 import MarkdownCore
+import PreviewCore
 import SourceHighlighting
 
 /// The source pane: a plain-text TextKit 1 view with highlighting applied only to visible lines.

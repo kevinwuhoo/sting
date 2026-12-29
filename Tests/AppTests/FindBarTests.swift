@@ -1,6 +1,7 @@
 import AppKit
 import Testing
 @testable import AppCore
+@testable import PreviewCore
 
 /// What can go wrong around the find bar, in the source, and with more than one bar.
 @MainActor @Suite(.serialized) struct FindBarTests {

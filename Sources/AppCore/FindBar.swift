@@ -1,4 +1,5 @@
 import AppKit
+import PreviewCore
 
 /// A pane that can be searched. `EditorView` and `PreviewPane` differ in how they search, not in the bar.
 @MainActor protocol FindHost: AnyObject {

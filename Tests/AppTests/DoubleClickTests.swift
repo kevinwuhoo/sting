@@ -3,6 +3,7 @@ import MarkdownCore
 import TestCorpus
 import Testing
 @testable import AppCore
+@testable import PreviewCore
 
 @MainActor @Suite(.serialized) struct DoubleClickTests {
     /// Double-clicks the middle of a word in the page, by its place among the same words.

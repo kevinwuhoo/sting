@@ -16,7 +16,7 @@ import WebKit
 /// - Every name comes from a list, and each attribute on it is harmless on any element, or an address that was checked.
 ///
 /// The content policy in the file is a second line of defence.
-@MainActor enum HTMLExport {
+@MainActor package enum HTMLExport {
     struct Failure: LocalizedError {
         var errorDescription: String? { "The document couldn’t be exported." }
         var recoverySuggestion: String? { "It may be too large or too complex. Try again, or export a part of it." }
@@ -26,7 +26,7 @@ import WebKit
     nonisolated static let maxImageSize = 20_000_000, maxImagesSize = 100_000_000
     static var timeout = Duration.seconds(30)
 
-    static func page(for text: TextSnapshot, as dialect: any Dialect, named name: String, folder: URL?, allowsRemoteImages: Bool) async throws -> Data {
+    package static func page(for text: TextSnapshot, as dialect: any Dialect, named name: String, folder: URL?, allowsRemoteImages: Bool) async throws -> Data {
         let blocks = await Renderer().render(text, as: dialect).blocks.map(\.html)
         return try await page(of: blocks, named: name, folder: folder, allowsRemoteImages: allowsRemoteImages)
     }
@@ -50,7 +50,7 @@ import WebKit
         return await assemble(title: written[0], body: written[1], mathCSS: written[2], images: images.map(\.data), allowsRemoteImages: allowsRemoteImages)
     }
 
-    @concurrent static func write(_ page: Data, to url: URL) async throws { try page.write(to: url, options: .atomic) }
+    @concurrent package static func write(_ page: Data, to url: URL) async throws { try page.write(to: url, options: .atomic) }
 
     /// Does not wait for a script that hangs. Its process ends with the view.
     private static func call(_ view: WKWebView, _ script: String, _ arguments: [String: Any]) async throws -> [String] {

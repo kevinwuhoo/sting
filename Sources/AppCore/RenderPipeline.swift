@@ -1,6 +1,7 @@
 import Foundation
 import MarkdownCore
 import os
+import PreviewCore
 
 /// Carries edits to the preview, off the main thread except for copying text.
 ///
@@ -68,6 +69,7 @@ import os
         self.preview = preview
         self.editor = editor
         preview.onCrash = { [weak self] in self?.reload() }
+        preview.onFirstScreen = LaunchTrace.firstScreenWasDrawn
         preview.onToggleTask = { [weak self] in self?.toggleTask($0, inBlock: $1, of: $2) ?? false }
     }
 

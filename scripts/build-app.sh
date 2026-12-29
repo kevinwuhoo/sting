@@ -15,7 +15,7 @@ app="build/Sting.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/Assets.car Resources/Sting.icns "$app/Contents/Resources/" # the icon; scripts/make-icon.sh makes both
-cp -R Sources/AppCore/Resources/Drawing "$app/Contents/Resources/Drawing"
+cp -R Sources/PreviewCore/Resources/Drawing "$app/Contents/Resources/Drawing"
 cp .build/checkouts/swift-cmark/COPYING "$app/Contents/Resources/swift-cmark-LICENSE.txt"
 cp "$(swift build -c release --show-bin-path)/Sting" "$app/Contents/MacOS/Sting"
 strip -x "$app/Contents/MacOS/Sting"

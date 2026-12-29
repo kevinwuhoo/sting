@@ -2,12 +2,12 @@ import MarkdownCore
 import WebKit
 
 /// A double-click in the preview, which puts the caret at the same place in the source.
-struct DoubleClick {
-    var block: Int, blockCount: Int
+package struct DoubleClick {
+    package var block: Int, blockCount: Int
     /// How far down the block.
-    var fraction: Double
+    package var fraction: Double
     /// The block's text, and the clicked word in it. Nil for a click beside the text.
-    var text: String, word: Range<Int>?
+    package var text: String, word: Range<Int>?
 
     static let messageName = "doubleClicked"
 

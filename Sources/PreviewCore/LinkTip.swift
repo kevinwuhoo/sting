@@ -3,7 +3,7 @@ import AppKit
 /// Shows where the link under the pointer goes, in a tooltip above it.
 ///
 /// It is not in the page, so that no document can draw one of its own over it, and it takes no clicks.
-final class LinkTip: NSView {
+package final class LinkTip: NSView {
     nonisolated static let messageName = "pointed"
 
     /// Part of `PreviewPage.script`. Sends the address of a link when the pointer enters it, and null when it leaves.
@@ -14,7 +14,7 @@ final class LinkTip: NSView {
     private var waiting: Task<Void, Never>?
     private static let most = NSSize(width: 460, height: 3) // the height in lines
 
-    init() {
+    package init() {
         super.init(frame: .zero)
         label.font = .toolTipsFont(ofSize: 12)
         label.lineBreakMode = .byCharWrapping // an address has no spaces
@@ -33,7 +33,7 @@ final class LinkTip: NSView {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
 
     /// After a moment, so that nothing flashes while the pointer only passes. From link to link it moves at once.
-    func show(_ text: String, at link: NSRect, in room: NSRect) {
+    package func show(_ text: String, at link: NSRect, in room: NSRect) {
         waiting?.cancel()
         guard isHidden else { return place(text, at: link, in: room) }
         waiting = Task { [weak self] in
@@ -42,7 +42,7 @@ final class LinkTip: NSView {
         }
     }
 
-    func hide() {
+    package func hide() {
         waiting?.cancel()
         isHidden = true
     }
@@ -87,9 +87,9 @@ final class LinkTip: NSView {
         return path.isEmpty ? site : site + path.prefix(least / 2) + "…" + path.suffix(least - least / 2)
     }
 
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    package override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    override func draw(_ dirtyRect: NSRect) {
+    package override func draw(_ dirtyRect: NSRect) {
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 5, yRadius: 5)
         NSColor.windowBackgroundColor.setFill()
         shape.fill()

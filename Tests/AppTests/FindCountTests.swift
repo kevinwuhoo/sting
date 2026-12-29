@@ -1,6 +1,7 @@
 import AppKit
 import Testing
 @testable import AppCore
+@testable import PreviewCore
 
 /// The count is ours and the search is the system's, so most of these compare the two.
 @MainActor @Suite(.serialized) struct FindCountTests {

@@ -1,4 +1,5 @@
 import Foundation
+import PreviewCore
 
 /// The motion of the pane that follows: a spring that never overshoots a target at rest.
 ///
@@ -6,7 +7,7 @@ import Foundation
 /// code block, and it moves only when a message arrives. This evens out both, and trails by about an eighth of a second.
 /// The page has the same in JavaScript, because it has to move in step with its own frames.
 struct Glide {
-    static let stiffness = 16.0
+    static let stiffness = PreviewPage.glideStiffness
 
     private(set) var position: Double
     private var speed = 0.0

@@ -1,4 +1,5 @@
 import AppKit
+import PreviewCore
 
 /// Holds the preview, and above it the find bar once Find is used, and a notice when images are blocked. WebKit does the search.
 ///
@@ -10,6 +11,7 @@ final class PreviewPane: NSView, NSMenuItemValidation, FindHost {
 
     func attach(_ preview: PreviewView) {
         self.preview = preview
+        preview.applyTextSize()
         preview.frame = bounds
         preview.autoresizingMask = [.width, .height]
         addSubview(preview)

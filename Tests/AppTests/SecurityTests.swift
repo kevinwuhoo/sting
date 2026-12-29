@@ -5,6 +5,7 @@ import Synchronization
 import TestCorpus
 import Testing
 @testable import AppCore
+@testable import PreviewCore
 
 @MainActor @Suite(.serialized) struct SecurityTests {
     @Test func documentsCannotRunScriptsOrReachTheNetwork() async throws {

@@ -2,6 +2,7 @@ import AppKit
 import MarkdownCore
 import Testing
 @testable import AppCore
+@testable import PreviewCore
 
 /// Moves and clicks are mouse events sent to the view, as in `TaskBoxClickTests`.
 @MainActor @Suite(.serialized) struct CopyButtonTests {

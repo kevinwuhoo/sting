@@ -2,6 +2,7 @@ import AppKit
 import MarkdownCore
 import Testing
 @testable import AppCore
+@testable import PreviewCore
 @testable import SourceEditing
 
 @MainActor @Suite(.serialized) struct TableBarTests {

@@ -1,6 +1,7 @@
 import AppCore
 import AppKit
 import MarkdownCore
+import PreviewCore
 import TestCorpus
 import WebKit
 

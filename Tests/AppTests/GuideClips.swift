@@ -1,6 +1,7 @@
 import AppKit
 import Testing
 @testable import AppCore
+@testable import PreviewCore
 @testable import SourceEditing
 
 /// Not tests: these make the clips and pictures of the guide. `scripts/guide-clips.sh` runs them.
