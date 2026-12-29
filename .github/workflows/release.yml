@@ -1,4 +1,4 @@
-# Builds, signs and publishes a version when its tag is pushed: git tag 1.1.0 && git push origin 1.1.0
+# Builds, signs and publishes a version when its tag is pushed, and then the user guide: git tag 1.1.0 && git push origin 1.1.0
 # A tag such as 1.1.0-test does everything except publish.
 # The README explains the one-time setup.
 name: Release
@@ -48,4 +48,34 @@ jobs:
           case "$GITHUB_REF_NAME" in
             *-test) scripts/release.sh "${GITHUB_REF_NAME%-test}" --no-publish ;;
             *) scripts/release.sh "$GITHUB_REF_NAME" ;;
+          esac
+
+  guide:
+    needs: release # so that the guide never describes a version that people cannot download yet
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false # nothing from other runs gets into a release
+      - run: npm ci
+      - run: npm run build
+      - name: Publish
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          case "$GITHUB_REF_NAME" in
+            *-test) npx --no-install wrangler deploy --dry-run ;;
+            *) npx --no-install wrangler deploy ;;
           esac
