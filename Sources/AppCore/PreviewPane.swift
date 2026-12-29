@@ -109,6 +109,14 @@ final class PreviewPane: NSView, NSMenuItemValidation, FindHost {
         NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [.announcement: ImageNotice.message])
     }
 
+    /// The preview goes on with another document, whose images have not been decided about.
+    func documentWasReplaced() {
+        stopOfferingImages()
+        mayOfferImages = true
+        linkTip?.hide()
+        findBar?.stop()
+    }
+
     func stopOfferingImages() {
         mayOfferImages = false
         guard let notice = imageNotice else { return }

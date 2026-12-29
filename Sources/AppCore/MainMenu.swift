@@ -28,6 +28,7 @@ import SourceEditing
         add(to: main, "File", [
             item("New", #selector(NSDocumentController.newDocument(_:)), "n"),
             item("Open…", #selector(NSDocumentController.openDocument(_:)), "o"),
+            item("Quick Open…", #selector(AppDelegate.quickOpen(_:)), "O"),
             openRecent,
             .separator(),
             item("Close", #selector(NSWindow.performClose(_:)), "w"),
@@ -73,6 +74,7 @@ import SourceEditing
             item("Move Line Down", #selector(SourceTextView.moveLineDown(_:)), "\u{F701}", [.command, .control]),
             .separator(),
             findMenu,
+            item("Find in Folder…", #selector(DocumentWindowController.findInFolder(_:)), "F"),
             item("Check Spelling While Typing", #selector(NSTextView.toggleContinuousSpellChecking(_:))),
         ])
 
@@ -122,6 +124,7 @@ import SourceEditing
         } + [
             .separator(),
             item("Table of Contents", #selector(DocumentWindowController.toggleOutline(_:)), "s", [.command, .control]),
+            item("Files", #selector(DocumentWindowController.showFiles(_:)), "E"),
             item("Sync Scrolling", #selector(DocumentWindowController.toggleSyncScrolling(_:))),
             item("Load Remote Images", #selector(DocumentWindowController.toggleRemoteImages(_:))),
             .separator(),

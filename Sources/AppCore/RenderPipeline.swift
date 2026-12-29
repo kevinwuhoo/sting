@@ -88,6 +88,14 @@ import PreviewCore
         pump()
     }
 
+    /// Another document has taken over the preview. Whatever is still on its way must not get into that one's page.
+    private var isRetired = false
+    func retire() {
+        isRetired = true
+        isActive = false
+        timer?.cancel()
+    }
+
     private func pump() {
         guard !isRunning, isActive else { return }
         isRunning = true
@@ -110,6 +118,7 @@ import PreviewCore
                     return renderAllWhenDue()
                 }
             } catch {
+                guard !isRetired else { return }
                 failures += 1
                 log.error("Preview update failed (\(self.failures)): \(error)")
                 onReload()
@@ -271,6 +280,7 @@ import PreviewCore
         followsCaret = false
         // A document that opens further down stays hidden until it is there.
         let opening = preview.alphaValue == 0 ? editor?.heldLine.flatMap { $0 > 0 ? document.position(forLine: $0) : nil } : nil
+        guard !isRetired else { throw CancellationError() }
         try await preview.apply(splice, toBlockCount: count, revealing: caret, openingAt: opening)
     }
 

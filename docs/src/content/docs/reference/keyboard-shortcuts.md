@@ -9,6 +9,7 @@ description: Sting's menu shortcuts, and the keys that help while you type.
 |---|---|
 | New | ⌘N |
 | Open | ⌘O |
+| Quick Open | ⇧⌘O |
 | Close | ⌘W |
 | Save | ⌘S |
 | Duplicate | ⇧⌘S |
@@ -33,6 +34,7 @@ description: Sting's menu shortcuts, and the keys that help while you type.
 | Find Next | ⌘G |
 | Find Previous | ⇧⌘G |
 | Use Selection for Find | ⌘E |
+| Find in Folder | ⇧⌘F |
 
 The Find shortcuts work in the pane you're in, the source or the preview. In the find bar, **Return** and **⇧Return** go to the next and previous match, and **Escape** closes the bar.
 
@@ -126,10 +128,24 @@ With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout, and �
 | Split | ⌘2 |
 | Preview | ⌘3 |
 | Table of Contents | ⌃⌘S |
+| Files, in a window with a folder | ⇧⌘E |
 | Actual Size | ⌘0 |
 | Make Text Bigger | ⌘+ |
 | Make Text Smaller | ⌘- |
 | Enter Full Screen | ⌃⌘F |
+
+### The list of files
+
+| Key | What it does |
+|---|---|
+| ↑ and ↓ | Select a file or folder |
+| ← and → | Close and open a folder |
+| Return | Shows the selected file |
+| ⌘Return | Opens it in a new tab |
+| ⌘Delete | Moves it to the Trash |
+| Escape | Goes back to the text |
+
+In the results of [Find in Folder](/guides/folders/#find-in-folder), the same keys work, except ⌘Delete. Press ↓ in the search field to go to them.
 
 ### Checkboxes and diagrams in the preview
 
