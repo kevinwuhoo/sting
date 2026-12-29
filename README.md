@@ -130,7 +130,6 @@ The guide lists only the limits that people are likely to meet. This is the long
 
 **Moderate (days)**
 
-- The Format menu works line by line. Bold on part of a span that continues on the next line leaves stray marks. `InlineSpan` would have to look at whole paragraphs. This is the only limit here that damages text, so it comes first.
 - Typing help misses a quote on its list marker's line, and one indented four or more spaces inside a list. `/` opens no menu there, and Return can start a list item instead of continuing the quote. Table tools fail after two list markers for the same reason. The cause is `LineHead`, which all typing help depends on.
 - Formulas have no chemistry (`\ce`), and do not share the commands they define. Sharing would make each drawing depend on the ones before it.
 - Emoji names such as `:smile:` stay as text. GitHub draws them, but they are not in the GFM specification.
@@ -146,6 +145,8 @@ The guide lists only the limits that people are likely to meet. This is the long
 
 - Caps on the size and time of previews, exports, code colours, diagrams and formulas keep the app responsive. Where one hides something, the text is shown instead.
 - A text that opens with `---`, then a line such as `Note: this`, and has another `---` within 500 lines is taken for frontmatter. Judging the later lines would make the page jump while typing.
+- Bold, italic, strikethrough, inline code and links leave a paragraph alone when it goes on for more than 1,000 lines above or below the selection, and the bar dims their buttons. Without the rest of the paragraph, nobody can tell which marks belong together.
+- The same commands change nothing where GFM would show their marks as text, which takes unusual text, such as taking the strikethrough off only the `a` in `~~a ~~b~~ c~~`.
 - Table columns count Chinese, Japanese and Korean characters and emoji as two columns, which their fonts only roughly keep to.
 - An empty line, or one that starts like a list, quote or heading, breaks a formula between `$$` lines, as on GitHub.
 

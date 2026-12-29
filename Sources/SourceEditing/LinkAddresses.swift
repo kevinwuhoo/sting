@@ -12,9 +12,9 @@ extension Draft {
     /// Nil in code, frontmatter and HTML, like the other typing help.
     public func address() -> Address? {
         guard let address = addressAtCaret() else { return nil }
-        let line = selections[0].start.line, own = head(line)
-        guard !isInnerCode(line), !blocks().html.contains(line),
-              !InlineSpan.find(in: units(line), from: own.body).contains(where: { $0.kind == .code && $0.all.contains(address.paren) }) else { return nil }
+        let line = selections[0].start.line, own = head(line), blocks = blocks()
+        guard !isInnerCode(line), !blocks.html.contains(line),
+              span(at: Point(line: line, offset: address.paren), blocks, where: { $0 == .code }) == nil else { return nil }
         let item = own.marker == nil ? itemColumn(above: line, depth: own.depth, column: own.column) : own.column
         return own.column < item + 4 || continuesParagraph(line, above: line - 1) ? address : nil // or it is indented code
     }

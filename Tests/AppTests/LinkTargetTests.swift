@@ -23,7 +23,7 @@ import Testing
         ("[a](|)", true), ("[a](|", true), ("see [a](b|c) d", true), ("![a](|)", true), ("[![a](|)](b)", true), ("- [a](|)", true), ("> [a](#|)", true), ("# [a](|)", true), ("[a [b] c](|)", true),
         ("[a](b(c|))", true), ("one\n    [a](|)", true), ("- a\n\n  [a](|)", true), ("`x` [a](|)", true), ("<details>\n\n[a](|)", true),
         ("a (|)", false), ("](|)", false), ("[a]|()", false), ("[a](b)|", false), ("[a](b) (|)", false), ("\\[a](|)", false), ("[a\\](|)", false), ("`[a](|)`", false),
-        ("```\n[a](|)\n```", false), ("- ```\n  [a](|)\n  ```", false), ("---\nt: [a](|)\n---\n", false), ("a\n\n    [a](|)", false), ("<div>\n[a](|)", false),
+        ("```\n[a](|)\n```", false), ("- ```\n  [a](|)\n  ```", false), ("---\nt: [a](|)\n---\n", false), ("a\n\n    [a](|)", false), ("<div>\n[a](|)", false), ("`a\n[b](|) c`", false), ("`a\n\n[b](|) c`", true),
     ]) func opensOnlyInAddresses(marked: String, opens: Bool) { #expect((draft(marked).address() != nil) == opens) }
 
     @Test func readsWhatAnAddressAsksFor() {

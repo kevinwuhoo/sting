@@ -8,12 +8,10 @@ extension Draft {
     public func pasting(_ pasted: PastedMarkdown) -> TextChange? {
         guard selections.count == 1, let s = selections.first, [s.start.line, s.end.line].allSatisfy({ index.isProse($0) && !isInnerCode($0) }),
               !isInFormula(s.start) else { return nil }
-        let html = blocks().html // which goes on until an empty line
+        let blocks = blocks(), html = blocks.html // which goes on until an empty line
         if html.contains(s.start.line) || (head(s.start.line).isBlank && html.contains(s.start.line - 1)) { return nil }
         let u = units(s.start.line), h = head(s.start.line), end = units(s.end.line)
-        for span in InlineSpan.find(in: u, from: h.body) where span.all.lowerBound < s.start.offset && s.start.offset < span.all.upperBound {
-            if span.kind == .code || (span.kind == .link || span.kind == .image) && span.close.contains(s.start.offset - 1) { return nil }
-        }
+        if let (span, at) = span(at: s.start, blocks, where: { [.code, .link, .image].contains($0) }), span.kind == .code || span.close.contains(at - 1) { return nil }
         if isInCell { return replacing(with: pasted.cell) }
         if tableLines(around: s.start.line) != nil, !pasted.isInline || pasted.text.utf16.contains(where: { $0 == 10 || $0 == 124 }) { return nil }
 
