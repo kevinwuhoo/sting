@@ -1,0 +1,15 @@
+body { padding: 0; font-size: 14px; }
+/* 1 px, or a border at the edge is lost. */
+body > main > div { content-visibility: visible !important; position: static !important; margin: 0 !important; padding: 0 1px !important; }
+p, li, dd { orphans: 2; widows: 2; }
+pre { overflow: visible; white-space: pre-wrap; overflow-wrap: anywhere; }
+table { display: table; width: auto; overflow: visible; }
+img, svg, video { max-width: 100%; break-inside: avoid; }
+/* A box that needs this much of the page, but takes no room. */
+.keep::before { content: ""; display: block; height: var(--keep); margin-bottom: calc(-1 * var(--keep)); break-inside: avoid; }
+table.rows, table.rows > * { display: block; }
+table.rows tr { display: grid; grid-template-columns: var(--columns); margin-top: -1px; break-inside: avoid; }
+table.rows :is(th, td) { align-content: center; border-left-width: 0; }
+table.rows :is(th, td):first-child { border-left-width: 1px; }
+img { max-height: 95vh; object-fit: contain; }
+.drawn { break-inside: avoid; }

@@ -1,0 +1,10 @@
+body > .copy { position: absolute; display: flex; justify-content: end; align-items: start; pointer-events: none; }
+body > .copy[hidden] { display: none; }
+/* Sticky, so that it is in view if the top of long code is not. */
+body > .copy > button {
+  position: sticky; top: 10px; margin: 10px; width: 28px; height: 28px; padding: 6px; pointer-events: auto; user-select: none; appearance: none;
+  color: var(--muted); background: var(--soft); border: 1px solid var(--line); border-radius: 6px;
+}
+body > .copy > button:hover { color: var(--text); }
+body > .copy > button:active { background: var(--line); }
+body > .copy svg { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
