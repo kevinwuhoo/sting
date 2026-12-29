@@ -59,6 +59,7 @@ final class SettingsWindow: NSWindow {
     let help = NSButton()
     let appearanceMenu = NSPopUpButton()
     private(set) var imageFolder: ImageFolderSetting!
+    let defaultApp = DefaultAppSetting()
     private(set) var checkboxes: [(button: NSButton, preference: Preference)] = []
 
     init() {
@@ -100,6 +101,8 @@ final class SettingsWindow: NSWindow {
             setContentSize(contentView.fittingSize)
             setFrameTopLeftPoint(NSPoint(x: frame.minX, y: top))
         }
+        grid.addRow(with: [NSTextField(labelWithString: "Markdown files:"), defaultApp.label]).topPadding = 12
+        grid.addRow(with: [NSGridCell.emptyContentView, defaultApp.button])
         grid.addRow(with: [NSTextField(labelWithString: "Added images:"), imageFolder.menu]).topPadding = 12
         grid.addRow(with: [NSGridCell.emptyContentView, imageFolder.field])
         Self.style(imageFolder.note)
@@ -144,6 +147,12 @@ final class SettingsWindow: NSWindow {
 
     @objc private func toggle(_ button: NSButton) {
         checkboxes.first { $0.button === button }?.preference.isOn = button.state == .on
+    }
+
+    /// The default app may have changed in Finder since.
+    override func becomeKey() {
+        super.becomeKey()
+        defaultApp.refresh()
     }
 
     override func cancelOperation(_ sender: Any?) { close() }

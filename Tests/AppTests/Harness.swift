@@ -21,7 +21,10 @@ final class MemoryDefaults: UserDefaults {
 
 /// Call before a test that depends on a setting of the typing help.
 @MainActor func useOwnSettings() { _ = ownSettings }
-@MainActor private let ownSettings: Void = { SourceTextView.defaults = MemoryDefaults() }()
+@MainActor private let ownSettings: Void = {
+    SourceTextView.defaults = MemoryDefaults()
+    DefaultApps.system = DefaultApps(own: URL(filePath: "/Applications/Sting.app"), current: { _ in URL(filePath: "/System/Applications/TextEdit.app") }, set: { _, _ in }) // never this Mac's
+}()
 
 /// Drives the real document, window, editor and web view.
 @MainActor final class Harness {
