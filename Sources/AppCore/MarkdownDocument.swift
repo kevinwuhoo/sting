@@ -23,6 +23,8 @@ public final class MarkdownDocument: NSDocument {
         }
     }
     public private(set) var windowController: DocumentWindowController?
+    /// Only for a document that lives in Notion or Google Docs. `fileURL` is then its working copy.
+    private(set) var cloud: CloudSync?
 
     public override class var autosavesInPlace: Bool { true }
     /// No "notes~.md" beside the user's file. Saving is still safe: AppKit writes a new file and swaps it in.
@@ -43,6 +45,8 @@ public final class MarkdownDocument: NSDocument {
         controller.show(format: file.format)
         controller.folder = fileURL?.deletingLastPathComponent()
         if let fileURL, let position = ResumePosition.of(fileURL) { controller.editor.resume(at: position) }
+        cloud = CloudSync(self)
+        if let cloud { Task { await cloud.refresh() } }
     }
 
     /// When the window closes or the app quits.
@@ -99,6 +103,12 @@ public final class MarkdownDocument: NSDocument {
         return data
     }
 
+    /// ⌘S. Autosave does not come here.
+    public override func save(_ sender: Any?) {
+        super.save(sender)
+        cloud?.startSending()
+    }
+
     @objc func convertToUTF8(_ sender: Any?) {
         file.format.encoding = .utf8
         file.format.hasBOM = false
@@ -109,6 +119,9 @@ public final class MarkdownDocument: NSDocument {
     public override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
         if item.action == #selector(printDocument) || item.action == #selector(saveToPDF) { return !isPreparingToPrint && windowForSheet?.attachedSheet == nil }
         if item.action == #selector(exportAsHTML) { return !isExporting && windowForSheet?.attachedSheet == nil }
+        // The working copy has to stay where Sting finds it again.
+        if cloud != nil, item.action == #selector(rename(_:)) || item.action == #selector(move(_:)) { return false }
+        if cloud != nil, item.action == #selector(save(_:)) { return true }
         if item.action == #selector(convertToUTF8) { return file.format.encoding != .utf8 || file.format.hasBOM }
         return super.validateUserInterfaceItem(item)
     }
@@ -119,7 +132,7 @@ public final class MarkdownDocument: NSDocument {
     private var printPage: Result<PreviewView, any Error>?
     private var isPreparingToPrint = false
     private var printError: (any Error)?
-    private var isClosed = false
+    private(set) var isClosed = false
 
     /// Printing to a file. Asks where first, and the page is made after that.
     public override func saveToPDF(_ sender: Any?) {
@@ -259,6 +272,10 @@ public final class MarkdownDocument: NSDocument {
     private func followFile() {
         watcher = fileURL.map { url in FileWatcher(url) { [weak self] in self?.reloadFromDisk() } }
         windowController?.folder = fileURL?.deletingLastPathComponent()
+        if cloud != nil, cloud?.copy.file.standardizedFileURL != fileURL?.standardizedFileURL { // moved by hand: now an ordinary file
+            cloud = nil
+            windowController?.onlineStatus = nil
+        }
         // After a rename AppKit takes on the file's current date, which hides anything written before the new
         // watcher started.
         if windowController != nil { reloadFromDisk(afterRename: true) }
@@ -275,6 +292,7 @@ public final class MarkdownDocument: NSDocument {
     /// Undoing every edit makes the document clean again, and then a skipped change can be shown.
     public override func updateChangeCount(_ change: NSDocument.ChangeType) {
         super.updateChangeCount(change)
+        cloud?.showStatus()
         guard skippedChange, !isDocumentEdited else { return }
         skippedChange = false
         Task { reloadFromDisk() } // not in the middle of a save

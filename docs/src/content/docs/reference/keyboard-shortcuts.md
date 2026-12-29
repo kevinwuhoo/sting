@@ -10,7 +10,7 @@ description: Sting's menu shortcuts, and the keys that help while you type.
 | New | ⌘N |
 | Open | ⌘O |
 | Close | ⌘W |
-| Save | ⌘S |
+| Save, or send a [Notion page](/guides/notion/) | ⌘S |
 | Duplicate | ⇧⌘S |
 | Page Setup | ⇧⌘P |
 | Print | ⌘P |

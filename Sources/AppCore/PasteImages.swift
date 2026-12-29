@@ -187,6 +187,13 @@ extension SourceTextView {
             ]), in: document)
             return true
         }
+        guard (document as? MarkdownDocument)?.cloud == nil else {
+            show(CocoaError(.featureUnsupported, userInfo: [
+                NSLocalizedDescriptionKey: "Images can’t be added to online documents.",
+                NSLocalizedRecoverySuggestionErrorKey: "Sting would keep the image on this Mac, where nobody else could see it. Add it in Notion or Google Docs instead.",
+            ]), in: document)
+            return true
+        }
         let selection = selectedRange(), version = editor.version, place = editor.hold(selection)
         let earlier = editor.savingImages
         editor.savingImages = Task {

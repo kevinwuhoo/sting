@@ -12,4 +12,5 @@ description: Where Sting slows down or behaves unexpectedly.
 - **Link suggestions:** in a folder with more than 5,000 items some may be missing, and headings are not listed for files over 5 MB.
 - **Wrapped list items:** an item that starts right after another list marker, such as `- - a`, lines up with the second marker.
 - **Pasting formatted text:** it works from apps that also copy a web page, as browsers and most office apps do. Others give plain text. Images in the text are kept only if they have a web address. An image copied on its own [is saved as a file](/guides/images-and-links/#paste-or-drop-an-image).
+- **Notion pages:** you can't add images or change the title, and changes made in Notion don't appear while you're editing. [More about Notion pages](/guides/notion/#whats-different-from-a-file).
 - **Dropping images:** only files from Finder can be dropped on the source, not images from a browser or another app.

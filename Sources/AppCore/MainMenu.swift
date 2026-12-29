@@ -30,6 +30,8 @@ import SourceEditing
             item("Open…", #selector(NSDocumentController.openDocument(_:)), "o"),
             openRecent,
             .separator(),
+        ] + CloudMenu.shared.items() + [
+            .separator(),
             item("Close", #selector(NSWindow.performClose(_:)), "w"),
             item("Save…", #selector(NSDocument.save(_:)), "s"),
             item("Duplicate", #selector(NSDocument.duplicate(_:)), "S"),
