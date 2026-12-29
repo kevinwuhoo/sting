@@ -100,7 +100,8 @@ To test the keys on GitHub, push a tag such as `1.1.0-test`. It does everything 
 | `CERTIFICATE_PASSWORD` | The password of that file |
 | `NOTARY_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER` | An App Store Connect team API key (the text of the `.p8` file), its ID and the issuer ID |
 | `SPARKLE_KEY` | The private key that signs updates: `"$(scripts/sparkle.sh)/bin/generate_keys" --account sting -x file` |
-| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | A Cloudflare API token made from the template "Edit Cloudflare Workers", for this account and the zone `kevinformatics.com`, and the account's ID. They publish the user guide |
+
+The guide needs no secrets. It is on GitHub Pages, with GitHub Actions as the source, and the environment `github-pages` accepts `main` and version tags.
 
 Keep a backup of the Sparkle key. Its public half is `update_key` in `scripts/build-app.sh`.
 

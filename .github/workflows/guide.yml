@@ -1,0 +1,43 @@
+# Publishes the user guide in docs/ to https://sting.kevinformatics.com, on GitHub Pages.
+# Each release runs it (release.yml). To publish in between: gh workflow run guide.yml
+name: User guide
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false # nothing from other runs gets into a release
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: docs/dist
+  publish:
+    needs: build
+    if: ${{ !endsWith(github.ref_name, '-test') }} # a test tag only builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency: guide
+    permissions:
+      pages: write
+      id-token: write # proves to Pages where the files come from
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
