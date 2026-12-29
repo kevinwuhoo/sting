@@ -46,7 +46,7 @@ import AppKit
     ]
 }
 
-/// A checkbox for every preference, and a button that opens the guide. Made when it is first opened.
+/// The appearance, a checkbox for every preference, and a button that opens the guide. Made when it is first opened.
 final class SettingsWindow: NSWindow {
     private(set) static var shared: SettingsWindow?
 
@@ -57,6 +57,7 @@ final class SettingsWindow: NSWindow {
     }
 
     let help = NSButton()
+    let appearanceMenu = NSPopUpButton()
     private(set) var checkboxes: [(button: NSButton, preference: Preference)] = []
 
     init() {
@@ -69,13 +70,19 @@ final class SettingsWindow: NSWindow {
         let grid = NSGridView(numberOfColumns: 2, rows: 0)
         grid.rowSpacing = 8
         grid.columnSpacing = 10
-        for (i, group) in Preference.groups.enumerated() {
+        appearanceMenu.addItems(withTitles: Appearance.allCases.map(\.title))
+        appearanceMenu.selectItem(at: Appearance.allCases.firstIndex(of: Appearance.current)!)
+        appearanceMenu.target = self
+        appearanceMenu.action = #selector(changeAppearance)
+        appearanceMenu.setAccessibilityLabel("Appearance")
+        grid.addRow(with: [NSTextField(labelWithString: "Appearance:"), appearanceMenu])
+        for group in Preference.groups {
             for (j, preference) in group.preferences.enumerated() {
                 let button = NSButton(checkboxWithTitle: preference.title, target: self, action: #selector(toggle))
                 button.state = preference.isOn ? .on : .off
                 checkboxes.append((button, preference))
                 let row = grid.addRow(with: [j == 0 ? NSTextField(labelWithString: group.title + ":") : NSGridCell.emptyContentView, button])
-                if i > 0, j == 0 { row.topPadding = 12 }
+                if j == 0 { row.topPadding = 12 }
                 guard let text = preference.note else { continue }
                 let note = NSTextField(wrappingLabelWithString: text)
                 note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
@@ -112,6 +119,10 @@ final class SettingsWindow: NSWindow {
         contentView = content
         setContentSize(content.fittingSize)
         center()
+    }
+
+    @objc private func changeAppearance(_ menu: NSPopUpButton) {
+        Appearance.current = Appearance.allCases[menu.indexOfSelectedItem]
     }
 
     @objc private func toggle(_ button: NSButton) {
