@@ -88,8 +88,6 @@ The app is published as `Sting.dmg`, for new users and for updates alike. The na
 
 Installed copies read `appcast.xml` from the latest GitHub release, so the repository has to be public. Drafts and prereleases do not count as the latest.
 
-To test the keys on GitHub, push a tag such as `1.1.0-test`. It does everything except publish. Delete the tag afterwards.
-
 **Sparkle is loaded, not linked.** `Updater.swift` loads it five seconds after launch, or when one of its menu items is chosen, so launch does not pay for it. An app built without `--release` has no Sparkle and no update menu items.
 
 **Setup, once.** The GitHub environment `release` accepts only version tags and holds these secrets:

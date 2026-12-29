@@ -28,7 +28,6 @@ jobs:
           path: docs/dist
   publish:
     needs: build
-    if: ${{ !endsWith(github.ref_name, '-test') }} # a test tag only builds
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency: guide
