@@ -27,6 +27,7 @@ import AppKit
     static let tableButtons = Preference("Show + buttons at tables", offKey: "hidesTableButtons", onChange: { eachEditor { $0.tableButtonsOverlay.hide() } })
     static let doubleClick = Preference("Double-click the preview to edit that place", offKey: "ignoresDoubleClick")
     static let linkTargets = Preference("Suggest headings and files while typing a link", offKey: "hidesLinkTargets", onChange: { eachEditor { $0.closeInsertMenu() } })
+    static let emojiNames = Preference("Suggest emoji names after typing :", offKey: "hidesEmojiNames", onChange: { eachEditor { $0.closeInsertMenu() } })
     static let listIndent = Preference("Line up wrapped list items", offKey: "leavesWrappedListItems", onChange: { EditorView.applyListIndent() })
     static let resume: Preference = Preference("Reopen files where you left off", offKey: "opensFilesAtTheTop") {
         if !Preference.resume.isOn { ResumePosition.forgetAll() }
@@ -40,7 +41,7 @@ import AppKit
 
     /// What the Settings window shows, in order.
     static let groups: [(title: String, preferences: [Preference])] = [
-        ("Editing", [completion, formatBar, insertMenu, linkTargets, tableBar, tableButtons, markdownPaste, listIndent]),
+        ("Editing", [completion, formatBar, insertMenu, linkTargets, emojiNames, tableBar, tableButtons, markdownPaste, listIndent]),
         ("Preview", [doubleClick]),
         ("Files", [resume]),
     ]

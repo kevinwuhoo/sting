@@ -116,6 +116,15 @@ These work in the source pane, but not in frontmatter. In code blocks, only the 
 | Return or Tab | Inserts it |
 | Escape | Closes the list |
 
+### Emoji names
+
+| Key | What it does |
+|---|---|
+| `:` and at least two letters | Lists the emoji whose names match |
+| ↑ and ↓ | Choose an emoji |
+| Return or Tab | Inserts its name |
+| Escape | Closes the list |
+
 ## View
 
 With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout, and ⌘0 turns a heading back into body text.

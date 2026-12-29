@@ -7,6 +7,8 @@ public struct GFMDialect: Dialect {
     /// Beyond this the preview is cut short, so that a small file that expands enormously
     /// (a table with thousands of columns, say) cannot exhaust the web process.
     var maxHTMLBytes = 40_000_000
+    /// Off only where the question is what the Markdown itself says.
+    var showsEmoji = true
     private static let cutShortNotice = "<p class=\"notice\">Preview cut short: this document is too large to display in full.</p>"
 
     public init() {}
@@ -70,10 +72,13 @@ public struct GFMDialect: Dialect {
         defer { cmark_parser_free(parser) }
         for ext in Self.extensions { cmark_parser_attach_syntax_extension(parser, ext) }
         if !body.isEmpty, memchr(body.baseAddress!, 36, body.count) != nil { cmark_parser_attach_syntax_extension(parser, MathSyntax.cmarkExtension) }
+        let hasColon = showsEmoji && !body.isEmpty && memchr(body.baseAddress!, 58, body.count) != nil
+        if hasColon { cmark_parser_attach_syntax_extension(parser, EmojiNames.cmarkExtension) }
         body.withMemoryRebound(to: CChar.self) { cmark_parser_feed(parser, $0.baseAddress, $0.count) }
         guard let root = cmark_parser_finish(parser) else { return nil }
         defer { cmark_node_free(root) }
         var builder = Builder(source: body, active: cmark_parser_get_syntax_extensions(parser), firstLine: firstLine, budget: budget, part: part)
+        builder.mayHaveEmoji = hasColon
         builder.build(root)
         return builder
     }
@@ -142,6 +147,7 @@ public struct GFMDialect: Dialect {
         var firstFootnoteLine = Int.max
         var truncated = false
         var hasTasks = false
+        var mayHaveEmoji = false
         /// Where a line of the source starts, to find the next one from there.
         private var place = (line: 0, start: 0)
 
@@ -236,6 +242,7 @@ public struct GFMDialect: Dialect {
 
         /// Replaces cmark's task boxes, which cannot be told from raw HTML, with ones that say where they are. Theirs
         /// also stand on a line of their own in a list with blank lines, and are ticked if "[x]" comes later in the line.
+        /// Also puts emoji in blocks of HTML, which can be in the same places.
         /// Looks only at lists and what can hold them, which takes far less time than rendering them.
         private mutating func addTaskBoxes(in top: Node, from start: Int) {
             func canHoldTasks(_ node: Node) -> Bool {
@@ -248,6 +255,7 @@ public struct GFMDialect: Dialect {
             while true {
                 let type = cmark_node_get_type(node)
                 if type == CMARK_NODE_ITEM, cmark_node_get_syntax_extension(node) != nil || Self.startsWithBracket(node) { addTaskBox(to: node, from: start) }
+                if type == CMARK_NODE_HTML_BLOCK, mayHaveEmoji { Self.addEmoji(toHTML: node) }
                 if canHoldTasks(node), let child = cmark_node_first_child(node) {
                     node = child
                     continue
@@ -258,6 +266,12 @@ public struct GFMDialect: Dialect {
                 if node == top { return }
                 node = cmark_node_next(node)
             }
+        }
+
+        private static func addEmoji(toHTML node: Node) {
+            guard let s = cmark_node_get_literal(node) else { return }
+            let html = UnsafeRawBufferPointer(start: s, count: strlen(s)).withMemoryRebound(to: UInt8.self, EmojiNames.replacing)
+            if let html { cmark_node_set_literal(node, html) }
         }
 
         /// cmark sees no tasks in quotes or right after another list marker, where GitHub does, and leaves "[ ]" at the
@@ -352,7 +366,12 @@ public struct GFMDialect: Dialect {
                 if type == CMARK_NODE_IMAGE { imageDepth += event == CMARK_EVENT_ENTER ? 1 : -1 }
                 guard event == CMARK_EVENT_ENTER else { continue }
                 if type == CMARK_NODE_TEXT || type == CMARK_NODE_CODE, let s = cmark_node_get_literal(n) {
-                    add(String(cString: s))
+                    if type == CMARK_NODE_TEXT, let name = EmojiNames.name(of: n) { // "# :tada: New" is at "#tada-new"
+                        if imageDepth == 0 { text += name }
+                        shown += String(cString: s)
+                    } else {
+                        add(String(cString: s))
+                    }
                 } else if type == CMARK_NODE_SOFTBREAK || type == CMARK_NODE_LINEBREAK {
                     add(" ")
                 } else if type == CMARK_NODE_HTML_INLINE, let s = cmark_node_get_literal(n), strncasecmp(s, "<br", 3) == 0 {
