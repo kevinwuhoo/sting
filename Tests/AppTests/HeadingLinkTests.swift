@@ -100,6 +100,10 @@ import Testing
             c.changeLayout(item)
         }
         try await h.until("the preview is there") { try await abs(previewLine(c) - target) < 2.5 }
+        // The edit reaches the page about now, and heights are measured when idle. It should stay there.
+        try await h.until("settled again") { c.pipeline!.confirmedGeneration == c.pipeline!.generation }
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(abs(try await previewLine(c) - target) < 2.5)
 
         try await click("guide.md#nothing", in: h)
         try await Task.sleep(for: .milliseconds(150))

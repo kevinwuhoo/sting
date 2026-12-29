@@ -40,7 +40,7 @@ final class PreviewPane: NSView, NSMenuItemValidation, FindHost {
     // MARK: Find
 
     private(set) var isFindBarVisible = false
-    let canReplace = false, drawsLineBelowFindBar = false
+    let canReplace = false, isLocked = false, drawsLineBelowFindBar = false
     var canFind: Bool { preview.map { $0.alphaValue > 0 } == true }
     var hasSelection: Bool { preview?.hasSelection == true }
 

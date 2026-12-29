@@ -25,7 +25,7 @@ private func picture(_ width: Int, _ height: Int, as type: UTType = .png, orient
 }
 
 /// A drop, as the text view sees it.
-@MainActor private final class Drag: NSObject, @preconcurrency NSDraggingInfo {
+@MainActor final class Drag: NSObject, @preconcurrency NSDraggingInfo {
     let draggingPasteboard: NSPasteboard, draggingLocation: NSPoint
     weak var draggingDestinationWindow: NSWindow?
     init(_ board: NSPasteboard, over view: NSTextView, at location: Int) {

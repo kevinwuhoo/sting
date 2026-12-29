@@ -31,6 +31,11 @@ public final class MarkdownDocument: NSDocument {
     }
     public private(set) var windowController: DocumentWindowController?
 
+    public override init() {
+        super.init()
+        undoManager = LockableUndoManager()
+    }
+
     public override class var autosavesInPlace: Bool { true }
     /// No "notes~.md" beside the user's file. Saving is still safe: AppKit writes a new file and swaps it in.
     public override var backupFileURL: URL? { nil }
@@ -43,13 +48,35 @@ public final class MarkdownDocument: NSDocument {
     }
 
     public override func makeWindowControllers() {
-        let controller = DocumentWindowController(text: file.text, dialect: dialect, undoManager: undoManager)
+        let controller = DocumentWindowController(text: file.text, dialect: dialect, undoManager: undoManager, layout: OpeningLayout.layout(hasFile: fileURL != nil))
         windowController = controller
         file.text = "" // the editor owns the text from here on
         addWindowController(controller)
         controller.show(format: file.format)
         controller.folder = fileURL?.deletingLastPathComponent()
         if let fileURL, let position = ResumePosition.of(fileURL) { controller.editor.resume(at: position) }
+        if let fileURL, LockedFiles.contains(fileURL) { controller.isLocked = true }
+        controller.onLock = { [weak self] in
+            if let self, let fileURL { LockedFiles.set($0, for: fileURL) }
+        }
+    }
+
+    /// Sting's own lock, on this window. `isLocked` is AppKit's, and says that the file cannot be written.
+    private var isWindowLocked: Bool { windowController?.isLocked == true }
+
+    public override func revertToSaved(_ sender: Any?) {
+        if !isWindowLocked { super.revertToSaved(sender) }
+    }
+
+    /// Also how an older version comes back, from another file. The document's own file is what another program wrote.
+    public override func revert(toContentsOf url: URL, ofType typeName: String) throws {
+        if isWindowLocked, url != fileURL {
+            throw CocoaError(.fileWriteNoPermission, userInfo: [
+                NSLocalizedDescriptionKey: "“\(displayName ?? "")” is locked.",
+                NSLocalizedRecoverySuggestionErrorKey: "To change it, turn off File > Lock Document.",
+            ])
+        }
+        try super.revert(toContentsOf: url, ofType: typeName)
     }
 
     /// When the window closes or the app quits.
@@ -107,6 +134,7 @@ public final class MarkdownDocument: NSDocument {
     }
 
     @objc func convertToUTF8(_ sender: Any?) {
+        guard !isWindowLocked else { return }
         file.format.encoding = .utf8
         file.format.hasBOM = false
         windowController?.show(format: file.format)
@@ -116,7 +144,8 @@ public final class MarkdownDocument: NSDocument {
     public override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
         if item.action == #selector(printDocument) || item.action == #selector(saveToPDF) { return !isPreparingToPrint && windowForSheet?.attachedSheet == nil }
         if item.action == #selector(exportAsHTML) { return !isExporting && windowForSheet?.attachedSheet == nil }
-        if item.action == #selector(convertToUTF8) { return file.format.encoding != .utf8 || file.format.hasBOM }
+        if item.action == #selector(convertToUTF8) { return !isWindowLocked && (file.format.encoding != .utf8 || file.format.hasBOM) }
+        if item.action == #selector(revertToSaved), isWindowLocked { return false }
         return super.validateUserInterfaceItem(item)
     }
 
@@ -259,16 +288,19 @@ public final class MarkdownDocument: NSDocument {
         didSet {
             guard fileURL != oldValue else { return }
             // AppKit may set this from a background save.
-            if Thread.isMainThread { MainActor.assumeIsolated(followFile) } else { Task { await followFile() } }
+            if Thread.isMainThread { MainActor.assumeIsolated { followFile(from: oldValue) } } else { Task { await followFile(from: oldValue) } }
         }
     }
 
-    private func followFile() {
+    private func followFile(from old: URL?) {
         watcher = fileURL.map { url in FileWatcher(url) { [weak self] in self?.reloadFromDisk() } }
         windowController?.folder = fileURL?.deletingLastPathComponent()
         // After a rename AppKit takes on the file's current date, which hides anything written before the new
         // watcher started.
-        if windowController != nil { reloadFromDisk(afterRename: true) }
+        guard let windowController else { return }
+        if let old { LockedFiles.set(false, for: old) }
+        if let fileURL { LockedFiles.set(windowController.isLocked, for: fileURL) }
+        reloadFromDisk(afterRename: true)
     }
 
     public override func close() {

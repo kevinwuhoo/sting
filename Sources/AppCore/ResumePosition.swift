@@ -25,7 +25,7 @@ struct ResumePosition: Equatable {
 
     /// By path: when it was stored, then the numbers above.
     @MainActor private static var stored: [String: [Int]] { SourceTextView.defaults.dictionary(forKey: key) as? [String: [Int]] ?? [:] }
-    private static func path(_ file: URL) -> String { file.resolvingSymlinksInPath().path(percentEncoded: false) }
+    static func path(_ file: URL) -> String { file.resolvingSymlinksInPath().path(percentEncoded: false) }
 
     @MainActor static func of(_ file: URL) -> ResumePosition? {
         guard Preference.resume.isOn, let n = stored[path(file)], n.count == 8, n.allSatisfy({ $0 >= 0 }) else { return nil }

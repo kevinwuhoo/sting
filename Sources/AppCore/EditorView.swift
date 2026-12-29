@@ -32,6 +32,23 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     /// The user is working in this pane, so it should lead scroll sync.
     var onUserInput: () -> Void = {}
     var documentUndoManager: UndoManager?
+    /// Nothing the user does changes the text. `NSTextView` asks `shouldChangeText` about every change, and that says no
+    /// while the view is not editable. Only `update` gets through, with what another program wrote.
+    var isLocked = false {
+        didSet {
+            guard isLocked != oldValue else { return }
+            if isComposing { // what is there so far stays
+                textView.unmarkText()
+                textView.inputContext?.discardMarkedText()
+            }
+            textView.isEditable = !isLocked
+            textView.hideBar()
+            textView.closeInsertMenu()
+            textView.tableButtonsOverlay.hide()
+            textView.tableBarOverlay.update()
+            findBar?.updateButtons()
+        }
+    }
 
     public init() {
         layoutManager.allowsNonContiguousLayout = true
@@ -154,7 +171,9 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         let range = NSRange(location: prefix, length: old.length - prefix - suffix)
         let replacement = new.substring(with: NSRange(location: prefix, length: new.length - prefix - suffix))
         guard range.length > 0 || !replacement.isEmpty else { return }
+        if isLocked { textView.isEditable = true }
         replace(range, with: replacement)
+        if isLocked { textView.isEditable = false }
     }
 
     /// Ticks or clears a task's box as one undo step, and moves nothing else. False if the box is not there.
@@ -302,8 +321,11 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
     // MARK: Highlighting
 
+    /// In the Preview layout. The lines get their colours when the pane is next drawn.
+    private var isPaneHidden = false
+
     private func colorVisibleLines() {
-        guard !isColoring, !isLoading else { return }
+        guard !isColoring, !isLoading, !isPaneHidden else { return }
         isColoring = true
         defer { isColoring = false }
         let visible = visibleLines()
@@ -451,7 +473,14 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
     public override func viewDidHide() {
         super.viewDidHide()
+        isPaneHidden = true
         if glideLink != nil, let heldLine { scroll(toSyncLine: heldLine) }
+    }
+
+    public override func viewDidUnhide() {
+        super.viewDidUnhide()
+        isPaneHidden = false
+        textView.needsDisplay = true
     }
 
     var isGliding: Bool { glideLink != nil }

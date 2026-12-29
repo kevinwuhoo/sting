@@ -42,14 +42,17 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     }
     private var dialectChanges = 0
 
-    private(set) var layout = Layout.split {
+    private(set) var layout: Layout {
         didSet {
+            let needsPreview = isFilled && layout != .editor && preview == nil
+            if needsPreview, editor.lineInView > 0 { editor.scroll(toSyncLine: editor.lineInView) } // holds the line, so that the preview opens there
             noteEditorShare()
             shrinkCollapsedPanes()
             editorItem.isCollapsed = layout == .preview
             previewItem.isCollapsed = layout == .editor
             layOutPanes()
             layoutControl.selectedSegment = layout.rawValue
+            if needsPreview { attachPreview() }
             pipeline?.isActive = layout != .editor
             window?.makeFirstResponder(layout == .preview ? preview : editor.textView)
             // A preview that has yet to catch up reports back when it has.
@@ -57,8 +60,9 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         }
     }
 
-    init(text: String, dialect: any Dialect, undoManager: UndoManager?) {
+    init(text: String, dialect: any Dialect, undoManager: UndoManager?, layout: Layout) {
         self.dialect = dialect
+        self.layout = layout
         func item(_ view: NSView) -> NSSplitViewItem {
             let controller = NSViewController()
             controller.view = view
@@ -91,11 +95,14 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         layoutControl.segmentCount = Layout.allCases.count
         window.toolbarStyle = .unifiedCompact
         window.layoutIfNeeded()
+        // Not earlier: before the first layout a pane does not hide.
+        if layout == .preview { editorItem.isCollapsed = true }
+        if layout == .editor { previewItem.isCollapsed = true }
         layOutPanes()
 
         editor.documentUndoManager = undoManager
         editor.load(text)
-        window.initialFirstResponder = editor.textView
+        if layout != .preview { window.initialFirstResponder = editor.textView }
         editor.textView.onEscape = { [weak self] in self?.closeZoom() == true }
         editor.onEdit = { [weak self] in
             self?.pipeline?.textChanged(byUser: $0)
@@ -105,18 +112,34 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     /// Starting WebKit and laying out the toolbar's control each take tens of milliseconds, so draw the text first.
     public override func showWindow(_ sender: Any?) {
-        if preview == nil { keepOpeningLine() }
+        if !isFilled { keepOpeningLine() }
         super.showWindow(sender)
-        guard preview == nil else { return }
+        guard !isFilled else { return }
         keepOpeningLine() // it may have become a tab of another window, and taken on its size
         window?.displayIfNeeded()
         CATransaction.flush()
         LaunchTrace.windowWasDrawn()
-        DispatchQueue.main.async { [weak self] in
-            self?.attachPreview()
-            self?.fillToolbar() // while WebKit starts its processes
-            if self?.showsOutline == true { self?.fillOutline() }
-        }
+        DispatchQueue.main.async { [weak self] in self?.fill() }
+    }
+
+    /// Whether the window has more than the text. Its preview may still be missing, if it opened as an editor only.
+    private var isFilled = false
+
+    private func fill() {
+        guard !isFilled, !isStopped else { return }
+        isFilled = true
+        if layout != .editor { attachPreview() } else { workWithoutPreview() }
+        if layout == .preview { window?.makeFirstResponder(preview) }
+        fillToolbar() // while WebKit starts its processes
+        if showsOutline { fillOutline() }
+    }
+
+    /// Does for the editor alone what comes with the preview: `ScrollSync` takes these over, and the first full render
+    /// checks the fonts.
+    private func workWithoutPreview() {
+        editor.onScroll = { [weak self] in self?.highlightSection() }
+        editor.onUserInput = { [weak self] in self?.highlightSection() }
+        editor.finishCheckingFonts()
     }
 
     /// For a document that opens further down, whatever size its window has by now.
@@ -134,7 +157,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         preview.onOpenDocument = { MarkdownDocument.open($0, atHeading: $1) }
 
         preview.onDoubleClick = { [weak self] in
-            if Preference.doubleClick.isOn, let location = self?.pipeline?.sourceLocation(of: $0) { self?.edit(at: location) }
+            if Preference.doubleClick.isOn, self?.isLocked == false, let location = self?.pipeline?.sourceLocation(of: $0) { self?.edit(at: location) }
         }
 
         let pipeline = RenderPipeline(preview: preview, editor: editor, dialect: dialect)
@@ -202,11 +225,14 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     @objc func changeLayout(_ sender: Any?) {
         let raw = (sender as? NSMenuItem)?.tag ?? layoutControl.selectedSegment
-        if let new = Layout(rawValue: raw) { layout = new }
+        guard let new = Layout(rawValue: raw) else { return }
+        layout = new
+        OpeningLayout.lastUsed = new
     }
 
-    @objc func toggleSyncScrolling(_ sender: Any?) { sync?.isEnabled.toggle() }
-    @objc func toggleRemoteImages(_ sender: Any?) { pipeline?.allowsRemoteImages.toggle() }
+    // Both belong to the preview, which a window that opened as an editor only does not have yet.
+    @objc func toggleSyncScrolling(_ sender: Any?) { attachPreview(); sync?.isEnabled.toggle() }
+    @objc func toggleRemoteImages(_ sender: Any?) { attachPreview(); pipeline?.allowsRemoteImages.toggle() }
 
     @objc func makeTextActualSize(_ sender: Any?) { TextSize.change(to: TextSize.actual) }
     @objc func makeTextBigger(_ sender: Any?) { TextSize.change(to: TextSize.bigger) }
@@ -239,7 +265,8 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         case #selector(makeTextSmaller): return TextSize.smaller != nil
         case #selector(changeLayout): item.state = item.tag == layout.rawValue ? .on : .off
         case #selector(toggleOutline): item.state = showsOutline ? .on : .off
-        case #selector(toggleSyncScrolling): item.state = sync?.isEnabled == true ? .on : .off
+        case #selector(toggleSyncScrolling): item.state = sync?.isEnabled != false ? .on : .off
+        case #selector(toggleLock): item.state = isLocked ? .on : .off
         case #selector(toggleRemoteImages): item.state = pipeline?.allowsRemoteImages == true ? .on : .off
         case #selector(performFindPanelAction): return layout == .preview && previewPane.validateMenuItem(item)
         default: break
@@ -334,7 +361,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         // Typing goes on from there. While an input method is composing, that would end it.
         if !editor.isComposing { editor.textView.setSelectedRange(NSRange(location: editor.index.start(of: line), length: 0)) }
         preview?.closeZoom()
-        if let sync { sync.jump(to: line) } else { editor.scroll(toSyncLine: Double(line)) } // the preview will follow
+        if let sync { sync.jump(to: line, isPageBehind: pipeline.map { $0.shownGeneration != $0.generation } == true) } else { editor.scroll(toSyncLine: Double(line)) } // the preview will follow
     }
 
     /// Renders the text for this, because the preview may be hidden, behind, or not there yet. False without the heading.
@@ -392,18 +419,43 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             isHighlightDue = false
-            guard showsOutline, let sync, let outline else { return }
+            guard showsOutline, let outline else { return }
             // At the top, a title right below frontmatter counts as reached. Scrolling to a heading may end a fraction
             // of a line early, hence the rounding.
             let front = editor.index.frontmatterLineCount
-            outline.highlight(above: max(Int(sync.readingLine.rounded(.up)), front == 0 ? 0 : front + 1) + 1)
+            outline.highlight(above: max(Int((sync?.readingLine ?? editor.readingLine).rounded(.up)), front == 0 ? 0 : front + 1) + 1)
         }
+    }
+
+    // MARK: Lock
+
+    /// Keeps the user from changing the text, but not other programs. The file itself is not locked.
+    var isLocked = false {
+        didSet {
+            guard isLocked != oldValue else { return }
+            editor.isLocked = isLocked
+            (editor.documentUndoManager as? LockableUndoManager)?.isLocked = isLocked
+            showLock()
+            onLock(isLocked)
+        }
+    }
+    var onLock: (Bool) -> Void = { _ in }
+
+    @objc func toggleLock(_ sender: Any?) { isLocked.toggle() }
+
+    /// A button in the toolbar, there only while the document is locked.
+    private func showLock() {
+        guard let toolbar = window?.toolbar, let layout = toolbar.items.firstIndex(where: { $0.itemIdentifier == Self.layoutItem }) else { return } // not filled yet
+        let shown = toolbar.items.firstIndex { $0.itemIdentifier == Self.lockButton }
+        if isLocked, shown == nil { toolbar.insertItem(withItemIdentifier: Self.lockButton, at: layout) }
+        if !isLocked, let shown { toolbar.removeItem(at: shown) }
     }
 
     // MARK: Toolbar
 
     private static let layoutItem = NSToolbarItem.Identifier("layout")
     private static let outlineButton = NSToolbarItem.Identifier("outline")
+    static let lockButton = NSToolbarItem.Identifier("lock")
 
     private func fillToolbar() {
         for l in Layout.allCases {
@@ -415,10 +467,11 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         layoutControl.target = self
         layoutControl.action = #selector(changeLayout)
         window?.toolbar?.itemIdentifiers = [Self.outlineButton, .flexibleSpace, Self.layoutItem]
+        if isLocked { showLock() }
     }
 
     public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [] }
-    public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.outlineButton, .flexibleSpace, Self.layoutItem] }
+    public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.outlineButton, .flexibleSpace, Self.lockButton, Self.layoutItem] }
     public func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
         let item = NSToolbarItem(itemIdentifier: id)
         if id == Self.outlineButton {
@@ -429,6 +482,16 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             item.isNavigational = true // goes before the window's title
             item.target = self
             item.action = #selector(toggleOutline)
+            return item
+        }
+        if id == Self.lockButton {
+            item.label = "Locked"
+            item.toolTip = "Locked. Click to allow changes (⌃⌘L)"
+            item.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "Locked")
+            item.isBordered = true
+            item.visibilityPriority = .high
+            item.target = self
+            item.action = #selector(toggleLock)
             return item
         }
         guard id == Self.layoutItem else { return nil }

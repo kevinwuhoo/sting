@@ -94,7 +94,10 @@ final class DocumentController: NSDocumentController {
     static func reportWhenReady() {
         guard isOn else { return }
         Task {
-            @MainActor func isReady(_ window: NSWindow) -> Bool { (window.windowController as? DocumentWindowController)?.pipeline?.shownGeneration ?? -1 >= 0 }
+            @MainActor func isReady(_ window: NSWindow) -> Bool {
+                guard let controller = window.windowController as? DocumentWindowController else { return false }
+                return controller.pipeline?.shownGeneration ?? -1 >= 0 || controller.layout == .editor && windowDrawn != nil // which has no preview
+            }
             while !NSApp.windows.contains(where: isReady) { try? await Task.sleep(for: .milliseconds(1)) }
             let ready = sinceProcessStart()
             print("launch editor=\(windowDrawn ?? 0) screen=\(firstScreenDrawn ?? ready) preview=\(ready)")

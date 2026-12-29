@@ -7,6 +7,8 @@ import PreviewCore
     var findBar: FindBar? { get set }
     var isFindBarVisible: Bool { get }
     var canReplace: Bool { get }
+    /// Whether the document is locked, so that nothing can be replaced for now.
+    var isLocked: Bool { get }
     /// Whether the pane itself draws one.
     var drawsLineBelowFindBar: Bool { get }
     var canFind: Bool { get }
@@ -42,7 +44,7 @@ extension FindHost {
         guard canFind, let action = NSTextFinder.Action(rawValue: item.tag) else { return false }
         return switch action {
         case .showFindInterface: true
-        case .showReplaceInterface: canReplace
+        case .showReplaceInterface: canReplace && !isLocked
         case .hideFindInterface: isFindBarVisible
         case .nextMatch, .previousMatch: !rulesInUse.query.isEmpty
         case .setSearchString: hasSelection
@@ -76,7 +78,7 @@ final class FindBar: NSView, NSSearchFieldDelegate {
     private weak var host: FindHost?
     let field = FindField(), replacement: NSTextField = FindReplacementField(), countLabel = NSTextField(labelWithString: "")
     private let arrows = NSSegmentedControl(), done = NSButton(title: "Done", target: nil, action: nil)
-    private let replace = NSButton(title: "Replace", target: nil, action: nil), replaceAll = NSButton(title: "All", target: nil, action: nil)
+    let replace = NSButton(title: "Replace", target: nil, action: nil), replaceAll = NSButton(title: "All", target: nil, action: nil)
     private let disclosure = NSButton(title: "", target: nil, action: nil)
     private(set) var isReplacing = false
     /// Its own, because a second window with the same one would take the keyboard away from the first.
@@ -307,7 +309,7 @@ final class FindBar: NSView, NSSearchFieldDelegate {
     }
 
     private func replace(_ act: @escaping @MainActor (FindBar, FindHost, FindRules) async -> Void) {
-        guard let rules else { return }
+        guard let rules, host?.isLocked == false else { return }
         host?.willFind()
         replacing = Task { [weak self, searching, replacing] in
             await searching?.value
@@ -367,8 +369,9 @@ final class FindBar: NSView, NSSearchFieldDelegate {
         NSAccessibility.post(element: countLabel, notification: .announcementRequested, userInfo: [.announcement: text])
     }
 
-    private func updateButtons() {
-        for control in [arrows, replace, replaceAll] { control.isEnabled = !field.stringValue.isEmpty }
+    func updateButtons() {
+        arrows.isEnabled = !field.stringValue.isEmpty
+        for control in [replace, replaceAll] { control.isEnabled = arrows.isEnabled && host?.isLocked != true }
     }
 
     // MARK: Commands

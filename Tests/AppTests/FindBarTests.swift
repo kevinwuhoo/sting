@@ -284,7 +284,7 @@ import Testing
     @Test func asksAgainWhenThereIsNoCount() async throws {
         final class Host: FindHost {
             var findBar: FindBar?, asked = 0
-            let isFindBarVisible = true, canReplace = false, drawsLineBelowFindBar = false, canFind = true, hasSelection = false
+            let isFindBarVisible = true, canReplace = false, isLocked = false, drawsLineBelowFindBar = false, canFind = true, hasSelection = false
             var documentUndoManager: UndoManager? { nil }
             func showFindBar() {}
             func hideFindBar() {}

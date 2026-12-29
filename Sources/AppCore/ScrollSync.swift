@@ -20,6 +20,9 @@ import PreviewCore
     private var needsSend = false
     /// Set until the preview has followed a jump, which it does even if the panes do not scroll together.
     private var jumpLine: Double?
+    /// Where a jump went while the page was behind the text. The update that is on its way moves the page, which then
+    /// has to go there again.
+    private var lineToRepeat: Double?
     /// Counts page updates, to notice one that lands while a message is on its way.
     private var updates = 0
     private var previewLine = 0.0
@@ -29,8 +32,8 @@ import PreviewCore
         self.editor = editor
         self.preview = preview
         self.shown = shown
-        editor.onUserInput = { [weak self] in self?.leader = .editor; self?.onMove() }
-        preview.onUserInput = { [weak self] in self?.leader = .preview; self?.jumpLine = nil }
+        editor.onUserInput = { [weak self] in self?.leader = .editor; self?.lineToRepeat = nil; self?.onMove() }
+        preview.onUserInput = { [weak self] in self?.leader = .preview; self?.jumpLine = nil; self?.lineToRepeat = nil }
         editor.onScroll = { [weak self] in self?.editorScrolled() }
         preview.onScroll = { [weak self] in self?.previewScrolled(to: $0) }
     }
@@ -41,8 +44,9 @@ import PreviewCore
     var lineInView: Double { isEnabled || leader == .editor ? editor.lineInView : previewLine }
 
     /// Takes both panes to a line, even if they do not scroll together.
-    func jump(to line: Int) {
+    func jump(to line: Int, isPageBehind: Bool = false) {
         leader = .editor
+        lineToRepeat = isPageBehind ? Double(line) : nil
         editor.scroll(toSyncLine: Double(line))
         jumpLine = Double(line)
         needsSend = true
@@ -83,6 +87,11 @@ import PreviewCore
             }
         }
         if updates == 1, leader == .preview { followFirstScreen() }
+        if let line = lineToRepeat {
+            lineToRepeat = nil
+            jumpLine = line
+            needsSend = true
+        }
         send()
     }
 
