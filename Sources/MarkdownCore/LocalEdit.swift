@@ -78,7 +78,7 @@ extension RenderedDocument {
     }
 
     /// The first block that starts at `line` or later.
-    private func firstBlock(startingAt line: Int) -> Int {
+    func firstBlock(startingAt line: Int) -> Int {
         var lo = 0, hi = blocks.count
         while lo < hi {
             let mid = (lo + hi) / 2

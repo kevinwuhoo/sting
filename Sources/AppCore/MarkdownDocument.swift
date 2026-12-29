@@ -89,7 +89,7 @@ public final class MarkdownDocument: NSDocument {
             file = new
             guard let windowController else { return }
             skippedChange = false
-            windowController.editor.update(to: new.text) // Revert
+            windowController.editor.update(to: new.text) // Revert, which the user asked for, so nothing is marked
             windowController.show(format: new.format)
             file.text = ""
         }
@@ -306,11 +306,12 @@ public final class MarkdownDocument: NSDocument {
                 if afterRename { fileModificationDate = .distantPast } // makes sure that saving asks first
                 return
             }
-            guard let editor = windowController?.editor, let new = try? TextFile(decoding: data) else {
+            guard let windowController, let new = try? TextFile(decoding: data) else {
                 if discardingEdits { NSSound.beep() }
                 return
             }
             skippedChange = false
+            let editor = windowController.editor
             if isDocumentEdited {
                 editor.textView.breakUndoCoalescing()
                 updateChangeCount(.changeCleared) // so that `clearEditedMark` sees the reload's own mark
@@ -318,8 +319,8 @@ public final class MarkdownDocument: NSDocument {
             knownContents = contents
             fileModificationDate = date
             file.format = new.format
-            windowController?.show(format: new.format)
-            undoManager?.asOneStep { editor.update(to: new.text) }
+            windowController.show(format: new.format)
+            undoManager?.asOneStep { windowController.showChange(to: new.text) }
             await clearEditedMark(after: editor.editCount)
         }
     }

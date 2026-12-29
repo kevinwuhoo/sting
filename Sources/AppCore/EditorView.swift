@@ -141,7 +141,8 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     }
 
     /// Swaps in new text by changing only the part that differs, so the caret, scroll position and undo survive.
-    func update(to new: String) {
+    /// Returns which lines changed if asked to, see `ChangedLines`.
+    @discardableResult func update(to new: String, findingChanges: Bool = false) -> [Range<Int>] {
         let old = storage.mutableString.copy() as! NSString, new = new as NSString
         let limit = min(old.length, new.length)
         var prefix = old.commonPrefixLength(with: new, limit: limit)
@@ -153,8 +154,28 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         while suffix > 0, UTF16.isTrailSurrogate(old.character(at: old.length - suffix)) { suffix -= 1 }
         let range = NSRange(location: prefix, length: old.length - prefix - suffix)
         let replacement = new.substring(with: NSRange(location: prefix, length: new.length - prefix - suffix))
-        guard range.length > 0 || !replacement.isEmpty else { return }
-        replace(range, with: replacement)
+        guard range.length > 0 || !replacement.isEmpty else { return [] }
+        let changes = findingChanges ? changedLines(from: old, at: range, to: new, at: NSRange(location: prefix, length: replacement.utf16.count)) : []
+        guard replace(range, with: replacement) else { return [] }
+        // A removal belongs right above the text that follows, which the part that differs may end before.
+        return changes.map { $0.isEmpty ? skipEmptyLines(from: $0.lowerBound)..<skipEmptyLines(from: $0.lowerBound) : $0 }
+    }
+
+    private func changedLines(from old: NSString, at range: NSRange, to new: NSString, at newRange: NSRange) -> [Range<Int>] {
+        guard max(range.length, newRange.length) <= ChangedLines.maxLength else { return [] }
+        let first = index.line(at: range.location), start = index.start(of: first)
+        let end = index.start(of: index.line(at: range.upperBound) + 1), newEnd = end - range.upperBound + newRange.upperBound
+        func isBlank(_ range: NSRange) -> Bool { old.rangeOfCharacter(from: .whitespacesAndNewlines.inverted, range: range).length == 0 }
+        let isWholeText = isBlank(NSRange(location: 0, length: start)) && isBlank(NSRange(location: end, length: old.length - end))
+        return ChangedLines.find(from: old.substring(with: NSRange(location: start, length: end - start)),
+                                 to: new.substring(with: NSRange(location: start, length: newEnd - start)), firstLine: first, isWholeText: isWholeText)
+    }
+
+    /// The next line with anything in it, or the number of lines.
+    func skipEmptyLines(from line: Int) -> Int {
+        var line = line
+        while line < index.count, index.contentEnd(of: line) == index.start(of: line) { line += 1 }
+        return line
     }
 
     /// Ticks or clears a task's box as one undo step, and moves nothing else. False if the box is not there.
@@ -439,6 +460,17 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         glideLink?.add(to: .main, forMode: .common)
     }
 
+    /// Glides to a line that may be far away. TextKit only guesses the heights on the way there and corrects them in
+    /// passing, which would hold up the glide for seconds. So this starts at most a screen away from the line.
+    func approach(syncLine line: Double) {
+        let from = contentView.bounds.minY, height = contentView.bounds.height
+        scroll(toSyncLine: line)
+        guard isWindowVisible(), !isHiddenOrHasHiddenAncestor else { return }
+        let to = contentView.bounds.minY
+        contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: to + min(max(from - to, -height), height)))
+        glide(toSyncLine: line)
+    }
+
     @objc private func glideOn(_ link: CADisplayLink) {
         guard let line = heldLine, maxScroll > 0, var next = glide else { return stopGliding() }
         let seconds = min(max(link.targetTimestamp - link.timestamp, 0), 0.05)
@@ -570,12 +602,13 @@ public final class SourceTextView: NSTextView {
 
     /// What floats over the text. They hear of events in this order, so the table bar already knows whether a menu is
     /// open. Keys and commands are offered in the opposite order, to the one in front first.
-    private(set) lazy var overlays: [SourceOverlay] = [formatBarOverlay, insertMenuOverlay, tableBarOverlay, tableButtonsOverlay]
+    private(set) lazy var overlays: [SourceOverlay] = [formatBarOverlay, insertMenuOverlay, tableBarOverlay, tableButtonsOverlay, changeOverlay]
     // These have names because they make room for each other, and because commands use them.
     private(set) lazy var formatBarOverlay = FormatBarOverlay(over: self)
     private(set) lazy var insertMenuOverlay = InsertMenuOverlay(over: self)
     private(set) lazy var tableBarOverlay = TableBarOverlay(over: self)
     private(set) lazy var tableButtonsOverlay = TableButtonsOverlay(over: self)
+    private(set) lazy var changeOverlay = ChangeOverlay(over: self)
 
     public override func setFrameSize(_ size: NSSize) {
         if size.width != frame.width { for overlay in overlays { overlay.layoutWillChange() } }

@@ -125,6 +125,9 @@ import SourceEditing
             item("Sync Scrolling", #selector(DocumentWindowController.toggleSyncScrolling(_:))),
             item("Load Remote Images", #selector(DocumentWindowController.toggleRemoteImages(_:))),
             .separator(),
+            item("Next Change", #selector(DocumentWindowController.showNextChange(_:)), "\u{F701}", [.command, .option]), // the arrow keys
+            item("Previous Change", #selector(DocumentWindowController.showPreviousChange(_:)), "\u{F700}", [.command, .option]),
+            .separator(),
             item("Actual Size", #selector(DocumentWindowController.makeTextActualSize(_:)), "0"),
             item("Make Text Bigger", #selector(DocumentWindowController.makeTextBigger(_:)), "+"),
             plus,

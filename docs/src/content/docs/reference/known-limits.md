@@ -13,3 +13,4 @@ description: Where Sting slows down or behaves unexpectedly.
 - **Wrapped list items:** an item that starts right after another list marker, such as `- - a`, lines up with the second marker.
 - **Pasting formatted text:** it works from apps that also copy a web page, as browsers and most office apps do. Others give plain text. Images in the text are kept only if they have a web address. An image copied on its own [is saved as a file](/guides/images-and-links/#paste-or-drop-an-image).
 - **Dropping images:** only files from Finder can be dropped on the source, not images from a browser or another app.
+- **Marking changes by other programs:** the preview marks a whole list or table even if one item changed. Changes that are spread over more than about 2 MB of text are not marked.

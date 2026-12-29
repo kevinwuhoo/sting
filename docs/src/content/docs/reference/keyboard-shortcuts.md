@@ -126,6 +126,8 @@ With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout, and �
 | Split | ⌘2 |
 | Preview | ⌘3 |
 | Table of Contents | ⌃⌘S |
+| Next Change [made by another program](/guides/files/#changes-made-by-other-programs) | ⌥⌘↓ |
+| Previous Change | ⌥⌘↑ |
 | Actual Size | ⌘0 |
 | Make Text Bigger | ⌘+ |
 | Make Text Smaller | ⌘- |

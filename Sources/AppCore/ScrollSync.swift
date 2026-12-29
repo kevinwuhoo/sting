@@ -20,6 +20,7 @@ import PreviewCore
     private var needsSend = false
     /// Set until the preview has followed a jump, which it does even if the panes do not scroll together.
     private var jumpLine: Double?
+    private var jumpGlides = false
     /// Counts page updates, to notice one that lands while a message is on its way.
     private var updates = 0
     private var previewLine = 0.0
@@ -41,10 +42,11 @@ import PreviewCore
     var lineInView: Double { isEnabled || leader == .editor ? editor.lineInView : previewLine }
 
     /// Takes both panes to a line, even if they do not scroll together.
-    func jump(to line: Int) {
+    func jump(to line: Int, glides: Bool = false) {
         leader = .editor
-        editor.scroll(toSyncLine: Double(line))
+        if glides { editor.approach(syncLine: Double(line)) } else { editor.scroll(toSyncLine: Double(line)) }
         jumpLine = Double(line)
+        jumpGlides = glides
         needsSend = true
         send()
     }
@@ -60,6 +62,7 @@ import PreviewCore
         guard lineToRestore == nil, leader == .editor || !shown().blocks.isEmpty else { return }
         previewLine = line
         jumpLine = line
+        jumpGlides = false
         needsSend = true
         send()
     }
@@ -121,7 +124,7 @@ import PreviewCore
         Task {
             // The user may have moved to the preview since; its own scroll must not be overwritten.
             guard leader == .editor || jumpLine != nil else { return isSending = false }
-            let applied = await preview.scroll(to: position, blockCount: document.blocks.count, glides: jump == nil)
+            let applied = await preview.scroll(to: position, blockCount: document.blocks.count, glides: jump == nil || jumpGlides)
             isSending = false
             // Refused while the page was changing. Retry now if the update has landed, else when it does.
             if !applied { needsSend = true } else if jumpLine == jump { jumpLine = nil }

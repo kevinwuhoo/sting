@@ -137,6 +137,9 @@ package final class PreviewView: WKWebView, WKNavigationDelegate {
         try await callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: Self.world)
     }
 
+    /// For what needs no answer. Scripts run in the order they are sent.
+    func send(_ script: String, _ arguments: [String: Any] = [:]) { callAsyncJavaScript(script, arguments: arguments, in: nil, in: Self.world) }
+
     package func selectFirstMatch(_ rules: FindRules?) async {
         guard !Task.isCancelled else { return }
         _ = try? await call("if (getSelection().rangeCount) getSelection().collapseToStart()")

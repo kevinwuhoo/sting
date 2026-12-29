@@ -46,6 +46,9 @@ import Testing
     }
 
     @Test(arguments: [ScrollSync.Pane.editor, .preview]) func positionSurvivesReloadsAndExternalChanges(leader: ScrollSync.Pane) async throws {
+        useOwnSettings()
+        Preference.changeMarks.isOn = false // it would go to the change, see ChangeMarkTests
+        defer { Preference.changeMarks.isOn = true }
         let file = try temporaryFolder().appending(path: "a.md")
         let text = (0..<300).map { "Paragraph \($0)\n\n" }.joined()
         try Data(text.utf8).write(to: file)

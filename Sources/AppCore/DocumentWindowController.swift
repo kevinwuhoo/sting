@@ -98,6 +98,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         window.initialFirstResponder = editor.textView
         editor.textView.onEscape = { [weak self] in self?.closeZoom() == true }
         editor.onEdit = { [weak self] in
+            self?.changes?.textChanged()
             self?.pipeline?.textChanged(byUser: $0)
             if self?.layout == .editor { self?.updateOutline(afterPause: true) }
         }
@@ -144,6 +145,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             sync?.previewDidUpdate()
             self?.updateOutline()
             self?.previewPane.findBar?.refresh(after: .milliseconds(150))
+            self?.changes?.previewUpdated()
         }
         sync.onMove = { [weak self] in self?.highlightSection() }
         pipeline.onReload = { [weak self, weak sync] in
@@ -168,6 +170,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     func stop() {
         isStopped = true
+        changes?.forget()
         editor.stopGliding()
         pipeline?.isActive = false
         previewPane.stopFinding()
@@ -198,7 +201,23 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         changeNotice = nil
     }
 
+    /// What another program changed. Made the first time that happens.
+    private(set) var changes: OutsideChanges?
+
+    /// Takes on what another program wrote.
+    func showChange(to text: String) {
+        guard Preference.changeMarks.isOn else {
+            editor.update(to: text)
+            return
+        }
+        if changes == nil { changes = OutsideChanges(in: self) }
+        changes?.take(text)
+    }
+
     // MARK: Commands
+
+    @objc func showNextChange(_ sender: Any?) { changes?.step(by: 1) }
+    @objc func showPreviousChange(_ sender: Any?) { changes?.step(by: -1) }
 
     @objc func changeLayout(_ sender: Any?) {
         let raw = (sender as? NSMenuItem)?.tag ?? layoutControl.selectedSegment
@@ -241,6 +260,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         case #selector(toggleOutline): item.state = showsOutline ? .on : .off
         case #selector(toggleSyncScrolling): item.state = sync?.isEnabled == true ? .on : .off
         case #selector(toggleRemoteImages): item.state = pipeline?.allowsRemoteImages == true ? .on : .off
+        case #selector(showNextChange), #selector(showPreviousChange): return changes?.lines.isEmpty == false
         case #selector(performFindPanelAction): return layout == .preview && previewPane.validateMenuItem(item)
         default: break
         }

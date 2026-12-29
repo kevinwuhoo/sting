@@ -32,6 +32,7 @@ import AppKit
         if !Preference.resume.isOn { ResumePosition.forgetAll() }
     }
     static let tableBar = Preference("Show table bar", offKey: "hidesTableBar", onChange: { eachEditor { $0.tableBarOverlay.settingChanged() } })
+    static let changeMarks = Preference("Show what other programs change", offKey: "hidesChangeMarks", onChange: { eachEditor { $0.windowController?.changes?.forget() } })
     static let markdownPaste = Preference("Paste web pages and tables as Markdown", offKey: "pastesWithoutMarkdown")
 
     private static func eachEditor(_ change: (SourceTextView) -> Void) {
@@ -42,7 +43,7 @@ import AppKit
     static let groups: [(title: String, preferences: [Preference])] = [
         ("Editing", [completion, formatBar, insertMenu, linkTargets, tableBar, tableButtons, markdownPaste, listIndent]),
         ("Preview", [doubleClick]),
-        ("Files", [resume]),
+        ("Files", [resume, changeMarks]),
     ]
 }
 

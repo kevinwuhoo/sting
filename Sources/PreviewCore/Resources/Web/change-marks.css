@@ -1,0 +1,16 @@
+:root { --changed: #34c759; }
+@media (prefers-color-scheme: dark) { :root { --changed: #30d158; } }
+/* The full path, because a document can hold elements with these names. */
+body > main > div > :is(.changed, .cut-above, .cut-below) { position: relative; }
+/* Around the block and behind it. Between two that changed there is no gap. */
+body > main > div > .changed::before {
+  content: ""; position: absolute; z-index: -1; inset: -8px -14px 8px; pointer-events: none;
+  background: color-mix(in srgb, var(--changed) 13%, transparent);
+}
+body > main > div > :is(.cut-above, .cut-below)::after {
+  content: ""; position: absolute; left: -14px; right: -14px; height: 2px; pointer-events: none;
+  background: color-mix(in srgb, var(--changed) 60%, transparent);
+}
+body > main > div > .cut-above::after { top: -9px; }
+body > main > div > .cut-below::after { bottom: 7px; }
+body > main > div > .fading::before, body > main > div > .fading::after { opacity: 0; transition: opacity __FADING__s; }
