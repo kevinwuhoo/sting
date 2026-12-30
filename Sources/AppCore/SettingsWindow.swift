@@ -94,16 +94,13 @@ final class SettingsWindow: NSWindow {
             grid.cell(for: look.note)?.row?.isHidden = look.note.stringValue.isEmpty
             fitContent()
         }
-        grid.addRow(with: [NSTextField(labelWithString: "Preview theme:"), look.themeMenu])
-        Self.style(look.hint)
-        let file = NSStackView(views: [look.fileMenu, look.hint])
-        file.alignment = .firstBaseline
-        grid.addRow(with: [NSTextField(labelWithString: PreviewLookSetting.fileTitle + ":"), file])
+        grid.addRow(with: [NSTextField(labelWithString: "Preview theme"), look.themeMenu])
+        grid.addRow(with: [NSTextField(labelWithString: PreviewLookSetting.fileTitle), look.fileMenu])
         Self.style(look.note)
         let noteRow = grid.addRow(with: [NSGridCell.emptyContentView, look.note])
         noteRow.topPadding = -4
         noteRow.isHidden = look.note.stringValue.isEmpty
-        grid.addRow(with: [NSTextField(labelWithString: "Source font:"), sourceFont.menu])
+        grid.addRow(with: [NSTextField(labelWithString: "Source font"), sourceFont.menu])
         for group in Preference.groups {
             for (j, preference) in group.preferences.enumerated() {
                 let button = NSButton(checkboxWithTitle: preference.title, target: self, action: #selector(toggle))

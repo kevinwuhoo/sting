@@ -291,7 +291,6 @@ import Testing
         #expect(look.fileMenu.itemTitles == ["None", "", "Choose File…"] && look.fileMenu.indexOfSelectedItem == 0)
         look.use(file)
         #expect(look.fileMenu.itemTitles == ["None", "None", "", "Choose File…"] && look.fileMenu.indexOfSelectedItem == 1)
-        #expect(settings.contentView!.bounds.contains(look.hint.convert(look.hint.bounds, to: nil)) && look.hint.frame.width >= look.hint.intrinsicContentSize.width)
         _ = await PreviewLook.loaded()
         #expect(!look.note.stringValue.isEmpty && settings.frame.height > height && settings.contentView!.bounds.contains(look.note.convert(look.note.bounds, to: nil)))
         look.fileMenu.selectItem(at: 0)

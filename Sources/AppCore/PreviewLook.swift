@@ -125,8 +125,6 @@ import UniformTypeIdentifiers
 @MainActor final class PreviewLookSetting: NSObject {
     let themeMenu = NSPopUpButton(), fileMenu = NSPopUpButton()
     static let fileTitle = "Extra CSS"
-    /// Beside the menu, so that it takes no height.
-    let hint = NSTextField(labelWithString: "Added on top of the theme")
     /// Says what is wrong with the file. Empty if nothing is.
     let note = NSTextField(wrappingLabelWithString: "")
     private let onResize: () -> Void
@@ -163,7 +161,7 @@ import UniformTypeIdentifiers
             }
         } else { "" }
         fileMenu.toolTip = file?.name
-        fileMenu.setAccessibilityHelp([hint.stringValue + ".", note.stringValue].filter { !$0.isEmpty }.joined(separator: " "))
+        fileMenu.setAccessibilityHelp(["Added on top of the theme.", note.stringValue].filter { !$0.isEmpty }.joined(separator: " "))
     }
 
     private func show() {
