@@ -1,22 +1,28 @@
 import AppKit
 
-/// Something the user can turn off. It is on until then, so what is stored says that it is off.
+/// Something the user can turn on or off. Nearly all are on at first, so what is stored says that they are off. For the
+/// others it says that they are on. Either way nothing is stored until the user chooses.
 @MainActor final class Preference {
     let title: String
     /// One line below the checkbox, for what the title does not say.
     let note: String?
-    private let offKey: String
+    private let key: String
+    let isOnAtFirst: Bool
     /// For what is on screen and has to follow at once.
     private let onChange: () -> Void
 
     init(_ title: String, note: String? = nil, offKey: String, onChange: @escaping () -> Void = {}) {
-        (self.title, self.note, self.offKey, self.onChange) = (title, note, offKey, onChange)
+        (self.title, self.note, self.key, self.isOnAtFirst, self.onChange) = (title, note, offKey, true, onChange)
+    }
+
+    init(_ title: String, note: String? = nil, onKey: String, onChange: @escaping () -> Void = {}) {
+        (self.title, self.note, self.key, self.isOnAtFirst, self.onChange) = (title, note, onKey, false, onChange)
     }
 
     var isOn: Bool {
-        get { !SourceTextView.defaults.bool(forKey: offKey) }
+        get { SourceTextView.defaults.bool(forKey: key) != isOnAtFirst }
         set {
-            SourceTextView.defaults.set(!newValue, forKey: offKey)
+            SourceTextView.defaults.set(newValue != isOnAtFirst, forKey: key)
             onChange()
         }
     }
@@ -27,7 +33,12 @@ import AppKit
     static let tableButtons = Preference("Show + buttons at tables", offKey: "hidesTableButtons", onChange: { eachEditor { $0.tableButtonsOverlay.hide() } })
     static let doubleClick = Preference("Double-click the preview to edit that place", offKey: "ignoresDoubleClick")
     static let linkTargets = Preference("Suggest headings and files while typing a link", offKey: "hidesLinkTargets", onChange: { eachEditor { $0.closeInsertMenu() } })
+    static let emojiNames = Preference("Suggest emoji names after typing :", offKey: "hidesEmojiNames", onChange: { eachEditor { $0.closeInsertMenu() } })
     static let listIndent = Preference("Line up wrapped list items", offKey: "leavesWrappedListItems", onChange: { EditorView.applyListIndent() })
+    static let lineNumbers = Preference("Show line numbers", onKey: "showsLineNumbers", onChange: {
+        EditorView.applyLineNumbers()
+        SettingsWindow.shared?.showStates() // the View menu changes it too
+    })
     static let resume: Preference = Preference("Reopen files where you left off", offKey: "opensFilesAtTheTop") {
         if !Preference.resume.isOn { ResumePosition.forgetAll() }
     }
@@ -40,7 +51,7 @@ import AppKit
 
     /// What the Settings window shows, in order.
     static let groups: [(title: String, preferences: [Preference])] = [
-        ("Editing", [completion, formatBar, insertMenu, linkTargets, tableBar, tableButtons, markdownPaste, listIndent]),
+        ("Editing", [completion, formatBar, insertMenu, linkTargets, emojiNames, tableBar, tableButtons, markdownPaste, listIndent, lineNumbers]),
         ("Preview", [doubleClick]),
         ("Files", [resume]),
     ]
@@ -151,6 +162,8 @@ final class SettingsWindow: NSWindow {
     @objc private func changeAppearance(_ menu: NSPopUpButton) {
         Appearance.current = Appearance.allCases[menu.indexOfSelectedItem]
     }
+
+    func showStates() { for (button, preference) in checkboxes { button.state = preference.isOn ? .on : .off } }
 
     @objc private func toggle(_ button: NSButton) {
         checkboxes.first { $0.button === button }?.preference.isOn = button.state == .on

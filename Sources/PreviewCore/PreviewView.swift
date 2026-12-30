@@ -164,6 +164,23 @@ package final class PreviewView: WKWebView, WKNavigationDelegate {
         try? await call("const s = getSelection(); return s.toString() || (s.rangeCount ? s.getRangeAt(0).toString() : '')") as? String
     }
 
+    /// What `selectedPart` found: HTML that is the document's and still has to be filtered, and the blocks it is from.
+    package struct Part {
+        package var html: String
+        package var blocks: Range<Int>
+        package var blockCount: Int
+        /// The blocks are selected from end to end.
+        package var isWhole: Bool
+    }
+
+    /// Nil if nothing is selected.
+    package func selectedPart() async throws -> Part? {
+        guard let found = try await call(Self.selectionScript + "\nreturn selectedPart(preview.inside());") as? [Any], found.count == 5,
+              let html = found[0] as? String, let first = found[1] as? Int, let length = found[2] as? Int, let count = found[3] as? Int, let isWhole = found[4] as? Bool else { return nil }
+        return Part(html: html, blocks: first..<first + length, blockCount: count, isWhole: isWhole)
+    }
+    private static let selectionScript = WebFile.text(PackageResources.selection_js)
+
     /// The preview colours only the code near the screen.
     func colorAllCode() async throws {
         _ = try await evaluateJavaScript(CodeColors.script + "; null", in: nil, contentWorld: Self.world)

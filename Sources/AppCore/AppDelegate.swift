@@ -10,11 +10,15 @@ final class DocumentController: NSDocumentController {
 
     // AppKit cannot save through a symbolic link, so open what it points to.
     override func openDocument(withContentsOf url: URL, display: Bool, completionHandler: @escaping (NSDocument?, Bool, (any Error)?) -> Void) {
+        if ToolRequests.take(url) { return completionHandler(nil, true, nil) }
         super.openDocument(withContentsOf: url.resolvingSymlinksInPath(), display: display, completionHandler: completionHandler)
     }
 
     override func reopenDocument(for url: URL?, withContentsOf contents: URL, display: Bool, completionHandler: @escaping (NSDocument?, Bool, (any Error)?) -> Void) {
-        super.reopenDocument(for: url?.resolvingSymlinksInPath(), withContentsOf: contents, display: display, completionHandler: completionHandler)
+        // Two addresses that differ say that the contents are an autosaved copy, which AppKit deletes after a save. So
+        // the file's own must stay the same as the other.
+        let file = url?.resolvingSymlinksInPath(), isCopy = url?.path != contents.path
+        super.reopenDocument(for: file, withContentsOf: isCopy ? contents : file ?? contents, display: display, completionHandler: completionHandler)
     }
 
     override func beginOpenPanel(_ panel: NSOpenPanel, forTypes types: [String]?, completionHandler: @escaping (Int) -> Void) {
@@ -34,6 +38,7 @@ final class DocumentController: NSDocumentController {
 
     public func applicationWillFinishLaunching(_ notification: Notification) {
         _ = DocumentController() // the first one created becomes the shared controller
+        ToolRequests.listen()
         Appearance.apply()
         NSApp.mainMenu = MainMenu.make(recents: self, updater: Updater.shared)
     }
@@ -49,10 +54,14 @@ final class DocumentController: NSDocumentController {
     public func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
     public func applicationWillTerminate(_ notification: Notification) {
-        for case let document as MarkdownDocument in NSDocumentController.shared.documents { document.storePosition() }
+        for case let document as MarkdownDocument in NSDocumentController.shared.documents { document.storePosition(); document.releaseWaitingTools() }
     }
 
     @objc func showSettings(_ sender: Any?) { SettingsWindow.show() }
+
+    // MARK: The `sting` command
+
+    @objc func installCommandLineTool(_ sender: Any?) { Task { await ToolInstaller.run() } }
 
     // MARK: Help
 
