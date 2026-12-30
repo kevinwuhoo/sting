@@ -220,6 +220,10 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         if let new = Layout(rawValue: raw) { layout = new }
     }
 
+    /// Made when it is first used.
+    var goToLineBar: GoToLineBar?
+
+    @objc func toggleLineNumbers(_ sender: Any?) { Preference.lineNumbers.isOn.toggle() }
     @objc func toggleSyncScrolling(_ sender: Any?) { sync?.isEnabled.toggle() }
     @objc func toggleRemoteImages(_ sender: Any?) { pipeline?.allowsRemoteImages.toggle() }
 
@@ -254,6 +258,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         case #selector(makeTextSmaller): return TextSize.smaller != nil
         case #selector(changeLayout): item.state = item.tag == layout.rawValue ? .on : .off
         case #selector(toggleOutline): item.state = showsOutline ? .on : .off
+        case #selector(toggleLineNumbers): item.state = Preference.lineNumbers.isOn ? .on : .off
         case #selector(toggleSyncScrolling): item.state = sync?.isEnabled == true ? .on : .off
         case #selector(toggleRemoteImages): item.state = pipeline?.allowsRemoteImages == true ? .on : .off
         case #selector(toggleWordCount): item.state = Self.showsWordCount ? .on : .off
@@ -346,9 +351,10 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         updateOutline()
     }
 
-    func jump(toLine line: Int) {
+    /// The caret goes to the start of the line, or to the place given.
+    func jump(toLine line: Int, caret: Int? = nil) {
         // Typing goes on from there. While an input method is composing, that would end it.
-        if !editor.isComposing { editor.textView.setSelectedRange(NSRange(location: editor.index.start(of: line), length: 0)) }
+        if !editor.isComposing { editor.textView.setSelectedRange(NSRange(location: caret ?? editor.index.start(of: line), length: 0)) }
         preview?.closeZoom()
         if let sync { sync.jump(to: line) } else { editor.scroll(toSyncLine: Double(line)) } // the preview will follow
     }
