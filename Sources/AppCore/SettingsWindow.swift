@@ -59,7 +59,7 @@ final class SettingsWindow: NSWindow {
     let help = NSButton()
     let appearanceMenu = NSPopUpButton()
     private(set) var imageFolder: ImageFolderSetting!
-    let defaultApp = DefaultAppSetting()
+    private(set) var defaultApp: DefaultAppSetting!
     private(set) var checkboxes: [(button: NSButton, preference: Preference)] = []
 
     init() {
@@ -96,13 +96,12 @@ final class SettingsWindow: NSWindow {
         }
         imageFolder = ImageFolderSetting { [unowned self, unowned grid] in
             for i in 1...2 { grid.row(at: grid.numberOfRows - i).isHidden = !imageFolder.isCustom }
-            guard let contentView else { return }
-            let top = frame.maxY
-            setContentSize(contentView.fittingSize)
-            setFrameTopLeftPoint(NSPoint(x: frame.minX, y: top))
+            fitContent()
         }
-        grid.addRow(with: [NSTextField(labelWithString: "Markdown files:"), defaultApp.label]).topPadding = 12
-        grid.addRow(with: [NSGridCell.emptyContentView, defaultApp.button])
+        defaultApp = DefaultAppSetting { [unowned self] in fitContent() }
+        let filesRow = grid.addRow(with: [NSTextField(labelWithString: "Markdown files:"), defaultApp.view])
+        filesRow.topPadding = 12
+        filesRow.cell(at: 1).xPlacement = .fill
         grid.addRow(with: [NSTextField(labelWithString: "Added images:"), imageFolder.menu]).topPadding = 12
         grid.addRow(with: [NSGridCell.emptyContentView, imageFolder.field])
         Self.style(imageFolder.note)
@@ -134,7 +133,15 @@ final class SettingsWindow: NSWindow {
         center()
     }
 
-    private static func style(_ note: NSTextField) {
+    /// The top of the window stays where it is.
+    private func fitContent() {
+        guard let contentView else { return }
+        let top = frame.maxY
+        setContentSize(contentView.fittingSize)
+        setFrameTopLeftPoint(NSPoint(x: frame.minX, y: top))
+    }
+
+    static func style(_ note: NSTextField) {
         note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         note.textColor = .secondaryLabelColor
         note.isSelectable = false
