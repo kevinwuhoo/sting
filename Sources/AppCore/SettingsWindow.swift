@@ -94,7 +94,7 @@ final class SettingsWindow: NSWindow {
         layoutMenu.target = self
         layoutMenu.action = #selector(changeOpeningLayout)
         layoutMenu.setAccessibilityLabel("Layout that documents open in")
-        grid.addRow(with: [NSTextField(labelWithString: "Open documents in:"), layoutMenu])
+        grid.addRow(with: [NSTextField(labelWithString: "Open documents in"), layoutMenu])
         for group in Preference.groups {
             for (j, preference) in group.preferences.enumerated() {
                 let button = NSButton(checkboxWithTitle: preference.title, target: self, action: #selector(toggle))

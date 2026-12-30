@@ -22,7 +22,7 @@ final class LockNotice: FloatingBar {
         unlockButton.action = #selector(unlock)
 
         let row = NSStackView(views: [icon, label, unlockButton])
-        row.edgeInsets = NSEdgeInsets(top: 8, left: 14, bottom: 8, right: 10)
+        row.edgeInsets = NSEdgeInsets(top: 11, left: 16, bottom: 11, right: 12)
         addSubview(row)
         row.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
