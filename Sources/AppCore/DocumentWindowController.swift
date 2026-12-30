@@ -54,7 +54,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             previewItem.isCollapsed = layout == .editor
             layOutPanes()
             layoutControl.selectedSegment = layout.rawValue
-            pipeline?.isActive = layout != .editor
+            updateActivity()
             window?.makeFirstResponder(layout == .preview ? preview : editor.textView)
             // A preview that has yet to catch up reports back when it has.
             if layout == .editor || pipeline?.shownGeneration == pipeline?.generation { updateOutline() }
@@ -124,6 +124,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             self?.fillToolbar() // while WebKit starts its processes
             if self?.showsOutline == true, self?.openFolder == nil { self?.fillOutline() }
             self?.applyWordCount()
+            self?.watchForAbsence()
         }
     }
 
@@ -143,18 +144,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     private func attachPreview() {
         guard preview == nil, !isStopped else { return }
-        let preview = PreviewView()
-        preview.alphaValue = 0 // until there is something to show, to avoid a white flash in dark mode
-        previewPane.attach(preview)
-        preview.onOpenDocument = { [weak self] in
-            if self?.openFolder?.opens(link: $0, atHeading: $1) != true { MarkdownDocument.open($0, atHeading: $1) }
-        }
-
-        preview.onDoubleClick = { [weak self] in
-            if Preference.doubleClick.isOn, let location = self?.pipeline?.sourceLocation(of: $0) { self?.edit(at: location) }
-        }
-
-        self.preview = preview
+        makePreview()
         startPreview()
     }
 
@@ -163,8 +153,8 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         guard let preview else { return }
         let pipeline = RenderPipeline(preview: preview, editor: editor, dialect: dialect)
         let sync = ScrollSync(editor: editor, preview: preview, shown: { [weak pipeline] in pipeline?.shown ?? .empty })
-        pipeline.onShown = { [weak self, weak preview, weak sync] _ in
-            preview?.alphaValue = 1
+        pipeline.onShown = { [weak self, weak sync] _ in
+            self?.preview?.alphaValue = 1
             sync?.previewDidUpdate()
             self?.updateOutline()
             self?.previewPane.findBar?.refresh(after: .milliseconds(150))
@@ -174,16 +164,64 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             sync?.pageWillReload()
             if self?.pipeline?.allowsRemoteImages == true { self?.previewPane.stopOfferingImages() }
         }
-        preview.onBlockedImage = { [weak self] in
-            guard let self, self.pipeline?.allowsRemoteImages == false else { return } // the last page may still report one
-            previewPane.offerImages { [weak self] in self?.pipeline?.allowsRemoteImages = true }
-        }
+        pipeline.lineToRestore = { [weak sync] in sync?.lineToRestore }
         self.sync = sync
         self.pipeline = pipeline
         pipeline.isActive = false
         pipeline.folder = folder
         pipeline.textChanged(byUser: false)
-        pipeline.isActive = layout != .editor
+        updateActivity()
+    }
+
+    /// Also for the view that takes the place of one that was let go, so whatever a preview is given belongs here.
+    @discardableResult private func makePreview() -> PreviewView {
+        let preview = PreviewView()
+        preview.alphaValue = 0 // until there is something to show, to avoid a white flash in dark mode
+        previewPane.attach(preview)
+        preview.onOpenDocument = { [weak self] in
+            if self?.openFolder?.opens(link: $0, atHeading: $1) != true { MarkdownDocument.open($0, atHeading: $1) }
+        }
+        preview.onDoubleClick = { [weak self] in
+            if Preference.doubleClick.isOn, let location = self?.pipeline?.sourceLocation(of: $0) { self?.edit(at: location) }
+        }
+        preview.onBlockedImage = { [weak self] in
+            guard let self, self.pipeline?.allowsRemoteImages == false else { return } // the last page may still report one
+            previewPane.offerImages { [weak self] in self?.pipeline?.allowsRemoteImages = true }
+        }
+        self.preview = preview
+        return preview
+    }
+
+    private func updateActivity() { pipeline?.isActive = layout != .editor && !isPreviewFreed }
+
+    // MARK: Put away
+
+    private var absence: WindowAbsence?
+    /// The window is away, and its preview is an empty view until it returns.
+    private(set) var isPreviewFreed = false { didSet { updateActivity() } }
+    /// Whether the document is being printed or exported.
+    var isBusy: () -> Bool = { false }
+
+    private func watchForAbsence() {
+        guard let window, preview != nil, !isStopped else { return }
+        absence = WindowAbsence(of: window, onLongAbsence: { [weak self] in self?.freePreview() ?? true },
+                                onReturn: { [weak self] in self?.isPreviewFreed = false })
+    }
+
+    /// WebKit's process for the page is most of what an open document takes, and it ends only with its view: with an
+    /// empty page it keeps more than half. A new view starts no process before it loads something, which happens when
+    /// the window returns, as after a crash. False if the page is needed now.
+    private func freePreview() -> Bool {
+        guard let pipeline, let sync, pipeline.isIdle, !isBusy() else { return false }
+        let hadFocus = window?.firstResponder === preview
+        isPreviewFreed = true
+        previewPane.stopFinding()
+        let new = makePreview()
+        pipeline.preview = new
+        sync.preview = new
+        pipeline.reload()
+        if hadFocus { window?.makeFirstResponder(new) }
+        return true
     }
 
     /// Another document takes the place of the one in the window. `startPreview` comes next.
@@ -203,6 +241,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     func stop() {
         isStopped = true
+        absence = nil
         editor.stopGliding()
         pipeline?.isActive = false
         previewPane.stopFinding()

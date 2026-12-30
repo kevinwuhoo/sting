@@ -45,6 +45,7 @@ public final class MarkdownDocument: NSDocument {
     public override func makeWindowControllers() {
         let controller = DocumentWindowController(text: file.text, dialect: dialect, undoManager: undoManager)
         windowController = controller
+        controller.isBusy = { [weak self] in self?.isPrintingOrExporting == true }
         file.text = "" // the editor owns the text from here on
         addWindowController(controller)
         controller.show(format: file.format)
@@ -220,6 +221,7 @@ public final class MarkdownDocument: NSDocument {
         old?.windowController = nil // or closing would stop the window's panes
         old?.removeWindowController(controller)
         windowController = controller
+        controller.isBusy = { [weak self] in self?.isPrintingOrExporting == true }
         controller.replaceDocument(with: file.text, dialect: dialect, undoManager: undoManager)
         file.text = ""
         addWindowController(controller)
@@ -271,6 +273,8 @@ public final class MarkdownDocument: NSDocument {
         if item.action == #selector(convertToUTF8) { return file.format.encoding != .utf8 || file.format.hasBOM }
         return super.validateUserInterfaceItem(item)
     }
+
+    private var isPrintingOrExporting: Bool { isPreparingToPrint || isExporting || windowForSheet?.attachedSheet != nil }
 
     // MARK: Printing
 
