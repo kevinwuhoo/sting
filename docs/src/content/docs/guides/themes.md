@@ -30,7 +30,7 @@ h1, h2, h3, h4, h5, h6 {
 To use a file:
 
 1. Write your rules in a text file whose name ends in `.css`.
-2. In **Sting > Settings**, open the menu next to **CSS on top of theme** and choose **Choose File…**.
+2. In **Sting > Settings**, open the menu next to **Extra CSS** and choose **Choose File…**.
 
 Your rules come after those of the theme, so yours win where both set the same thing with the same selector. If a rule seems to do nothing, the theme may have a more specific selector for that place, such as `pre code` rather than `code`. Use the same one.
 

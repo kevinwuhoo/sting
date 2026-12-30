@@ -124,9 +124,9 @@ import UniformTypeIdentifiers
 /// The rows for both in the Settings window.
 @MainActor final class PreviewLookSetting: NSObject {
     let themeMenu = NSPopUpButton(), fileMenu = NSPopUpButton()
-    static let fileTitle = "CSS on top of theme"
+    static let fileTitle = "Extra CSS"
     /// Beside the menu, so that it takes no height.
-    let hint = NSTextField(labelWithString: "Only needs the rules you change")
+    let hint = NSTextField(labelWithString: "Added on top of the theme")
     /// Says what is wrong with the file. Empty if nothing is.
     let note = NSTextField(wrappingLabelWithString: "")
     private let onResize: () -> Void
