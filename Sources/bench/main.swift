@@ -19,6 +19,11 @@ let groups = arguments.isEmpty ? ["core", "app", "scroll", "launch"] : arguments
 print("Warning: this is a debug build. Its numbers mean nothing; use scripts/bench.sh.")
 #endif
 
+// STING_LINE_NUMBERS=1 measures with line numbers shown, whose setting is off at first. The budgets stay the same.
+let lineNumbers = ProcessInfo.processInfo.environment["STING_LINE_NUMBERS"] == "1" ? ["showsLineNumbers"] : []
+UserDefaults.standard.register(defaults: Dictionary(uniqueKeysWithValues: lineNumbers.map { ($0, true) }))
+if !lineNumbers.isEmpty { print("With line numbers.") }
+
 Task { @MainActor in
     let report = Report()
     Report.header()

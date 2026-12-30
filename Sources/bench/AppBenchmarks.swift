@@ -68,7 +68,7 @@ import TestCorpus
     for run in 0...10 {
         let process = Process(), pipe = Pipe()
         process.executableURL = program
-        process.arguments = [file.path(percentEncoded: false)] + (usesVimKeys ? ["-usesVimKeys", "YES"] : [])
+        process.arguments = [file.path(percentEncoded: false)] + lineNumbers.flatMap { ["-\($0)", "YES"] } + (usesVimKeys ? ["-usesVimKeys", "YES"] : [])
         process.environment = ProcessInfo.processInfo.environment.merging(["STING_TRACE_LAUNCH": "1"]) { $1 }
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice

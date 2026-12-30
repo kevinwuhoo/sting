@@ -11,15 +11,21 @@ update_key="SMmO9McfSaYhMIrbGWXInn2wFRw0gcsG6vfb0xfCAPY=" # public half of the k
 release=false
 if [[ "${1:-}" == --release ]]; then release=true; elif [[ $# -gt 0 ]]; then echo "usage: $0 [--release]" >&2; exit 2; fi
 swift build -c release -q --product Sting
+swift build -c release -q --product StingTool # the `sting` command
 app="build/Sting.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/Assets.car Resources/Sting.icns "$app/Contents/Resources/" # the icon; scripts/make-icon.sh makes both
 cp -R Sources/PreviewCore/Resources/Drawing "$app/Contents/Resources/Drawing"
 cp .build/checkouts/swift-cmark/COPYING "$app/Contents/Resources/swift-cmark-LICENSE.txt"
+cp Resources/gemoji-LICENSE.txt "$app/Contents/Resources/gemoji-LICENSE.txt" # for the names in EmojiTable.swift
 cp Sources/AppCore/Resources/Vim/codemirror-vim-LICENSE.txt "$app/Contents/Resources/codemirror-vim-LICENSE.txt"
 cp "$(swift build -c release --show-bin-path)/Sting" "$app/Contents/MacOS/Sting"
 strip -x "$app/Contents/MacOS/Sting"
+tool="$app/Contents/Helpers/sting" # not in MacOS, where it would have the same name as the app itself
+mkdir -p "$app/Contents/Helpers"
+cp "$(swift build -c release --show-bin-path)/StingTool" "$tool"
+strip -x "$tool"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -73,11 +79,11 @@ if $release; then
   plutil -insert SUPublicEDKey -string "$update_key" "$app/Contents/Info.plist"
   plutil -insert SUEnableAutomaticChecks -bool true "$app/Contents/Info.plist"
   # From the inside out: each signature covers the ones within.
-  for part in "$framework/Versions/B/Autoupdate" "$framework/Versions/B/Updater.app" "$framework" "$app"; do
+  for part in "$framework/Versions/B/Autoupdate" "$framework/Versions/B/Updater.app" "$framework" "$tool" "$app"; do
     codesign --force --options runtime --timestamp --sign "$identity" "$part"
   done
   codesign --verify --deep --strict "$app"
 else
-  codesign --force --sign - "$app" 2>/dev/null
+  codesign --force --sign - "$tool" "$app" 2>/dev/null
 fi
 echo "$PWD/$app ($(du -sh "$app" | cut -f1 | tr -d ' '))"

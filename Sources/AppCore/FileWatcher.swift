@@ -10,7 +10,7 @@ import Foundation
     init(_ url: URL, onChange: @escaping () -> Void) {
         path = url.path(percentEncoded: false)
         self.onChange = onChange
-        watch()
+        if !watch() { changed(replaced: false) } // a new document's file, which is made when it is first saved
     }
 
     isolated deinit {

@@ -33,7 +33,12 @@ import AppKit
     static let tableButtons = Preference("Show + buttons at tables", offKey: "hidesTableButtons", onChange: { eachEditor { $0.tableButtonsOverlay.hide() } })
     static let doubleClick = Preference("Double-click the preview to edit that place", offKey: "ignoresDoubleClick")
     static let linkTargets = Preference("Suggest headings and files while typing a link", offKey: "hidesLinkTargets", onChange: { eachEditor { $0.closeInsertMenu() } })
+    static let emojiNames = Preference("Suggest emoji names after typing :", offKey: "hidesEmojiNames", onChange: { eachEditor { $0.closeInsertMenu() } })
     static let listIndent = Preference("Line up wrapped list items", offKey: "leavesWrappedListItems", onChange: { EditorView.applyListIndent() })
+    static let lineNumbers = Preference("Show line numbers", onKey: "showsLineNumbers", onChange: {
+        EditorView.applyLineNumbers()
+        SettingsWindow.shared?.showStates() // the View menu changes it too
+    })
     static let resume: Preference = Preference("Reopen files where you left off", offKey: "opensFilesAtTheTop") {
         if !Preference.resume.isOn { ResumePosition.forgetAll() }
     }
@@ -51,7 +56,7 @@ import AppKit
 
     /// What the Settings window shows, in order.
     static let groups: [(title: String, preferences: [Preference])] = [
-        ("Editing", [completion, formatBar, insertMenu, linkTargets, tableBar, tableButtons, markdownPaste, listIndent, vimKeys]),
+        ("Editing", [completion, formatBar, insertMenu, linkTargets, emojiNames, tableBar, tableButtons, markdownPaste, listIndent, lineNumbers, vimKeys]),
         ("Preview", [doubleClick]),
         ("Files", [resume]),
     ]
@@ -152,6 +157,8 @@ final class SettingsWindow: NSWindow {
     @objc private func changeAppearance(_ menu: NSPopUpButton) {
         Appearance.current = Appearance.allCases[menu.indexOfSelectedItem]
     }
+
+    func showStates() { for (button, preference) in checkboxes { button.state = preference.isOn ? .on : .off } }
 
     @objc private func toggle(_ button: NSButton) {
         checkboxes.first { $0.button === button }?.preference.isOn = button.state == .on

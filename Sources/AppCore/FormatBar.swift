@@ -5,7 +5,7 @@ import SourceHighlighting
 /// A small bar that floats over the text.
 ///
 /// It is a subview of the text view, not a window: it scrolls with the text, stays out from under the Find bar, and
-/// has no way to take the keyboard. It is made the first time it is shown.
+/// has no way to take the keyboard. It is made the first time it is shown. `GoToLineBar` only shares the looks.
 class FloatingBar: NSView {
     init(label: String) {
         super.init(frame: .zero)
