@@ -70,6 +70,7 @@ final class VimPane: SourceOverlay {
         isOpen = false
         (notes, note, mode, needsEngine, marksMatches, cursor) = ([], nil, .normal, false, false, nil)
         line = .none
+        (message, status, pendingKeys) = ("", "", "")
         applyToBar()
         updateCaret()
     }

@@ -13,9 +13,10 @@ import Testing
     }
 
     /// Sends keys to the pane of a window, as `VimTyper` does.
-    private func keys(_ keys: String, _ h: Harness) async throws {
+    private func keys(_ keys: String, _ h: Harness) async throws { try await self.keys(keys, h.controller) }
+    private func keys(_ keys: String, _ controller: DocumentWindowController) async throws {
         for name in VimTyper.split(keys) {
-            VimTyper.send(name, to: h.editor.textView)
+            VimTyper.send(name, to: controller.editor.textView)
             try await Task.sleep(for: .milliseconds(1)) // the end of the event
         }
     }
@@ -172,6 +173,38 @@ import Testing
         #expect(bar.frame.height > 40)
         try await keys("j", h)
         #expect(bar.frame.height < 30)
+    }
+
+    /// The same pane goes on with another text.
+    @Test func startsAfreshWithAnotherFileInAFolderWindow() async throws {
+        let f = try await FolderHarness(["a.md": "one two\n", "b.md": "three four\n"])
+        defer { f.close() }
+        await f.show("a.md")
+        let pane = f.controller.editor.textView.vim!, bar = pane.bar
+        f.controller.window!.makeFirstResponder(f.controller.editor.textView)
+        try await keys("ciwX", f.controller)
+        #expect(f.text == "X two\n" && pane.mode == .insert)
+        await f.show("b.md")
+        #expect(f.shown == "b.md" && f.onDisk("a.md") == "X two\n")
+        #expect(f.controller.editor.textView.vim === pane && pane.bar === bar && pane.mode == .normal)
+        try await keys("u", f.controller) // nothing to undo in this one
+        #expect(f.text == "three four\n")
+        try await keys("wx", f.controller)
+        #expect(f.text == "three our\n")
+        try await keys("u", f.controller)
+        #expect(f.text == "three four\n")
+
+        // A command that waits for more, or for its line, is given up.
+        for unfinished in ["2d", ":s/three", "v"] {
+            try await keys(unfinished, f.controller)
+            await f.show(f.shown == "b.md" ? "a.md" : "b.md")
+            #expect(pane.mode == .normal && pane.line == .none && pane.pendingKeys.isEmpty && pane.message.isEmpty, "\(unfinished)")
+            #expect(bar?.hasKeyboard == false, "\(unfinished)")
+            f.controller.window!.makeFirstResponder(f.controller.editor.textView)
+            let text = f.text
+            try await keys("0w", f.controller)
+            #expect(f.text == text && f.controller.editor.textView.selectedRange().location == (text as NSString).range(of: " ").upperBound, "\(unfinished)")
+        }
     }
 
     @Test func aChangeByAnotherProgramIsNotRepeated() async throws {
