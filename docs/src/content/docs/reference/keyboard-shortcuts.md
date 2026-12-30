@@ -33,8 +33,9 @@ description: Sting's menu shortcuts, and the keys that help while you type.
 | Find Next | ⌘G |
 | Find Previous | ⇧⌘G |
 | Use Selection for Find | ⌘E |
+| Go to Line | ⌘L |
 
-The Find shortcuts work in the pane you're in, the source or the preview. In the find bar, **Return** and **⇧Return** go to the next and previous match, and **Escape** closes the bar.
+The Find shortcuts work in the pane you're in, the source or the preview. In the find bar, **Return** and **⇧Return** go to the next and previous match, and **Escape** closes the bar. In the Go to Line field, **Return** goes to the line and **Escape** closes the field.
 
 ## Format
 

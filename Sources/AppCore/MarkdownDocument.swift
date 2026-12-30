@@ -49,7 +49,7 @@ public final class MarkdownDocument: NSDocument {
         addWindowController(controller)
         controller.show(format: file.format)
         controller.folder = fileURL?.deletingLastPathComponent()
-        if let fileURL, let position = ResumePosition.of(fileURL) { controller.editor.resume(at: position) }
+        if opensWhereItWasLeft, let fileURL, let position = ResumePosition.of(fileURL) { controller.editor.resume(at: position) }
     }
 
     /// When the window closes or the app quits.
@@ -77,6 +77,62 @@ public final class MarkdownDocument: NSDocument {
         guard isNew, !isClosed else { return }
         if !isFound { windowController?.jump(toLine: 0) }
         showWindows()
+    }
+
+    // MARK: The `sting` command
+
+    var waitingTools: [WaitingTool] = []
+
+    func releaseWaitingTools() {
+        for tool in waitingTools { tool.oneIsClosed() }
+        waitingTools = []
+    }
+
+    /// Goes to the line, if there is one, before a new window appears. Both are counted from 1.
+    func show(line: Int?, column: Int?) {
+        opensWhereItWasLeft = line == nil
+        if windowControllers.isEmpty { makeWindowControllers() }
+        if let line, let windowController {
+            let line = min(max(line, 1), windowController.editor.index.count) - 1
+            windowController.jump(toLine: line, caret: windowController.editor.location(ofLine: line, column: column ?? 1))
+        }
+        showWindows()
+    }
+    private var opensWhereItWasLeft = true
+
+    /// For a file that does not exist yet. It is made, empty, with the first edit or when the user saves, because AppKit
+    /// takes a missing file for one that was deleted, and then neither takes edits nor saves them.
+    func beNew(at url: URL) {
+        fileURL = url
+        isMissing = true
+    }
+
+    private var isMissing = false {
+        didSet {
+            missingObserver.map(NotificationCenter.default.removeObserver)
+            missingObserver = !isMissing ? nil : NotificationCenter.default.addObserver(forName: NSText.didChangeNotification, object: nil, queue: nil) { [weak self] note in
+                let view = note.object as? NSTextView
+                MainActor.assumeIsolated { if let self, view === self.windowController?.editor.textView { self.makeMissingFile() } }
+            }
+        }
+    }
+    private var missingObserver: (any NSObjectProtocol)?
+
+    private func makeMissingFile() {
+        guard isMissing, let fileURL else { return }
+        isMissing = false
+        do {
+            try Data().write(to: fileURL, options: .withoutOverwriting)
+            knownContents = SHA256.hash(data: Data())
+            fileModificationDate = try FileManager.default.attributesOfItem(atPath: fileURL.path(percentEncoded: false))[.modificationDate] as? Date
+        } catch {
+            fileModificationDate = .distantPast // another program made it, so saving asks first
+        }
+    }
+
+    public override func save(_ sender: Any?) {
+        makeMissingFile()
+        super.save(sender)
     }
 
     // MARK: Reading and writing
@@ -135,7 +191,10 @@ public final class MarkdownDocument: NSDocument {
         panel.allowedContentTypes = [.pdf]
         panel.nameFieldStringValue = exportName
         panel.directoryURL = fileURL?.deletingLastPathComponent()
+        let option = PageNumberOption()
+        panel.accessoryView = option.view
         panel.beginSheetModal(for: window) { [weak self] response in
+            _ = option // the panel keeps only its view
             guard response == .OK, let url = panel.url else { return }
             self?.print(withSettings: [.jobDisposition: NSPrintInfo.JobDisposition.save, .jobSavingURL: url],
                         showPrintPanel: false, delegate: nil, didPrint: nil, contextInfo: nil)
@@ -178,9 +237,11 @@ public final class MarkdownDocument: NSDocument {
         let view = try page.get()
         let operation = view.printOperation(with: printInfo(with: settings))
         operation.view?.frame = view.frame // blank otherwise
+        operation.view.map(PageNumbers.add)
         operation.canSpawnSeparateThread = true
         operation.jobTitle = exportName
         operation.printPanel.options.formUnion([.showsPaperSize, .showsOrientation, .showsScaling])
+        operation.printPanel.addAccessoryController(PageNumberOption())
         objc_setAssociatedObject(operation, &Self.printViewKey, view, .OBJC_ASSOCIATION_RETAIN) // it does not keep the web view itself
         return operation
     }
@@ -198,6 +259,7 @@ public final class MarkdownDocument: NSDocument {
 
     private func printInfo(with settings: [NSPrintInfo.AttributeKey: Any]) -> NSPrintInfo {
         let info = printInfo.copy() as! NSPrintInfo
+        info.dictionary()[NSPrintInfo.AttributeKey.headerAndFooter] = Preference.pageNumbers.isOn
         info.dictionary().addEntries(from: settings)
         info.leftMargin = PrintPage.margin
         info.rightMargin = PrintPage.margin
@@ -276,7 +338,9 @@ public final class MarkdownDocument: NSDocument {
         watcher = nil
         isClosed = true
         windowController?.stop()
+        isMissing = false
         super.close()
+        releaseWaitingTools()
     }
 
     /// Undoing every edit makes the document clean again, and then a skipped change can be shown.
@@ -311,6 +375,7 @@ public final class MarkdownDocument: NSDocument {
                 return
             }
             skippedChange = false
+            isMissing = false
             if isDocumentEdited {
                 editor.textView.breakUndoCoalescing()
                 updateChangeCount(.changeCleared) // so that `clearEditedMark` sees the reload's own mark

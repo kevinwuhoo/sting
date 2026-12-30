@@ -67,7 +67,21 @@ public struct GFMDialect: Dialect {
         return BlockPatch(region: region, blocks: blocks, removedSlugs: removed.map(\.id), addedSlugs: part.added, outline: builder.outline, splice: splice)
     }
 
+    public func count(_ utf8: UnsafeBufferPointer<UInt8>, isFromTop: Bool) -> TextCount {
+        let body = isFromTop ? UnsafeBufferPointer(rebasing: utf8[Frontmatter(in: utf8).bytes...]) : utf8
+        return parse(body) { root, _, _ in Self.count(root) } ?? TextCount()
+    }
+
     private func build(_ body: UnsafeBufferPointer<UInt8>, firstLine: Int, budget: Int, part: Builder.Part? = nil) -> Builder? {
+        parse(body) { root, parser, mayHaveEmoji in
+            var builder = Builder(source: body, active: cmark_parser_get_syntax_extensions(parser), firstLine: firstLine, budget: budget, part: part)
+            builder.mayHaveEmoji = mayHaveEmoji
+            builder.build(root)
+            return builder
+        }
+    }
+
+    private func parse<R>(_ body: UnsafeBufferPointer<UInt8>, _ read: (Builder.Node, UnsafeMutablePointer<cmark_parser>, _ mayHaveEmoji: Bool) -> R) -> R? {
         guard let parser = cmark_parser_new(Self.options) else { return nil }
         defer { cmark_parser_free(parser) }
         for ext in Self.extensions { cmark_parser_attach_syntax_extension(parser, ext) }
@@ -77,10 +91,7 @@ public struct GFMDialect: Dialect {
         body.withMemoryRebound(to: CChar.self) { cmark_parser_feed(parser, $0.baseAddress, $0.count) }
         guard let root = cmark_parser_finish(parser) else { return nil }
         defer { cmark_node_free(root) }
-        var builder = Builder(source: body, active: cmark_parser_get_syntax_extensions(parser), firstLine: firstLine, budget: budget, part: part)
-        builder.mayHaveEmoji = hasColon
-        builder.build(root)
-        return builder
+        return read(root, parser, hasColon)
     }
 
     /// Counts lines, and finds those with "]:", without which nothing can be a link or footnote definition.
@@ -99,6 +110,50 @@ public struct GFMDialect: Dialect {
         var n = 0
         for b in bytes where b == 10 { n &+= 1 }
         return n
+    }
+
+    // MARK: - Counting
+
+    /// Counts what a reader reads. Marks, addresses and link definitions are not in the tree's text to begin with. Code
+    /// blocks, formulas, diagrams and pictures with their descriptions are left out: nobody reads them as prose, and
+    /// people who write to a length mean their prose. Code within a sentence is part of it.
+    private static func count(_ root: Builder.Node) -> TextCount {
+        guard let iterator = cmark_iter_new(root) else { return TextCount() }
+        defer { cmark_iter_free(iterator) }
+        var counter = TextCounter()
+        /// The text that holds a mark which cmark has left in, and the mark's length.
+        var mark: (node: Builder.Node, length: Int)?
+        while true {
+            let event = cmark_iter_next(iterator)
+            guard event != CMARK_EVENT_DONE, let node = cmark_iter_get_node(iterator) else { break }
+            guard event == CMARK_EVENT_ENTER else { continue }
+            let type = cmark_node_get_type(node)
+            switch type {
+            case CMARK_NODE_TEXT, CMARK_NODE_CODE:
+                guard let s = cmark_node_get_literal(node) else { continue }
+                let skipped = mark?.node == node ? mark!.length : 0, length = strlen(s) - skipped
+                (s + skipped).withMemoryRebound(to: UInt8.self, capacity: length) { counter.add(UnsafeBufferPointer(start: $0, count: length)) }
+            case CMARK_NODE_SOFTBREAK: counter.addSpace()
+            case CMARK_NODE_LINEBREAK: counter.addLineBreak()
+            case CMARK_NODE_HTML_INLINE:
+                if let s = cmark_node_get_literal(node), strncasecmp(s, "<br", 3) == 0 { counter.addLineBreak() }
+            case CMARK_NODE_IMAGE, CMARK_NODE_CUSTOM_INLINE: // the latter are formulas
+                cmark_iter_reset(iterator, node, CMARK_EVENT_EXIT)
+            case CMARK_NODE_HTML_BLOCK:
+                counter.endBlock()
+                if let s = cmark_node_get_literal(node) { counter.add(html: String(cString: s)) }
+            default:
+                guard type.rawValue & 0xC000 == 0x8000 else { continue } // a block, table cells included
+                counter.endBlock()
+                if type == CMARK_NODE_ITEM, Builder.startsWithBracket(node) {
+                    mark = (cmark_node_first_child(cmark_node_first_child(node)), 3)
+                } else if type == CMARK_NODE_BLOCK_QUOTE, cmark_node_parent(node) == root, let text = cmark_node_first_child(cmark_node_first_child(node)),
+                          cmark_node_get_type(text) == CMARK_NODE_TEXT, let s = cmark_node_get_literal(text), Alert.isMark(String(cString: s)) {
+                    mark = (text, strlen(s))
+                }
+            }
+        }
+        return counter.finish()
     }
 
     // MARK: - Tree to blocks
@@ -276,7 +331,7 @@ public struct GFMDialect: Dialect {
 
         /// cmark sees no tasks in quotes or right after another list marker, where GitHub does, and leaves "[ ]" at the
         /// start of their text.
-        private static func startsWithBracket(_ item: Node) -> Bool {
+        static func startsWithBracket(_ item: Node) -> Bool {
             guard let paragraph = cmark_node_first_child(item), cmark_node_get_type(paragraph) == CMARK_NODE_PARAGRAPH,
                   let text = cmark_node_first_child(paragraph), cmark_node_get_type(text) == CMARK_NODE_TEXT, let s = cmark_node_get_literal(text) else { return false }
             return s[0] == 91 && s[1] != 0 && s[2] == 93 && (s[3] == 0 || s[3] == 32 || s[3] == 9)
@@ -384,10 +439,14 @@ public struct GFMDialect: Dialect {
 
 /// GitHub's `> [!NOTE]` callouts, which cmark leaves as plain quotes.
 private enum Alert {
+    private static let kinds = ["Note", "Tip", "Important", "Warning", "Caution"]
+
+    static func isMark(_ text: String) -> Bool { kinds.contains { text.uppercased() == "[!\($0.uppercased())]" } }
+
     static func convert(_ html: String) -> String {
         let opening = "<blockquote>\n<p>[!"
         guard html.hasPrefix(opening) else { return html }
-        for kind in ["Note", "Tip", "Important", "Warning", "Caution"] {
+        for kind in kinds {
             let head = opening + kind.uppercased() + "]"
             guard html.prefix(head.count).uppercased() == head.uppercased() else { continue }
             let rest = html.dropFirst(head.count)
