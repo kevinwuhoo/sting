@@ -230,6 +230,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     func replaceDocument(with text: String, dialect: any Dialect, undoManager: UndoManager?) {
         pipeline?.retire()
         (pipeline, sync) = (nil, nil)
+        changes?.forget()
         hideChangeNotice()
         preview?.alphaValue = 0 // until its page is there
         previewPane.documentWasReplaced()

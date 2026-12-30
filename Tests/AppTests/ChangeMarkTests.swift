@@ -207,6 +207,49 @@ import Testing
         #expect(try await marks(h).isEmpty && h.controller.changes?.lines.isEmpty == true)
     }
 
+    /// Its preview is made again when the window returns, and only then is there a page to mark anything in.
+    @Test func aWindowThatWasPutAwayShowsTheMarksWhenItReturns() async throws {
+        let limit = WindowAbsence.limit
+        WindowAbsence.limit = .milliseconds(300)
+        defer { WindowAbsence.limit = limit }
+        let (h, write) = try await open("One\n\nTwo\n")
+        defer { h.close() }
+        let window = h.controller.window!, other = try await Harness("other") // a tab in front of it
+        defer { other.close() }
+        try await h.until("freed") { h.controller.isPreviewFreed }
+        try write("One\n\n2\n")
+        try await h.until("reload") { h.editor.text == "One\n\n2\n" }
+        #expect(h.controller.changes?.lines == [2..<3])
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(h.preview.value(forKey: "_webProcessIdentifier") as? pid_t ?? 0 == 0, "marking starts no process")
+        window.tabGroup!.selectedWindow = window
+        h.preview.keepRenderingWhenHidden()
+        try await h.settle()
+        try await h.until("marks") { try await marks(h) == ["2"] }
+    }
+
+    @Test func anotherFileInAFolderWindowHasNoneOfTheMarks() async throws {
+        let f = try await FolderHarness(["a.md": "One\n\nTwo\n", "b.md": "Three\n\nFour\n"])
+        defer { f.close() }
+        await f.show("a.md")
+        f.controller.editor.isWindowVisible = { true }
+        f.controller.preview!.keepRenderingWhenHidden()
+        try await f.settle()
+        func marked() async throws -> Int? { try await f.controller.preview!.call("return document.querySelectorAll('.changed').length") as? Int }
+        try f.write("a.md", "One\n\n2\n")
+        try await f.until("marks") { try await marked() == 1 }
+        #expect(f.controller.editor.textView.changeOverlay.marks.count == 1)
+        await f.show("b.md")
+        try await f.settle()
+        #expect(f.shown == "b.md" && f.controller.changes?.lines == [] && f.controller.changes?.isMarking == false)
+        #expect(f.controller.editor.textView.changeOverlay.marks.isEmpty)
+        #expect(try await marked() == 0)
+        // The next change is marked in this file.
+        try f.write("b.md", "3\n\nFour\n")
+        try await f.until("marks in the other file") { try await marked() == 1 }
+        #expect(f.controller.changes?.lines == [0..<1])
+    }
+
     @Test func canBeTurnedOff() async throws {
         let (h, write) = try await open("One\n\nTwo\n")
         defer { h.close(); Preference.changeMarks.isOn = true }

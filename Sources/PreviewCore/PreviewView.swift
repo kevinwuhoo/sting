@@ -142,7 +142,9 @@ package final class PreviewView: WKWebView, WKNavigationDelegate {
     }
 
     /// For what needs no answer. Scripts run in the order they are sent.
-    func send(_ script: String, _ arguments: [String: Any] = [:]) { callAsyncJavaScript(script, arguments: arguments, in: nil, in: Self.world) }
+    func send(_ script: String, _ arguments: [String: Any] = [:]) {
+        if hasPage { callAsyncJavaScript(script, arguments: arguments, in: nil, in: Self.world) }
+    }
 
     package func selectFirstMatch(_ rules: FindRules?) async {
         guard !Task.isCancelled else { return }
