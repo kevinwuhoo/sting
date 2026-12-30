@@ -66,6 +66,7 @@ import SourceEditing
             .separator(),
             item("Cut", #selector(NSText.cut(_:)), "x"),
             item("Copy", #selector(NSText.copy(_:)), "c"),
+            item("Copy as Rich Text", #selector(DocumentWindowController.copyAsRichText(_:)), "c", [.command, .control]),
             item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Paste as Plain Text", #selector(NSTextView.pasteAsPlainText(_:)), "v", [.command, .option, .shift]),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),

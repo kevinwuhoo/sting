@@ -1,6 +1,6 @@
 ---
 title: Files and saving
-description: Autosave, printing, PDF and HTML export, changes from other programs, and text encodings.
+description: Autosave, printing, PDF and HTML export, copying as rich text, changes from other programs, and text encodings.
 ---
 
 import Clip from '../../../components/Clip.astro';
@@ -44,6 +44,20 @@ The page's title is the `title:` in the [frontmatter](/guides/writing-markdown/#
 - **Links to other files** stay as you wrote them, so they work only if those files are in the same place relative to the page.
 - **Scripts, forms, videos and embedded pages** are left out, so a document you got from someone else is safe to export and open.
 - **SVG drawings** written into the document become images, so links and text in them can't be clicked or selected.
+
+## Copy as rich text
+
+To use your text in an email, a chat or a word processor, choose **Edit > Copy as Rich Text** (**⌃⌘C**) and paste it there. Headings, bold, lists, links, tables, quotes and code are copied as formatting instead of Markdown marks. How much of it stays depends on the app you paste into.
+
+Sting copies what you selected, in the source or in the preview. If nothing is selected in the pane you're in, it copies the whole document. A long document can take a moment, and a small spinner in the title bar shows that Sting is still working.
+
+- **Images on your Mac** and **diagrams** are copied as pictures, so check that you want to share them. Some apps leave out pictures in pasted text. An image that is missing, larger than 10 MB, or would take all images together above 40 MB is replaced by its description.
+- **Images from the web** are included as links to them, and only if **View > Load Remote Images** is on. Otherwise you get their descriptions.
+- **Formulas** are copied as their source, such as `$E = mc^2$`.
+- **Checkboxes** become the characters ☑ and ☐.
+- **Links** to websites and email addresses work. Links to headings and to other files become ordinary text, because they lead nowhere outside the document.
+
+Apps that take only plain text get the Markdown. If you paste into Sting, you get the Markdown back too. When you've selected only part of a paragraph, list or other block in the preview, Sting writes new Markdown for it, which can differ from yours.
 
 ## Which files open
 

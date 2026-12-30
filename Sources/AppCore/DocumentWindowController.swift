@@ -246,6 +246,9 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         }
     }
 
+    /// See CopyRichText.swift. Set while a copy is being made.
+    var richTextCopy: Task<Void, Never>?
+
     /// Reached when neither pane has the focus, but the table of contents, for example.
     @objc func performFindPanelAction(_ sender: Any?) {
         if layout == .preview { previewPane.performFindPanelAction(sender) }
@@ -263,6 +266,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         case #selector(makeTextActualSize): return TextSize.current != TextSize.actual
         case #selector(makeTextBigger): return TextSize.bigger != nil
         case #selector(makeTextSmaller): return TextSize.smaller != nil
+        case #selector(copyAsRichText): return canCopyAsRichText
         case #selector(changeLayout): item.state = item.tag == layout.rawValue ? .on : .off
         case #selector(toggleOutline): item.state = showsOutline ? .on : .off
         case #selector(toggleLineNumbers): item.state = Preference.lineNumbers.isOn ? .on : .off

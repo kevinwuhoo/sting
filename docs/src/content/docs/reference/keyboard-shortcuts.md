@@ -23,6 +23,7 @@ description: Sting's menu shortcuts, and the keys that help while you type.
 | Redo | ⇧⌘Z |
 | Cut | ⌘X |
 | Copy | ⌘C |
+| Copy as Rich Text | ⌃⌘C |
 | Paste | ⌘V |
 | Paste as Plain Text | ⌥⇧⌘V |
 | Select All | ⌘A |
