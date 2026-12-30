@@ -2,6 +2,7 @@ import AppKit
 import MarkdownCore
 import TestCorpus
 import Testing
+import WebKit
 @testable import AppCore
 @testable import PreviewCore
 
@@ -124,6 +125,40 @@ import Testing
         try await a.until("the last one") { try await css(a, "body", "font-size") == "17px" }
     }
 
+    /// Also when the theme changes while the window is put away and its preview has no page.
+    @Test func aPreviewThatWasMadeAgainHasTheLook() async throws {
+        let file = try temporaryFolder().appending(path: "own.css"), limit = WindowAbsence.limit
+        try Data("p { color: rgb(1, 2, 3) }".utf8).write(to: file)
+        try use(file)
+        PreviewLook.theme = .book
+        WindowAbsence.limit = .milliseconds(300)
+        defer { WindowAbsence.limit = limit; StyleFile.current = nil }
+        let f = try await FolderHarness(["a.md": "text", "b.md": "other", "c.md": "more"])
+        defer { f.close() }
+        func look() async throws -> String? {
+            try await f.controller.preview!.call("const s = getComputedStyle(document.querySelector('p')); return document.querySelector('p').textContent + ' ' + s.fontSize + ' ' + s.color") as? String
+        }
+        func settle() async throws {
+            f.controller.preview!.keepRenderingWhenHidden()
+            try await f.settle()
+        }
+        await f.show("a.md")
+        try await settle()
+        try await f.until("the look") { try await look() == "text 17px rgb(1, 2, 3)" }
+        await f.show("b.md") // in the same preview
+        try await settle()
+        #expect(try await look() == "other 17px rgb(1, 2, 3)")
+
+        let old = f.controller.preview
+        await f.show("c.md", inNewTab: true)
+        try await f.until("freed") { f.controller.isPreviewFreed }
+        #expect(f.controller.preview !== old)
+        PreviewLook.theme = .compact
+        f.controller.window!.tabGroup!.selectedWindow = f.controller.window
+        try await settle()
+        #expect(try await look() == "other 13px rgb(1, 2, 3)")
+    }
+
     @Test(arguments: [PreviewStyle.Theme.book, .compact]) func panesScrollTogetherAndKeepTheirPlace(theme: PreviewStyle.Theme) async throws {
         let h = try await Harness(Corpus.mixed(bytes: 200_000))
         defer { h.close() }
@@ -237,14 +272,13 @@ import Testing
     @Test func exportedPagesHaveTheLook() async throws {
         let style = PreviewStyle(theme: .compact, own: OwnCSS("p { color: rgb(1, 2, 3) }"))
         let data = try await HTMLExport.page(for: TextSnapshot(copying: "text"), as: GFMDialect(), named: "a", folder: nil, allowsRemoteImages: false, style: style)
-        let view = PreviewView() // its rules for pages do not matter here: only the one in the file does
-        view.navigationDelegate = nil
+        let view = WKWebView() // as a browser would show it
         view.loadHTMLString(String(decoding: data, as: UTF8.self), baseURL: nil)
         let deadline = ContinuousClock.now + .seconds(4)
         var found: String?
         while found != "13px rgb(1, 2, 3)", ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(20))
-            found = try? await view.call("const p = getComputedStyle(document.querySelector('p')); return p.fontSize + ' ' + p.color") as? String
+            found = try? await view.callAsyncJavaScript("const p = getComputedStyle(document.querySelector('p')); return p.fontSize + ' ' + p.color", contentWorld: .page) as? String
         }
         #expect(found == "13px rgb(1, 2, 3)")
     }
