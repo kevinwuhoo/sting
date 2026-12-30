@@ -533,5 +533,6 @@ globalThis.preview = (() => {
     splice, restyle, drawn, countMatches: matches.count, scrollToBlock, position, allDrawn, closeZoom: diagramZoom.close, html: () => blocks.map(asWritten), clean: h => asWritten(make(h)),
     startColors: start => { if (!colors) { colors = start({ createElement, createFragment, rect, coded, blocksInView }); colors.look(); } },
     colorAll: () => colors?.all(blocks), // for paper
+    inside: () => ({ root, blocks, places, createElement, createFragment }), // for selection.js
   };
 })();

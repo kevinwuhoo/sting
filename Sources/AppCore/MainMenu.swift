@@ -14,6 +14,7 @@ import SourceEditing
         add(to: main, name, [item("About \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))] + updates + [
             .separator(),
             item("Settings…", #selector(AppDelegate.showSettings(_:)), ","),
+            item("Install Command Line Tool…", #selector(AppDelegate.installCommandLineTool(_:))),
             .separator(),
             item("Hide \(name)", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
@@ -65,6 +66,7 @@ import SourceEditing
             .separator(),
             item("Cut", #selector(NSText.cut(_:)), "x"),
             item("Copy", #selector(NSText.copy(_:)), "c"),
+            item("Copy as Rich Text", #selector(DocumentWindowController.copyAsRichText(_:)), "c", [.command, .control]),
             item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Paste as Plain Text", #selector(NSTextView.pasteAsPlainText(_:)), "v", [.command, .option, .shift]),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
@@ -73,6 +75,7 @@ import SourceEditing
             item("Move Line Down", #selector(SourceTextView.moveLineDown(_:)), "\u{F701}", [.command, .control]),
             .separator(),
             findMenu,
+            item("Go to Line…", #selector(DocumentWindowController.goToLine(_:)), "l"),
             item("Check Spelling While Typing", #selector(NSTextView.toggleContinuousSpellChecking(_:))),
         ])
 
@@ -122,8 +125,10 @@ import SourceEditing
         } + [
             .separator(),
             item("Table of Contents", #selector(DocumentWindowController.toggleOutline(_:)), "s", [.command, .control]),
+            item("Line Numbers", #selector(DocumentWindowController.toggleLineNumbers(_:))),
             item("Sync Scrolling", #selector(DocumentWindowController.toggleSyncScrolling(_:))),
             item("Load Remote Images", #selector(DocumentWindowController.toggleRemoteImages(_:))),
+            item("Word Count", #selector(DocumentWindowController.toggleWordCount(_:))),
             .separator(),
             item("Actual Size", #selector(DocumentWindowController.makeTextActualSize(_:)), "0"),
             item("Make Text Bigger", #selector(DocumentWindowController.makeTextBigger(_:)), "+"),

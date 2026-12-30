@@ -33,16 +33,7 @@ import WebKit
 
     /// The blocks need not be ones that the parser would make.
     static func page(of blocks: [String], named name: String, folder: URL?, allowsRemoteImages: Bool, style: PreviewStyle = PreviewStyle()) async throws -> Data {
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
-        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
-        let view = WKWebView(frame: .zero, configuration: configuration)
-        let files = PreviewSchemeHandler()
-        files.folder = folder
-
-        let wanted = try await call(view, script + "\nreturn exporter.read(blocks, page, hasFolder, remote);", [
-            "blocks": blocks, "page": files.pageURL.absoluteString, "hasFolder": folder != nil, "remote": allowsRemoteImages,
-        ])
+        let (view, wanted) = try await read(blocks, folder: folder, allowsRemoteImages: allowsRemoteImages)
         try await draw(in: view)
         let images = await load(wanted)
         let written = try await call(view, "return exporter.write(images, name);", ["images": images.map(\.address), "name": name])
@@ -50,10 +41,24 @@ import WebKit
         return await assemble(title: written[0], body: written[1], mathCSS: written[2], images: images.map(\.data), allowsRemoteImages: allowsRemoteImages, style: style)
     }
 
+    /// Parses the blocks in a new view, for `RichText` too. Also gives the addresses of the local images.
+    static func read(_ blocks: [String], folder: URL?, allowsRemoteImages: Bool) async throws -> (WKWebView, [String]) {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        let files = PreviewSchemeHandler()
+        files.folder = folder
+        let wanted = try await call(view, script + "\nreturn exporter.read(blocks, page, hasFolder, remote);", [
+            "blocks": blocks, "page": files.pageURL.absoluteString, "hasFolder": folder != nil, "remote": allowsRemoteImages,
+        ])
+        return (view, wanted)
+    }
+
     @concurrent package static func write(_ page: Data, to url: URL) async throws { try page.write(to: url, options: .atomic) }
 
     /// Does not wait for a script that hangs. Its process ends with the view.
-    private static func call(_ view: WKWebView, _ script: String, _ arguments: [String: Any]) async throws -> [String] {
+    static func call(_ view: WKWebView, _ script: String, _ arguments: [String: Any]) async throws -> [String] {
         try await withCheckedThrowingContinuation { continuation in
             var waiting: CheckedContinuation<[String], any Error>? = continuation
             func finish(_ result: Result<[String], any Error>) {
@@ -75,20 +80,25 @@ import WebKit
     // MARK: Diagrams and formulas
 
     /// Puts drawings in place of their sources, before anything is written, so that `write` checks them like the rest.
-    private static func draw(in view: WKWebView) async throws {
+    /// For rich text only the light diagrams, as an app that text is pasted into can neither switch nor show formulas.
+    static func draw(in view: WKWebView, asRichText: Bool = false) async throws {
         let found = try await call(view, "return exporter.toDraw();", [:]) // kind and source in turn
         guard !found.isEmpty else { return }
         let requests = stride(from: 0, to: found.count - 1, by: 2).flatMap { i -> [Drawings.Request] in
-            guard let kind = Drawings.Request.Kind(rawValue: found[i]) else { return [] }
+            guard let kind = Drawings.Request.Kind(rawValue: found[i]), !asRichText || kind == .diagram else { return [] }
             let light = Drawings.Request(kind: kind, source: found[i + 1])
             var dark = light
             dark.dark = true
-            return kind == .diagram ? [light, dark] : [light]
+            return kind == .diagram && !asRichText ? [light, dark] : [light]
         }
         let patience = Drawings.Patience()
         var made: [Drawings.Drawing] = []
         // In parts, as there is a time limit for each.
         while made.count < requests.count { made += await Drawings.shared.draw(Array(requests[made.count...].prefix(100)), patience: patience) }
+        if asRichText { // `place` expects something for each
+            var diagrams = made[...]
+            made = stride(from: 0, to: found.count - 1, by: 2).flatMap { found[$0] == "diagram" ? [diagrams.popFirst() ?? [:], [:]] : [[:]] }
+        }
         _ = try await call(view, "return exporter.place(made);", ["made": made])
     }
 
@@ -150,6 +160,7 @@ import WebKit
     /// `read` parses the blocks and returns the addresses of the local images. `write` gets those that could be loaded,
     /// and returns the title and the content, both as HTML. "\0", which no HTML holds, marks where an image belongs.
     private static let script = WebFile.text(PackageResources.export_js, [
+        "RICH_TEXT": WebFile.text(PackageResources.rich_text_js),
         "CODE_TOKENIZER": CodeTokenizer.script, "MAX_LENGTH": "\(CodeColors.maxLength)", "MAX_LINE_LENGTH": "\(CodeColors.maxLineLength)",
     ])
 }

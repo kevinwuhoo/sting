@@ -140,7 +140,9 @@ final class MarkdownWriter {
         }
         budget -= source.utf8.count + 200 + runs.count * 100
         guard !isTooLarge else { return false }
-        let html = source.withUTF8(GFMDialect().render).blocks.map(\.html).joined()
+        var dialect = GFMDialect()
+        dialect.showsEmoji = false // no escaping would keep a name from becoming one, so do not try
+        let html = source.withUTF8(dialect.render).blocks.map(\.html).joined()
         guard let root = HTMLNode.parse(html) else { return false }
         var reader = HTMLReader()
         func cell(_ node: HTMLNode) -> HTMLNode? { node.name == "td" ? node : node.children.lazy.compactMap(cell).first }

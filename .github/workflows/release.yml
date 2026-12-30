@@ -1,10 +1,9 @@
-# Builds, signs and publishes a version when its tag is pushed: git tag 1.1.0 && git push origin 1.1.0
-# A tag such as 1.1.0-test does everything except publish.
+# Builds, signs and publishes a version when its tag is pushed, and then the user guide: git tag 1.1.0 && git push origin 1.1.0
 # The README explains the one-time setup.
 name: Release
 on:
   push:
-    tags: ["[0-9]+.[0-9]+.[0-9]+", "[0-9]+.[0-9]+.[0-9]+-test"]
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
 permissions:
   contents: write # to create the release
 concurrency: release
@@ -44,8 +43,12 @@ jobs:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
           SPARKLE_KEY: ${{ secrets.SPARKLE_KEY }}
-        run: |
-          case "$GITHUB_REF_NAME" in
-            *-test) scripts/release.sh "${GITHUB_REF_NAME%-test}" --no-publish ;;
-            *) scripts/release.sh "$GITHUB_REF_NAME" ;;
-          esac
+        run: scripts/release.sh "$GITHUB_REF_NAME"
+
+  guide:
+    needs: release # so that the guide never describes a version that people cannot download yet
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/guide.yml

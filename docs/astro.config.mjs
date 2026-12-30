@@ -43,6 +43,7 @@ export default defineConfig({
 						'guides/images-and-links',
 						'guides/files',
 						'guides/themes',
+						'guides/command-line',
 						'guides/settings',
 						'guides/updates',
 					],

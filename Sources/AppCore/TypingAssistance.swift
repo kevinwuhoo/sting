@@ -31,6 +31,7 @@ extension SourceTextView {
         super.insertText(string, replacementRange: replacementRange)
         guard replacementRange.location == NSNotFound, let s = string as? String else { return }
         if s == "/" { insertMenuOverlay.slashTyped() }
+        if s == ":" { insertMenuOverlay.colonTyped() }
         if s == "/" || s == "(" || s == "#" { insertMenuOverlay.addressTyped() }
     }
 
