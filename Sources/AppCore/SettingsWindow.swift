@@ -110,7 +110,7 @@ final class SettingsWindow: NSWindow {
             fitContent()
         }
         defaultApp = DefaultAppSetting { [unowned self] in fitContent() }
-        let filesRow = grid.addRow(with: [NSTextField(labelWithString: "Markdown files:"), defaultApp.view])
+        let filesRow = grid.addRow(with: [NSTextField(labelWithString: "Markdown files"), defaultApp.view])
         filesRow.topPadding = 12
         filesRow.cell(at: 1).xPlacement = .fill
         grid.addRow(with: [NSTextField(labelWithString: "Added images:"), imageFolder.menu]).topPadding = 12
