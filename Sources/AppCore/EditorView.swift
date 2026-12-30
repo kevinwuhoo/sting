@@ -29,6 +29,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     /// The lines changed since `takeEdits` was last called.
     private var edits: LineChange?
     var onScroll: () -> Void = {}
+    var onSelectionChange: () -> Void = {}
     /// The user is working in this pane, so it should lead scroll sync.
     var onUserInput: () -> Void = {}
     var documentUndoManager: UndoManager?
@@ -100,6 +101,15 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     func snapshot(ofLines lines: Range<Int>) -> TextSnapshot {
         let start = index.start(of: lines.lowerBound), end = index.start(of: lines.upperBound)
         return TextSnapshot(copying: storage.mutableString, range: NSRange(location: start, length: end - start))
+    }
+
+    /// The selected parts of the text, which Option makes several. Empty while an input method is composing.
+    var selectedParts: [NSRange] { isComposing ? [] : textView.selectedRanges.map(\.rangeValue).filter { $0.length > 0 } }
+
+    /// Each part on lines of its own.
+    func snapshot(of parts: [NSRange]) -> TextSnapshot {
+        if parts.count == 1 { return TextSnapshot(copying: storage.mutableString, range: parts[0]) }
+        return TextSnapshot(copying: parts.map(text(in:)).joined(separator: "\n") as NSString)
     }
 
     /// Where images go once they are saved. The places move along with the text around them.
@@ -263,6 +273,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         if isFindBarVisible { noteFoundMatch() }
         if isFindBarVisible { findBar?.refresh(after: found?.version == version ? .zero : .milliseconds(150)) }
         if byUser { userWillScroll() }
+        onSelectionChange()
     }
 
     /// Only bookkeeping happens here. Changing attributes at this point would widen the edited range and
