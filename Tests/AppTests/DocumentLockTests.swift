@@ -186,6 +186,8 @@ import ToolRequest
         defer { h.close() }
         func click() async throws {
             let p = try #require(try await h.js("const r = document.querySelector('input').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]") as? [Double])
+            // A page that has only just appeared may still give the click to what is behind the box.
+            try await h.until("the box can be clicked") { try await h.js("return document.elementFromPoint(\(p[0]), \(p[1])).tagName") as? String == "INPUT" }
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
                 let event = NSEvent.mouseEvent(with: type, location: h.preview.convert(NSPoint(x: p[0], y: p[1]), to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                                windowNumber: h.controller.window!.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
@@ -215,6 +217,31 @@ import ToolRequest
         h.controller.isLocked = false
         h.preview.onDoubleClick(try #require(DoubleClick([0, 1, 0.5, "one two", 4, 7] as [Any])))
         #expect(h.controller.layout == .split)
+    }
+
+    /// The preview that takes the place of one that was let go knows of the lock too.
+    @Test func aPreviewThatWasMadeAgainKeepsToTheLock() async throws {
+        let limit = WindowAbsence.limit
+        WindowAbsence.limit = .milliseconds(300)
+        defer { WindowAbsence.limit = limit }
+        let h = try await Harness("one two")
+        defer { h.close() }
+        h.controller.isLocked = true
+        weak let old = h.preview
+        let other = try await Harness("other") // a tab in front of it
+        defer { other.close() }
+        try await h.until("freed") { h.controller.isPreviewFreed }
+        h.controller.window!.tabGroup!.selectedWindow = h.controller.window
+        h.preview.keepRenderingWhenHidden()
+        try await h.settle()
+        #expect(old == nil)
+        let clicked = try #require(DoubleClick([0, 1, 0.5, "one two", 4, 7] as [Any]))
+        h.editor.textView.setSelectedRange(NSRange())
+        h.preview.onDoubleClick(clicked)
+        #expect(h.editor.textView.selectedRange() == NSRange())
+        h.controller.isLocked = false
+        h.preview.onDoubleClick(clicked)
+        #expect(h.editor.textView.selectedRange().location > 0)
     }
 
     @Test func findWorksButReplacesNothing() async throws {
@@ -642,6 +669,36 @@ import ToolRequest
         h = try await Harness(contentsOf: renamed)
         #expect(!h.controller.isLocked)
         h.close()
+    }
+
+    /// The window goes on with another file, and the lock is the file's.
+    @Test func inAFolderWindowTheLockBelongsToTheFile() async throws {
+        let f = try await FolderHarness(["a.md": "# A", "b.md": "# B"])
+        defer { f.close() }
+        let a = f.url.appending(path: "a.md"), b = f.url.appending(path: "b.md")
+        await f.show("a.md")
+        try await f.until("the toolbar") { f.controller.window!.toolbar!.items.count == 3 }
+        f.controller.toggleLock(nil)
+        f.type("x")
+        f.controller.editor.textView.doCommand(by: #selector(NSResponder.deleteForward(_:)))
+        #expect(f.text == "# A" && f.controller.lockNotice != nil && LockedFiles.contains(a))
+
+        await f.show("b.md")
+        #expect(f.shown == "b.md" && !f.controller.isLocked && lockItem(f.controller) == nil && f.controller.lockNotice == nil)
+        #expect(LockedFiles.contains(a) && !LockedFiles.contains(b), "leaving a file does not unlock it")
+        f.document!.undoManager!.asOneStep { f.type("x") }
+        #expect(f.text == "x# B")
+        f.document!.undoManager!.undo()
+        #expect(f.text == "# B")
+
+        await f.show("a.md")
+        #expect(f.shown == "a.md" && f.controller.isLocked && lockItem(f.controller) != nil)
+        f.type("x")
+        #expect(f.text == "# A")
+        f.controller.toggleLock(nil)
+        #expect(!LockedFiles.contains(a))
+        f.type("x")
+        #expect(f.text == "x# A")
     }
 
     @Test func newDocumentsAndCopiesAreNotLocked() async throws {

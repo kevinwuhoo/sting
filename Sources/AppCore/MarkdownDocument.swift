@@ -248,6 +248,8 @@ public final class MarkdownDocument: NSDocument {
         old?.windowController = nil // or closing would stop the window's panes
         old?.removeWindowController(controller)
         windowController = controller
+        controller.onLock = { _ in } // the lock that comes off here is the window's, not the other document's
+        controller.isLocked = false
         controller.isBusy = { [weak self] in self?.isPrintingOrExporting == true }
         controller.replaceDocument(with: file.text, dialect: dialect, undoManager: undoManager)
         file.text = ""
@@ -255,6 +257,10 @@ public final class MarkdownDocument: NSDocument {
         controller.show(format: file.format)
         controller.folder = fileURL?.deletingLastPathComponent()
         if let fileURL, let position = ResumePosition.of(fileURL) { controller.editor.resume(at: position) }
+        if let fileURL, LockedFiles.contains(fileURL) { controller.isLocked = true }
+        controller.onLock = { [weak self] in
+            if let self, let fileURL { LockedFiles.set($0, for: fileURL) }
+        }
         controller.startPreview()
         old?.close()
         reloadFromDisk() // if it was changed after it was read
