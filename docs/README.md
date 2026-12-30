@@ -7,10 +7,11 @@ npm install
 npm run dev       # live site at http://localhost:4321
 npm run build     # static site in dist/
 npm run preview   # serves dist/, including search, which needs a build
-npm run deploy    # builds, then publishes to https://sting.kevinformatics.com
 ```
 
-The site is hosted on Cloudflare as static files, set up in `wrangler.jsonc`. Deploying needs `npx wrangler login` once.
+The site, https://sting.kevinformatics.com, is hosted on GitHub Pages. Each release publishes it (`.github/workflows/guide.yml`). To publish it in between, run `gh workflow run guide.yml`, or use **Run workflow** on GitHub's Actions page. That also publishes changes to the guide for features that are not released yet.
+
+Astro puts a hash of the content in the names of styles, scripts and pictures, so a changed file is never taken from a browser's cache. Pages themselves have fixed addresses, and GitHub lets browsers keep them for about 10 minutes.
 
 Pages live in `src/content/docs/`. Use `.md` by default, so pages preview in Sting itself (links between pages work only on the site), and `.mdx` only when a page needs components. New pages also need an entry in the sidebar in `astro.config.mjs`.
 

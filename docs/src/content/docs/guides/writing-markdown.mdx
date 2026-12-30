@@ -22,7 +22,7 @@ Sting supports [GitHub Flavored Markdown](https://github.github.com/gfm/), using
 | Quote | `> text` |
 | Divider | `---` with an empty line above it |
 
-Leave an empty line between paragraphs. Web addresses become links by themselves. Emoji names such as `:smile:` stay as text, so type the emoji itself.
+Leave an empty line between paragraphs. Web addresses become links by themselves.
 
 For tables, see [Tables](/guides/tables/). To add formatting without typing the marks, see [Formatting text](/guides/formatting/).
 
@@ -58,6 +58,20 @@ A checkbox made with an HTML `<input>` tag can't be ticked.
 ```md
 The meeting is on ~~Monday~~ Tuesday.
 ```
+
+## Emoji
+
+Type an emoji's name between colons, as on GitHub, or type the emoji itself:
+
+```md
+Version 2 is out :tada:
+```
+
+The preview, prints and exports show 🎉. The file keeps `:tada:`. Sting knows the same names as GitHub, except GitHub's own pictures such as `:octocat:`, which stay as text. So do names in code and web addresses.
+
+Type a colon and the first two letters of a name, and a list of matching emoji appears. Later words of a name count too, so `:check` also finds `white_check_mark`. Choose with **↑** and **↓**, then press **Return** or **Tab**, or click. **Escape** closes the list. It doesn't open right after a word, as in `Note:`, or in HTML. You can turn it off in **Sting > Settings**.
+
+In a link to a heading, write the name without its colons: `[Launch](#rocket-launch)` goes to `# :rocket: Launch`.
 
 ## Footnotes
 

@@ -139,6 +139,10 @@ function pictureOfSeveral(e) {
 
 // A drawing in the page could hold links and scripts. As an image it can do nothing, and still looks the same.
 function drawing(svg) {
+  const [address, alt] = asImage(svg);
+  return `<img src="${address}" alt="${escape(alt)}"${attributes(svg, new Set(['height', 'width']))}>`;
+}
+function asImage(svg) {
   const shape = e => {
     if (nodeType(e) === Node.TEXT_NODE) return escape(textContent(e)).replaceAll('&nbsp;', '\u00a0');
     if (nodeType(e) !== Node.ELEMENT_NODE) return '';
@@ -156,7 +160,7 @@ function drawing(svg) {
   };
   const title = children(svg).find(c => nodeType(c) === Node.ELEMENT_NODE && localName(c) === 'title');
   const alt = attribute(svg, 'aria-label') ?? (title ? textContent(title).trim() : '');
-  return `<img src="data:image/svg+xml,${encodeURIComponent(shape(svg))}" alt="${escape(alt)}"${attributes(svg, new Set(['height', 'width']))}>`;
+  return ['data:image/svg+xml,' + encodeURIComponent(shape(svg)), alt];
 }
 
 // MARK: Code
@@ -233,6 +237,8 @@ function drawn({ kind, place }, light, dark) {
   place.replaceWith(box);
 }
 
+__RICH_TEXT__
+
 // MARK: The document
 
 // From the frontmatter if it has one, as the preview shows it: as a table, or as it is written.
@@ -290,5 +296,11 @@ return {
     const body = blocks.map(b => `<div class="block${b.querySelector(beside) ? ' beside' : ''}">${contents(b)}</div>\n`).join('');
     return [escape([...(title || name)].slice(0, 200).join('')), body, [...rules].map(([style, name]) => `\n.drawn .${name} { ${style}; }`).join('') + (drawings.length ? centered : '')];
   },
+  // Instead of `write`, for the clipboard.
+  writeRich() {
+    end = performance.now() + 20000;
+    return [blocks.map(richContents).join('\n'), ...pictures.keys()];
+  },
+  paint,
 };
 })();

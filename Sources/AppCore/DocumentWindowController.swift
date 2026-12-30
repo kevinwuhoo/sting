@@ -38,6 +38,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             dialectChanges += 1
             pipeline?.dialect = dialect
             if layout == .editor { updateOutline() } // otherwise the preview reports back
+            wordCount?.dialect = dialect
         }
     }
     private var dialectChanges = 0
@@ -58,6 +59,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             window?.makeFirstResponder(layout == .preview ? preview : editor.textView)
             // A preview that has yet to catch up reports back when it has.
             if layout == .editor || pipeline?.shownGeneration == pipeline?.generation { updateOutline() }
+            wordCount?.countsSelection = layout != .preview
         }
     }
 
@@ -108,8 +110,10 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         editor.onEdit = { [weak self] in
             self?.pipeline?.textChanged(byUser: $0)
             if self?.layout == .editor { self?.updateOutline(afterPause: true) }
+            self?.wordCount?.textChanged()
         }
         editor.onRefusedEdit = { [weak self] in self?.showLockNotice(inPreview: $0) }
+        editor.onSelectionChange = { [weak self] in self?.wordCount?.selectionChanged() }
     }
 
     /// Starting WebKit and laying out the toolbar's control each take tens of milliseconds, so draw the text first.
@@ -134,6 +138,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         if layout == .preview { window?.makeFirstResponder(preview) }
         fillToolbar() // while WebKit starts its processes
         if showsOutline { fillOutline() }
+        applyWordCount()
     }
 
     /// Does for the editor alone what comes with the preview: `ScrollSync` takes these over, and the first full render
@@ -144,8 +149,15 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         editor.finishCheckingFonts()
     }
 
-    /// For a document that opens further down, whatever size its window has by now.
-    private func keepOpeningLine() { if let line = editor.heldLine { editor.scroll(toSyncLine: line) } }
+    /// For a document that opens further down, whatever size its window has by now. In a new window the first attempt can
+    /// end far too early, while the heights of short lines are still estimates.
+    private func keepOpeningLine() {
+        guard let line = editor.heldLine else { return }
+        for _ in 0..<3 {
+            editor.scroll(toSyncLine: line)
+            if abs(editor.syncLine - line) < 1 { return }
+        }
+    }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
 
@@ -198,6 +210,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         pipeline?.isActive = false
         previewPane.stopFinding()
         editor.findBar?.stop()
+        applyWordCount()
     }
 
     /// Mentions the file's format only when it is out of the ordinary.
@@ -205,7 +218,16 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         var notes: [String] = []
         if format.encoding != .utf8 || format.hasBOM { notes.append(format.encoding.name + (format.encoding == .utf8 ? " with BOM" : "")) }
         if format.hadMixedLineEndings { notes.append("Mixed line endings, saved as \(format.lineEnding.name)") } else if format.lineEnding != .lf { notes.append(format.lineEnding.name) }
-        window?.subtitle = notes.joined(separator: " · ")
+        formatNotes = notes
+        updateSubtitle()
+    }
+    private var formatNotes: [String] = []
+
+    private func updateSubtitle() {
+        // A blank one keeps the title from moving when the first count arrives.
+        let count = Self.showsWordCount ? [wordCount?.summary ?? " "] : []
+        let subtitle = (count + formatNotes).joined(separator: " · ")
+        if window?.subtitle != subtitle { window?.subtitle = subtitle }
     }
 
     /// Present while the file has changes that are not shown.
@@ -233,6 +255,10 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         OpeningLayout.lastUsed = new
     }
 
+    /// Made when it is first used.
+    var goToLineBar: GoToLineBar?
+
+    @objc func toggleLineNumbers(_ sender: Any?) { Preference.lineNumbers.isOn.toggle() }
     // Both belong to the preview, which a window that opened as an editor only does not have yet.
     @objc func toggleSyncScrolling(_ sender: Any?) { attachPreview(); sync?.isEnabled.toggle() }
     @objc func toggleRemoteImages(_ sender: Any?) { attachPreview(); pipeline?.allowsRemoteImages.toggle() }
@@ -248,6 +274,9 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             preview.applyTextSize()
         }
     }
+
+    /// See CopyRichText.swift. Set while a copy is being made.
+    var richTextCopy: Task<Void, Never>?
 
     /// Reached when neither pane has the focus, but the table of contents, for example.
     @objc func performFindPanelAction(_ sender: Any?) {
@@ -266,11 +295,14 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         case #selector(makeTextActualSize): return TextSize.current != TextSize.actual
         case #selector(makeTextBigger): return TextSize.bigger != nil
         case #selector(makeTextSmaller): return TextSize.smaller != nil
+        case #selector(copyAsRichText): return canCopyAsRichText
         case #selector(changeLayout): item.state = item.tag == layout.rawValue ? .on : .off
         case #selector(toggleOutline): item.state = showsOutline ? .on : .off
+        case #selector(toggleLineNumbers): item.state = Preference.lineNumbers.isOn ? .on : .off
         case #selector(toggleSyncScrolling): item.state = sync?.isEnabled != false ? .on : .off
         case #selector(toggleLock): item.state = isLocked ? .on : .off
         case #selector(toggleRemoteImages): item.state = pipeline?.allowsRemoteImages == true ? .on : .off
+        case #selector(toggleWordCount): item.state = Self.showsWordCount ? .on : .off
         case #selector(performFindPanelAction): return layout == .preview && previewPane.validateMenuItem(item)
         default: break
         }
@@ -360,9 +392,10 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         updateOutline()
     }
 
-    func jump(toLine line: Int) {
+    /// The caret goes to the start of the line, or to the place given.
+    func jump(toLine line: Int, caret: Int? = nil) {
         // Typing goes on from there. While an input method is composing, that would end it.
-        if !editor.isComposing { editor.textView.setSelectedRange(NSRange(location: editor.index.start(of: line), length: 0)) }
+        if !editor.isComposing { editor.textView.setSelectedRange(NSRange(location: caret ?? editor.index.start(of: line), length: 0)) }
         preview?.closeZoom()
         if let sync { sync.jump(to: line, isPageBehind: pipeline.map { $0.shownGeneration != $0.generation } == true) } else { editor.scroll(toSyncLine: Double(line)) } // the preview will follow
     }
@@ -496,6 +529,31 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         lockNotice = nil
         notice.removeFromSuperview()
         return true
+    }
+
+    // MARK: Word count
+
+    /// Nil while the count is hidden, so that nothing is counted.
+    private(set) var wordCount: WordCount?
+    private static let wordCountKey = "showsWordCount"
+    static var showsWordCount: Bool { defaults.bool(forKey: wordCountKey) }
+
+    /// In all windows, also those in the background and in other tabs.
+    @objc func toggleWordCount(_ sender: Any?) {
+        Self.defaults.set(!Self.showsWordCount, forKey: Self.wordCountKey)
+        for window in NSApp.windows { (window.windowController as? DocumentWindowController)?.applyWordCount() }
+    }
+
+    private func applyWordCount() {
+        if !Self.showsWordCount || isStopped {
+            wordCount?.stop()
+            wordCount = nil
+        } else if wordCount == nil {
+            wordCount = WordCount(of: editor, dialect: dialect, countsSelection: layout != .preview, isPreviewBehind: { [weak self] in self?.pipeline?.isBehind == true }) { [weak self] in
+                self?.updateSubtitle()
+            }
+        }
+        updateSubtitle()
     }
 
     // MARK: Toolbar

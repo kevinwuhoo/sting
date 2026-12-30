@@ -367,7 +367,7 @@ import Testing
 
         h.type("x")
         view.keyDown(with: key("y", in: h))
-        #expect(h.controller.lockNotice == nil && view.lockOverlay == nil && view.overlays.count == 4, "not without the lock")
+        #expect(h.controller.lockNotice == nil && view.lockOverlay == nil && view.overlays.count == 5, "not without the lock")
         h.controller.isLocked = true
         #expect(h.controller.lockNotice == nil, "locking alone says nothing")
         let text = h.editor.text
@@ -412,7 +412,7 @@ import Testing
         #expect(h.controller.lockNotice == nil)
 
         h.controller.isLocked = false
-        #expect(view.overlays.count == 4)
+        #expect(view.overlays.count == 5)
         window.makeFirstResponder(view)
         view.keyDown(with: key("x", in: h))
         #expect(h.controller.lockNotice == nil)

@@ -5,7 +5,7 @@ import WebKit
 /// The preview's page made ready for paper: the same document, styles and rules, in a web view of its own. The pane on
 /// screen stays as it is. It lays out only what is in view, may be hidden, and may be dark.
 @MainActor package enum PrintPage {
-    package static let margin = 54.0
+    package nonisolated static let margin = 54.0
     /// WebKit fits this many of the page's pixels into a point.
     static let pixelsPerPoint = 1.25
 

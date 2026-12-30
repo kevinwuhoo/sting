@@ -69,6 +69,12 @@ extension EditorView {
         if line > 0 { scroll(toSyncLine: line) } // last, because moving the caret lets go of the line
     }
 
+    /// Where a column of a line is. Columns count characters as people see them, from 1, and stop at the line's end.
+    func location(ofLine line: Int, column: Int) -> Int {
+        let start = index.start(of: line), text = text(in: NSRange(location: start, length: index.contentEnd(of: line) - start))
+        return start + text.prefix(max(column, 1) - 1).utf16.count
+    }
+
     private func anchor(at line: Double) -> ResumePosition.Anchor {
         let last = min(max(Int(line), 0), index.count - 1) // the very end is past the last line
         var i = last

@@ -1,6 +1,6 @@
 ---
 title: Editing and preview
-description: Switch layouts, lock a document, change the text size, move around with the table of contents, sync scrolling, move lines, and find text.
+description: Switch layouts, lock a document, change the text size, move around with the table of contents, go to a line by its number, sync scrolling, move lines, and find text.
 ---
 
 import Clip from '../../../components/Clip.astro';
@@ -56,6 +56,14 @@ The list highlights the section you're reading, and you can fold sections to sho
 
 If you leave the table of contents open, it's also open in documents you open later.
 
+## Go to a line by its number
+
+Press **⌘L** or choose **Edit > Go to Line**, type a line number such as `120`, and press **Return**. The cursor goes to the start of that line, and both panes scroll there. To go to a column too, type it after a colon: `120:7` puts the cursor before the seventh character. A number past the end goes to the last line. **Escape** closes the field and leaves the cursor where it was.
+
+If you only see the preview, it scrolls to that place, and the cursor is there when you go back to the source.
+
+To see the numbers, choose **View > Line Numbers**. They appear at the left of the source in every window, and the number of the line you're on stands out. A long line that wraps has one number, at its first row. The numbers aren't part of the text, so they're never copied, printed or saved.
+
 ## Scroll both panes together
 
 The panes scroll together, whichever one you scroll. To scroll them separately, turn off **View > Sync Scrolling**. This applies only to the document you're in, and it's on again in the next one you open. The table of contents still moves both panes.
@@ -74,6 +82,23 @@ What belongs together moves together:
 - **Quotes** move as a whole when all of their lines are selected. Otherwise lines stay in their quote.
 
 Other lines go past a list, table, quote or code block in one step, so they never end up inside it. If needed, Sting adds an empty line to keep them apart. Frontmatter never moves. When the lines can't go any further, the commands are dimmed.
+
+## Count words
+
+Choose **View > Word Count** to see how long your text is. The number of words, the reading time and the number of characters appear below the file's name at the top of the window. The count is off at first. Turning it on or off applies to every window, and Sting remembers it.
+
+The numbers follow when you pause typing. Select text in the source to count only that part.
+
+Sting counts what people read:
+
+- **Counted:** text, headings, lists, tables, quotes, footnotes, code within a sentence, and the text between HTML tags.
+- **Not counted:** Markdown's marks, link addresses, HTML tags, frontmatter, code blocks, formulas, diagrams, and images with their descriptions. An address that is shown as text counts as one word.
+
+A word is anything between spaces that has a letter or digit in it, so `well-known` is one word. Chinese, Japanese, Thai and other languages without spaces are split with a dictionary. An emoji is one character and no word. Spaces are characters too, but line breaks aren't.
+
+The reading time assumes 240 words a minute. Reading aloud takes longer.
+
+A selection is read by itself, without the text around it. So if you select a few lines inside a code block, their words are counted.
 
 ## Find and replace
 

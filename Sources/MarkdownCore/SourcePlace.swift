@@ -40,7 +40,14 @@ public enum SourcePlace {
                     for i in match.range.location..<match.range.upperBound { all[i] = 32 }
                 }
             }
-            for (i, unit) in all.enumerated() where unit > 127 || (48...57).contains(unit) || (97...122).contains(unit | 32) {
+            var next = 0
+            for (i, unit) in all.enumerated() where i >= next {
+                // An emoji name reads as its emoji, which is at the first colon.
+                if unit == 58, skipsHidden, let (emoji, end) = EmojiNames.match(in: all, at: i) {
+                    for unit in emoji.utf16 { units.append(unit); places.append(i) }
+                    next = end
+                }
+                guard unit > 127 || (48...57).contains(unit) || (97...122).contains(unit | 32) else { continue }
                 units.append(unit)
                 places.append(i)
             }

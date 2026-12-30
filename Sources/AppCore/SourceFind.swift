@@ -155,7 +155,7 @@ extension EditorView: FindHost {
 
     private func show(_ place: Place) {
         textView.setSelectedRange(NSIntersectionRange(place.selection, NSRange(location: 0, length: utf16Count)).length == place.selection.length ? place.selection : NSRange(location: 0, length: 0))
-        scroll(line: min(place.line, lineCount - 1), toOffset: place.offset)
+        scroll(line: Double(min(place.line, lineCount - 1)), toOffset: place.offset)
     }
 
     /// Goes from undo to redo and back.
