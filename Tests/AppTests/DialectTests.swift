@@ -26,6 +26,8 @@ private final class Rot13: Dialect {
         return Self.moved(utf8).withUnsafeBufferPointer { GFMDialect().render($0, for: region, in: document) }
     }
 
+    func count(_ utf8: UnsafeBufferPointer<UInt8>, isFromTop: Bool) -> TextCount { GFMDialect().count(utf8, isFromTop: isFromTop) }
+
     private static func moved(_ utf8: UnsafeBufferPointer<UInt8>) -> [UInt8] {
         utf8.map { byte in
             switch byte {
