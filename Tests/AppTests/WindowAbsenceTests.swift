@@ -204,6 +204,31 @@ import WebKit
         #expect(try await h.js("return document.querySelector('h1').textContent") as? String == "New")
     }
 
+    @Test func aFolderWindowGoesOnWithAnotherFile() async throws {
+        let f = try await FolderHarness(["a.md": "# A", "b.md": "# B", "c.md": "# C", "d.md": "# D"])
+        defer { f.close() }
+        await f.show("a.md")
+        f.controller.preview?.keepRenderingWhenHidden()
+        try await f.settle()
+        await f.show("b.md", inNewTab: true)
+        try await f.until("freed") { f.controller.isPreviewFreed }
+        await f.show("c.md")
+        let preview = try #require(f.controller.preview), window = try #require(f.controller.window)
+        #expect(f.shown == "c.md" && f.controller.isPreviewFreed && preview.alphaValue == 0)
+        #expect(preview.value(forKey: "_webProcessIdentifier") as? pid_t ?? 0 == 0)
+
+        window.tabGroup?.selectedWindow = window
+        #expect(!f.controller.isPreviewFreed)
+        preview.keepRenderingWhenHidden()
+        try await f.settle()
+        #expect(f.controller.preview === preview && preview.alphaValue == 1)
+        #expect(try await preview.call("return document.querySelector('main').textContent.trim()") as? String == "C")
+
+        // Links in the new preview open in the folder too.
+        preview.onOpenDocument(f.url.appending(path: "d.md"), nil)
+        try await f.until("a third tab of the folder") { WindowFolder.windows(of: f.folder.folder).count == 3 }
+    }
+
     @Test func theEditorLayoutLoadsNothingUntilThePreviewIsShown() async throws {
         let h = try await Harness("# Text")
         defer { h.close() }
