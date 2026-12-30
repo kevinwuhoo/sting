@@ -10,6 +10,7 @@ description: Sting's menu shortcuts, and the keys that help while you type.
 | New | ⌘N |
 | Open | ⌘O |
 | Quick Open | ⇧⌘O |
+| Quick Open, in a window with a folder and no text selected | ⌘K |
 | Close | ⌘W |
 | Save | ⌘S |
 | Duplicate | ⇧⌘S |
@@ -46,7 +47,7 @@ The Find shortcuts work in the pane you're in, the source or the preview. In the
 | Italic | ⌘I |
 | Inline Code | ⌥⌘C |
 | Strikethrough | ⌥⌘X |
-| Link | ⌘K |
+| Link. In a window with a folder, only with text selected. | ⌘K |
 | Heading 1 | ⌥⌘1 |
 | Heading 2 | ⌥⌘2 |
 | Heading 3 | ⌥⌘3 |

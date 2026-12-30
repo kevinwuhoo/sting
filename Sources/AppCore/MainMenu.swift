@@ -111,7 +111,7 @@ import SourceEditing
             callouts,
             format("Code Block", .codeBlock, "c", [.command, .option, .shift]),
             table,
-        ])
+        ]).delegate = LinkShortcut.shared
 
         // So that Command-+ works without Shift.
         let plus = item("Make Text Bigger", #selector(DocumentWindowController.makeTextBigger(_:)), "=")

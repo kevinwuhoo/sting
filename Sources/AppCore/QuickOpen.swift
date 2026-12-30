@@ -146,8 +146,10 @@ final class QuickOpen: NSPanel, NSSearchFieldDelegate, NSTableViewDataSource, NS
         return true
     }
 
-    /// Command-Return, which the field does not hear of.
+    /// Command-Return, which the field does not hear of. And Command-K puts the panel away again; the menu's Link would
+    /// change the text in the window behind.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if folder != nil, event.isCommandK { close(); return true }
         guard event.modifierFlags.contains(.command), event.charactersIgnoringModifiers == "\r" else { return super.performKeyEquivalent(with: event) }
         open(list.selectedRow, inNewTab: true)
         return true

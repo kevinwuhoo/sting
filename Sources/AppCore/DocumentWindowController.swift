@@ -73,8 +73,8 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         editorItem = item(editor)
         previewItem = item(previewPane)
 
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
+        let window = DocumentWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
+                                    styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
         window.depthLimit = .twentyfourBitRGB // plenty for text; the default takes twice the memory on wide-colour displays
         super.init(window: window)
 

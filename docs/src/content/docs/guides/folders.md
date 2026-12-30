@@ -54,9 +54,11 @@ To move a file to another folder, use Finder or **File > Move To…**.
 
 ## Quick Open
 
-Press **⇧⌘O**, or choose **File > Quick Open…**, and type a few letters of a file's name. They don't have to be next to each other: `gdset` finds `guides/settings.mdx`. Names that match come before folders that do. Press **Return** to show the file or **⌘Return** to open it in a new tab.
+Press **⌘K** or **⇧⌘O**, or choose **File > Quick Open…**, and type a few letters of a file's name. They don't have to be next to each other: `gdset` finds `guides/settings.mdx`. Names that match come before folders that do. Press **Return** to show the file or **⌘Return** to open it in a new tab.
 
-In a window without a folder, Quick Open lists your recent documents.
+**⌘K** opens Quick Open when no text is selected. With text selected in the source, it [makes a link](/guides/formatting/#links), as in every window. To add an empty link, or to link the word the cursor is in without selecting it, choose **Format > Link**.
+
+In a window without a folder, Quick Open lists your recent documents and **⌘K** is only for links.
 
 ## Find in Folder
 
