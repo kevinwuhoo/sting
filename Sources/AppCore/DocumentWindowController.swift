@@ -44,6 +44,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     private(set) var layout: Layout {
         didSet {
+            hideLockNotice() // its pane may go
             let needsPreview = isFilled && layout != .editor && preview == nil
             if needsPreview, editor.lineInView > 0 { editor.scroll(toSyncLine: editor.lineInView) } // holds the line, so that the preview opens there
             noteEditorShare()
@@ -103,11 +104,12 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         editor.documentUndoManager = undoManager
         editor.load(text)
         if layout != .preview { window.initialFirstResponder = editor.textView }
-        editor.textView.onEscape = { [weak self] in self?.closeZoom() == true }
+        editor.textView.onEscape = { [weak self] in self?.closeZoom() == true || self?.hideLockNotice() == true }
         editor.onEdit = { [weak self] in
             self?.pipeline?.textChanged(byUser: $0)
             if self?.layout == .editor { self?.updateOutline(afterPause: true) }
         }
+        editor.onRefusedEdit = { [weak self] in self?.showLockNotice(inPreview: $0) }
     }
 
     /// Starting WebKit and laying out the toolbar's control each take tens of milliseconds, so draw the text first.
@@ -191,6 +193,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     func stop() {
         isStopped = true
+        hideLockNotice()
         editor.stopGliding()
         pipeline?.isActive = false
         previewPane.stopFinding()
@@ -436,6 +439,8 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             editor.isLocked = isLocked
             (editor.documentUndoManager as? LockableUndoManager)?.isLocked = isLocked
             showLock()
+            lockedShortcuts = isLocked ? LockedShortcuts(for: editor) : nil
+            hideLockNotice()
             onLock(isLocked)
         }
     }
@@ -443,12 +448,54 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     @objc func toggleLock(_ sender: Any?) { isLocked.toggle() }
 
-    /// A button in the toolbar, there only while the document is locked.
+    /// A button beside the window's title, there only while the document is locked.
     private func showLock() {
-        guard let toolbar = window?.toolbar, let layout = toolbar.items.firstIndex(where: { $0.itemIdentifier == Self.layoutItem }) else { return } // not filled yet
+        guard let toolbar = window?.toolbar, let outline = toolbar.items.firstIndex(where: { $0.itemIdentifier == Self.outlineButton }) else { return } // not filled yet
         let shown = toolbar.items.firstIndex { $0.itemIdentifier == Self.lockButton }
-        if isLocked, shown == nil { toolbar.insertItem(withItemIdentifier: Self.lockButton, at: layout) }
+        if isLocked, shown == nil { toolbar.insertItem(withItemIdentifier: Self.lockButton, at: outline + 1) }
         if !isLocked, let shown { toolbar.removeItem(at: shown) }
+    }
+
+    private(set) var lockedShortcuts: LockedShortcuts?
+
+    private(set) var lockNotice: LockNotice?
+    private var hidingLockNotice: Task<Void, Never>?
+    // Tests replace these.
+    var lockNoticeTime = Duration.seconds(5)
+    lazy var isPointerOnLockNotice: () -> Bool = { [weak self] in
+        guard let self, let window, let lockNotice, let room = lockNotice.superview else { return false }
+        return lockNotice.frame.contains(room.convert(window.mouseLocationOutsideOfEventStream, from: nil))
+    }
+
+    /// After an attempt to change the locked text. While the user goes on trying, the same notice stays.
+    private func showLockNotice(inPreview: Bool) {
+        guard isLocked, !isStopped, let window, let room = window.contentView else { return }
+        let pane = inPreview ? previewPane : editor
+        if lockNotice?.pane !== pane {
+            hideLockNotice()
+            let notice = LockNotice(over: pane) { [weak self] in self?.isLocked = false }
+            lockNotice = notice
+            editor.textView.lockOverlay?.notice = notice
+            notice.place(in: room)
+            NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [.announcement: LockNotice.message])
+        }
+        hidingLockNotice?.cancel()
+        hidingLockNotice = Task { [weak self, lockNoticeTime] in
+            repeat {
+                guard (try? await Task.sleep(for: lockNoticeTime)) != nil else { return }
+            } while self?.isPointerOnLockNotice() == true // about to click it
+            self?.hideLockNotice()
+        }
+    }
+
+    /// False if there was none.
+    @discardableResult private func hideLockNotice() -> Bool {
+        guard let notice = lockNotice else { return false }
+        hidingLockNotice?.cancel()
+        hidingLockNotice = nil
+        lockNotice = nil
+        notice.removeFromSuperview()
+        return true
     }
 
     // MARK: Toolbar
@@ -471,7 +518,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     }
 
     public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [] }
-    public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.outlineButton, .flexibleSpace, Self.lockButton, Self.layoutItem] }
+    public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.outlineButton, Self.lockButton, .flexibleSpace, Self.layoutItem] }
     public func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
         let item = NSToolbarItem(itemIdentifier: id)
         if id == Self.outlineButton {
@@ -489,6 +536,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             item.toolTip = "Locked. Click to allow changes (⌃⌘L)"
             item.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "Locked")
             item.isBordered = true
+            item.isNavigational = true // goes before the window's title
             item.visibilityPriority = .high
             item.target = self
             item.action = #selector(toggleLock)

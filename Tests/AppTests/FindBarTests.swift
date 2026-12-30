@@ -291,6 +291,7 @@ import Testing
             func findBarHeightChanged() {}
             func searchChanged() {}
             func willFind() {}
+            func refuseEdit() {}
             func selectFirst(_ rules: FindRules?) async {}
             func selectNext(_ rules: FindRules, backwards: Bool) async {}
             func shareSelection() {}

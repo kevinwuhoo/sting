@@ -42,6 +42,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
                 textView.inputContext?.discardMarkedText()
             }
             textView.isEditable = !isLocked
+            textView.lockOverlay = isLocked ? LockOverlay(over: textView) : nil
             textView.hideBar()
             textView.closeInsertMenu()
             textView.tableButtonsOverlay.hide()
@@ -49,6 +50,10 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
             findBar?.updateButtons()
         }
     }
+
+    /// The user tried to change the locked text, here or, with a click on a task, in the preview.
+    var onRefusedEdit: (_ inPreview: Bool) -> Void = { _ in }
+    func refuseEdit() { onRefusedEdit(false) }
 
     public init() {
         layoutManager.allowsNonContiguousLayout = true
@@ -178,6 +183,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
 
     /// Ticks or clears a task's box as one undo step, and moves nothing else. False if the box is not there.
     func toggleTask(_ task: RenderedDocument.TaskItem) -> Bool {
+        if isLocked { onRefusedEdit(true) }
         guard textView.isEditable, !isComposing, index.count > task.line else { return false }
         let start = index.start(of: task.line), length = index.contentEnd(of: task.line) - start
         let line = [UInt16](unsafeUninitializedCapacity: min(length, task.column + 4)) {
@@ -600,6 +606,13 @@ public final class SourceTextView: NSTextView {
     /// What floats over the text. They hear of events in this order, so the table bar already knows whether a menu is
     /// open. Keys and commands are offered in the opposite order, to the one in front first.
     private(set) lazy var overlays: [SourceOverlay] = [formatBarOverlay, insertMenuOverlay, tableBarOverlay, tableButtonsOverlay]
+    /// In front of the others, and there only while the document is locked.
+    var lockOverlay: LockOverlay? {
+        didSet {
+            overlays.removeAll { $0 === oldValue }
+            if let lockOverlay { overlays.append(lockOverlay) }
+        }
+    }
     // These have names because they make room for each other, and because commands use them.
     private(set) lazy var formatBarOverlay = FormatBarOverlay(over: self)
     private(set) lazy var insertMenuOverlay = InsertMenuOverlay(over: self)

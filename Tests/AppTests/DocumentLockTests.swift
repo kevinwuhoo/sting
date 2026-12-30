@@ -125,7 +125,8 @@ import Testing
                 await h.editor.savingImages?.value
                 #expect(!view.validateMenuItem(NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "")))
             }
-            #expect(view.registeredDraggedTypes.isEmpty)
+            let drag = Drag(board, over: view, at: 3)
+            #expect(view.draggingEntered(drag).isEmpty && view.draggingUpdated(drag).isEmpty)
             let files = try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))
             #expect(files == ["a.md"], "no image was saved")
         }
@@ -193,6 +194,7 @@ import Testing
         func isTicked() async throws -> Bool? { try await h.js("return document.querySelector('input').checked") as? Bool }
         h.controller.isLocked = true
         try await click()
+        try await h.until("the notice") { h.controller.lockNotice?.pane === h.controller.previewPane }
         #expect(try await isTicked() == false && h.editor.text == Self.text)
         h.controller.isLocked = false
         try await click()
@@ -232,6 +234,7 @@ import Testing
         #expect(!bar.replace.isEnabled && !bar.replaceAll.isEnabled)
         #expect(!h.editor.canPerformFind(item(.showReplaceInterface)) && h.editor.canPerformFind(item(.showFindInterface)))
         #expect(bar.control(bar.replacement, textView: NSTextView(), doCommandBy: #selector(NSResponder.insertNewline(_:)))) // Return in the field
+        #expect(h.controller.lockNotice?.pane === h.editor)
         for button in [bar.replace, bar.replaceAll] { button.sendAction(button.action, to: button.target) }
         await bar.finish()
         h.select(0, 3)
@@ -344,6 +347,128 @@ import Testing
         #expect(!h.editor.isComposing && h.editor.text == "かone\n")
     }
 
+    // MARK: The notice
+
+    private func key(_ characters: String, in h: Harness, _ modifiers: NSEvent.ModifierFlags = [], plain: String? = nil) -> NSEvent {
+        NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: h.controller.window!.windowNumber, context: nil,
+                         characters: characters, charactersIgnoringModifiers: plain ?? characters, isARepeat: false, keyCode: 0)!
+    }
+    /// Not performClick, which would end the test process.
+    private func click(_ button: NSButton) { button.sendAction(button.action, to: button.target) }
+
+    @Test func tryingToEditSaysThatItIsLocked() async throws {
+        let h = try await Harness(Self.text), view = h.editor.textView, window = h.controller.window!
+        defer { h.close() }
+        window.makeFirstResponder(view)
+        let saved = NSApp.mainMenu, delegate = AppDelegate()
+        NSApp.mainMenu = MainMenu.make(recents: delegate)
+        defer { NSApp.mainMenu = saved }
+        h.controller.isPointerOnLockNotice = { false }
+
+        h.type("x")
+        view.keyDown(with: key("y", in: h))
+        #expect(h.controller.lockNotice == nil && view.lockOverlay == nil && view.overlays.count == 4, "not without the lock")
+        h.controller.isLocked = true
+        #expect(h.controller.lockNotice == nil, "locking alone says nothing")
+        let text = h.editor.text
+
+        func says(_ expected: Bool, _ name: String, _ act: () -> Void) {
+            h.controller.changeLayout(nil) // the same one, which takes away the last notice
+            window.makeFirstResponder(view)
+            #expect(h.controller.lockNotice == nil)
+            act()
+            #expect((h.controller.lockNotice != nil) == expected, "\(name)")
+            #expect(h.editor.text == text && window.firstResponder === view, "\(name)")
+        }
+        for (name, characters) in [("a letter", "x"), ("a space", " "), ("Return", "\r"), ("Tab", "\t"), ("Delete", "\u{7F}"), ("か", "か")] {
+            says(true, name) { view.keyDown(with: key(characters, in: h)) }
+        }
+        says(true, "a dead key") { view.keyDown(with: key("", in: h, .option, plain: "e")) }
+        says(true, "Forward Delete") { view.doCommand(by: #selector(NSResponder.deleteForward(_:))) }
+        for (name, characters, modifiers) in [("undo", "z", NSEvent.ModifierFlags.command), ("cut", "x", .command), ("paste", "v", .command), ("bold", "b", .command),
+                                              ("heading", "1", [.command, .option]), ("replace", "f", [.command, .option]), ("move a line", "\u{F700}", [.command, .control])] {
+            says(true, name) { NSApp.sendEvent(key(characters, in: h, modifiers)) }
+        }
+        says(true, "a drag") { _ = view.draggingEntered(Drag(NSPasteboard.general, over: view, at: 3)) }
+
+        says(false, "arrows") { view.keyDown(with: key("\u{F701}", in: h, [.function, .numericPad])) }
+        says(false, "Escape") { view.keyDown(with: key("\u{1B}", in: h)) }
+        for (name, characters) in [("copy", "c"), ("find", "f"), ("select all", "a")] {
+            says(false, name) { NSApp.sendEvent(key(characters, in: h, .command)) }
+        }
+        says(false, "text on its way out") {
+            let drag = Drag(NSPasteboard.general, over: view, at: 3)
+            drag.draggingSource = view
+            _ = view.draggingEntered(drag)
+        }
+
+        // Pasting into the find field is no edit of the document.
+        let find = NSMenuItem()
+        find.tag = NSTextFinder.Action.showFindInterface.rawValue
+        view.performFindPanelAction(find)
+        window.makeFirstResponder(h.editor.findBar!.field)
+        #expect(window.firstResponder !== view)
+        _ = NSApp.mainMenu!.performKeyEquivalent(with: key("v", in: h, .command))
+        #expect(h.controller.lockNotice == nil)
+
+        h.controller.isLocked = false
+        #expect(view.overlays.count == 4)
+        window.makeFirstResponder(view)
+        view.keyDown(with: key("x", in: h))
+        #expect(h.controller.lockNotice == nil)
+    }
+
+    @Test func theNoticeStaysOnceAndUnlocks() async throws {
+        let h = try await Harness(Self.text), view = h.editor.textView, window = h.controller.window!
+        defer { h.close() }
+        window.makeFirstResponder(view)
+        h.controller.isLocked = true
+        view.keyDown(with: key("x", in: h))
+        let notice = try #require(h.controller.lockNotice), room = window.contentView!
+        for _ in 0..<5 { view.keyDown(with: key("x", in: h)) }
+        #expect(h.controller.lockNotice === notice && room.subviews.count { $0 is LockNotice } == 1)
+        for width: CGFloat in [1000, 520] {
+            window.setContentSize(NSSize(width: width, height: 500))
+            window.layoutIfNeeded()
+            #expect(window.contentView!.frame.width == width)
+            #expect(room.bounds.contains(notice.frame) && notice.frame.height > 20, "\(width) \(notice.frame)")
+            let pane = room.convert(h.editor.bounds, from: h.editor)
+            if width == 1000 { #expect(abs(notice.frame.midX - pane.midX) <= 1) }
+            let button = notice.unlockButton
+            #expect(room.hitTest(room.superview!.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), from: button)) === button)
+        }
+        if let path = ProcessInfo.processInfo.environment["STING_SHOTS"], let frame = room.superview, let image = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) {
+            window.setContentSize(NSSize(width: 1000, height: 500))
+            try await Task.sleep(for: .milliseconds(300))
+            frame.cacheDisplay(in: frame.bounds, to: image)
+            try image.representation(using: .png, properties: [:])!.write(to: URL(filePath: path + "/lock-notice.png"))
+        }
+        click(notice.unlockButton)
+        #expect(!h.controller.isLocked && h.controller.lockNotice == nil && notice.superview == nil && window.firstResponder === view)
+        h.type("x")
+        #expect(h.editor.text != Self.text)
+    }
+
+    @Test func theNoticeGoesAwayByItself() async throws {
+        let h = try await Harness(Self.text), view = h.editor.textView
+        defer { h.close() }
+        h.controller.window!.makeFirstResponder(view)
+        h.controller.isLocked = true
+        h.controller.lockNoticeTime = .milliseconds(200)
+        var isPointerThere = true
+        h.controller.isPointerOnLockNotice = { isPointerThere }
+        view.keyDown(with: key("x", in: h))
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(h.controller.lockNotice != nil, "not under the pointer")
+        isPointerThere = false
+        try await h.until("the notice to go") { h.controller.lockNotice == nil }
+        #expect(h.controller.isLocked)
+        view.keyDown(with: key("x", in: h))
+        #expect(h.controller.lockNotice != nil, "it comes back")
+        view.keyDown(with: key("\u{1B}", in: h))
+        #expect(h.controller.lockNotice == nil, "Escape closes it")
+    }
+
     @Test func theMenuAndTheToolbarShowTheLock() async throws {
         let h = try await Harness("one\n"), delegate = AppDelegate()
         defer { h.close() }
@@ -358,7 +483,7 @@ import Testing
             #expect(h.controller.window!.firstResponder!.tryToPerform(item.action!, with: item) || h.controller.window!.windowController!.tryToPerform(item.action!, with: item))
             #expect(h.controller.validateMenuItem(item) && item.state == .on && h.controller.isLocked)
             let button = try #require(lockItem(h))
-            #expect(button.image?.accessibilityDescription == "Locked")
+            #expect(button.image?.accessibilityDescription == "Locked" && button.isNavigational, "beside the title")
             _ = (button.target as! NSObject).perform(button.action!, with: button)
             #expect(h.controller.validateMenuItem(item) && item.state == .off && !h.controller.isLocked && lockItem(h) == nil)
         }

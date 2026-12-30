@@ -9,6 +9,8 @@ import PreviewCore
     var canReplace: Bool { get }
     /// Whether the document is locked, so that nothing can be replaced for now.
     var isLocked: Bool { get }
+    /// The user tried to replace something all the same.
+    func refuseEdit()
     /// Whether the pane itself draws one.
     var drawsLineBelowFindBar: Bool { get }
     var canFind: Bool { get }
@@ -309,7 +311,8 @@ final class FindBar: NSView, NSSearchFieldDelegate {
     }
 
     private func replace(_ act: @escaping @MainActor (FindBar, FindHost, FindRules) async -> Void) {
-        guard let rules, host?.isLocked == false else { return }
+        guard let rules else { return }
+        if host?.isLocked == true { host?.refuseEdit(); return }
         host?.willFind()
         replacing = Task { [weak self, searching, replacing] in
             await searching?.value

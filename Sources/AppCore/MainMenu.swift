@@ -4,7 +4,7 @@ import SourceEditing
 @MainActor enum MainMenu {
     static func make(recents: any NSMenuDelegate, updater: Updater? = nil) -> NSMenu {
         let name = "Sting"
-        let main = NSMenu()
+        let main = MenuBar()
 
         let updates = updater == nil ? [] : [
             item("Check for Updates…", #selector(Updater.checkForUpdates(_:))),

@@ -80,6 +80,7 @@ final class PreviewPane: NSView, NSMenuItemValidation, FindHost {
     }
 
     func searchChanged() {}
+    func refuseEdit() {}
     func willFind() {
         preview?.closeZoom()
         preview?.onUserInput()
