@@ -47,7 +47,7 @@ Control-click a file or folder in the list, or the empty space below:
 
 - **New File** and **New Folder** create one there and let you type its name.
 - **Rename…** changes the name. If you leave out the ending, such as `.md`, a file keeps the one it had. An open document stays open under its new name.
-- **Move to Trash** saves and closes the file if it's open, then moves it to the Trash. With the keyboard, press **⌘Delete** in the list. To get a file back, use **Put Back** in the Trash.
+- **Move to Trash** saves and closes the file if it's open, then moves it to the Trash. With the keyboard, press **⌘Delete** in the list. To get a file back, use **Put Back** in the Trash. The folders you have open in the list stay open.
 - **Reveal in Finder** shows where it is on your Mac.
 
 To move a file to another folder, use Finder or **File > Move To…**.

@@ -79,9 +79,14 @@ final class FileSidebar: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
         if node === folder.root { list.reloadData() } else if list.row(forItem: node) >= 0 { list.reloadItem(node, reloadChildren: true) } else { return }
         // Rows that are new objects, such as a file that was replaced by a folder, are found by path.
         if let selected, selectedNode?.path != selected { select(path: selected) }
-        contentView.scroll(to: place)
-        reflectScrolledClipView(contentView)
+        scroll(to: place)
         showNote()
+    }
+
+    /// As far as the list goes, which may have become shorter.
+    func scroll(to place: NSPoint) {
+        contentView.scroll(to: contentView.constrainBoundsRect(NSRect(origin: place, size: contentView.bounds.size)).origin)
+        reflectScrolledClipView(contentView)
     }
 
     private func showNote() {
@@ -124,7 +129,17 @@ final class FileSidebar: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
     func node(atRow row: Int) -> Node? { row < 0 ? nil : list.item(atRow: row) as? Node }
     var selectedNode: Node? { node(atRow: list.selectedRow) }
 
-    private func select(path: String?) {
+    /// What to select once this node is gone, if it or something in it is selected now: the row that takes its place, or
+    /// else the one above.
+    func pathAfterRemoving(_ node: Node) -> String? {
+        guard let selected = selectedNode?.path, selected == node.path || selected.hasPrefix(node.path + "/") else { return nil }
+        let row = list.row(forItem: node)
+        guard row >= 0 else { return nil }
+        let below = (row + 1..<max(list.numberOfRows, row + 1)).first { list.level(forRow: $0) <= list.level(forRow: row) }
+        return [below, row - 1].lazy.compactMap { $0.flatMap(self.node(atRow:)) }.first { !$0.isNote }?.path
+    }
+
+    func select(path: String?) {
         let row = path.flatMap { path in (0..<list.numberOfRows).first { node(atRow: $0)?.path == path } }
         if let row { list.selectRowIndexes([row], byExtendingSelection: false) } else { list.deselectAll(nil) }
     }

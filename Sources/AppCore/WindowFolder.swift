@@ -237,12 +237,15 @@ import AppKit
         let old = folder.url(of: node.path), parent = node.parent ?? folder.root
         do {
             let name = try FileOperations.name(typed, for: node.name, isFolder: node.isFolder)
-            let open = files.openFolders.filter { $0 == node.path || $0.hasPrefix(node.path + "/") }
+            // In every tab, because a folder with a new name is a new row.
+            let lists = Self.windows(of: folder).compactMap(\.openFolder?.files).map { files in
+                (files, open: files.openFolders.filter { $0 == node.path || $0.hasPrefix(node.path + "/") })
+            }
             let new = try await FileOperations.rename(old, to: name)
             MarkdownDocument.follow(from: old, to: new)
             await folder.load(parent)
             guard let path = folder.path(of: new) else { return new }
-            await files.openFolders(open.map { path + $0.dropFirst(node.path.count) })
+            for (files, open) in lists { await files.openFolders(open.map { path + $0.dropFirst(node.path.count) }) }
             await files.reveal(path)
             return new
         } catch {
@@ -252,20 +255,31 @@ import AppKit
     }
 
     /// Saves and closes the documents first, so that what goes to the Trash is the newest text. The folder's last window
-    /// stays, with an empty document.
+    /// stays, with an empty document. If the tab closes instead, the one that comes forward shows the list as it was here.
     func moveToTrash(_ node: Folder.Node) async {
         let url = folder.url(of: node.path), parent = node.parent ?? folder.root, shown = document?.fileURL
         let documents = MarkdownDocument.opened(at: url)
         for document in documents where !(await document.saveToLeave()) { return report(FileOperations.Failure.unsaved(document.displayName)) }
         if let document = documents.first(where: { !$0.canLeave }) { return report(FileOperations.Failure.unsaved(document.displayName)) } // edited since
+        let next = files.pathAfterRemoving(node), open = files.openFolders, place = files.contentView.bounds.origin
         for document in documents { Self.close(document) }
+        var files = files
+        let windows = Self.windows(of: folder)
+        if !windows.contains(where: { $0 === controller }), let front = windows.first(where: { $0.window?.tabGroup?.selectedWindow === $0.window }) ?? windows.first,
+           let list = front.openFolder?.files {
+            files = list
+            await files.openFolders(open)
+            files.scroll(to: place)
+        }
         do {
             try await FileOperations.moveToTrash(url)
         } catch {
             report(error)
             if let shown, document?.fileURL == nil { show(shown) }
+            return await folder.load(parent)
         }
         await folder.load(parent)
+        if let next { files.select(path: next) }
     }
 
     private static func close(_ document: MarkdownDocument) {

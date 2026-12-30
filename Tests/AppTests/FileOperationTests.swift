@@ -152,4 +152,106 @@ import Testing
         f.files.list.keyDown(with: key("\u{1b}"))
         #expect(f.controller.window?.firstResponder === f.controller.editor.textView)
     }
+
+    private static let tree = ["a/in/x.md": "x", "a/in/y.md": "y", "a/k.md": "k", "a/l.md": "l", "b/c/z.md": "z", "b/only.md": "o", "r.md": "r", "s.md": "s"]
+    private static let allOpen = ["a", "a/in", "b", "b/c"]
+
+    @Test func foldersStayOpenWhenFilesGo() async throws {
+        let f = try await FolderHarness(Self.tree)
+        defer { f.close() }
+        await f.files.openFolders(Self.allOpen)
+        await f.show("a/k.md")
+        try await f.until("the selection") { f.files.selectedNode?.path == "a/k.md" }
+
+        // The file in the window goes, and the row below takes its place.
+        await f.folder.moveToTrash(try await f.node("a/k.md"))
+        #expect(f.files.openFolders == Self.allOpen && f.files.selectedNode?.path == "a/l.md" && f.document?.fileURL == nil)
+        // The last one in its folder.
+        await f.folder.moveToTrash(try await f.node("a/l.md"))
+        #expect(f.files.openFolders == Self.allOpen && f.files.selectedNode?.path == "b")
+        // Another than the selected one, which leaves its folder empty.
+        await f.folder.moveToTrash(try await f.node("b/c/z.md"))
+        #expect(f.files.openFolders == Self.allOpen && f.files.selectedNode?.path == "b")
+        // A folder with the file in the window.
+        await f.show("a/in/y.md")
+        try await f.until("the selection") { f.files.selectedNode?.path == "a/in/y.md" }
+        await f.folder.moveToTrash(try await f.node("a/in"))
+        #expect(f.files.openFolders == ["a", "b", "b/c"] && f.files.selectedNode?.path == "b")
+        // The last row of all.
+        await f.show("s.md")
+        try await f.until("the selection") { f.files.selectedNode?.path == "s.md" }
+        await f.folder.moveToTrash(try await f.node("s.md"))
+        #expect(f.files.openFolders == ["a", "b", "b/c"] && f.files.selectedNode?.path == "r.md")
+        try await Task.sleep(for: .milliseconds(500)) // the watcher has reported all of it by now
+        #expect(f.rows == ["a", "b", " c", " only.md", "r.md"] && f.files.openFolders == ["a", "b", "b/c"] && f.files.selectedNode?.path == "r.md")
+        #expect(f.errors.isEmpty)
+    }
+
+    /// Every tab has a list of its own, and closing one brings another forward.
+    @Test func theNextTabShowsTheSameFolders() async throws {
+        var tree = Self.tree
+        for i in 100..<200 { tree["a/m\(i).md"] = "" }
+        let f = try await FolderHarness(tree)
+        defer { f.close() }
+        await f.show("r.md")
+        await f.show("a/k.md", inNewTab: true)
+        let tab = try #require(MarkdownDocument.opened(at: f.url.appending(path: "a/k.md")).first?.windowController?.openFolder)
+        await tab.files.openFolders(Self.allOpen)
+        #expect(f.files.openFolders.isEmpty)
+        tab.files.scroll(to: NSPoint(x: 0, y: 900))
+        await tab.moveToTrash(try await f.node("a/k.md"))
+        #expect(WindowFolder.windows(of: f.folder.folder).count == 1 && f.files.openFolders == Self.allOpen)
+        #expect(f.files.contentView.bounds.minY == 900)
+        try await f.until("the file in the window") { f.files.selectedNode != nil && f.shown == "r.md" }
+    }
+
+    @Test func theListStaysWhereItIs() async throws {
+        var tree = Self.tree
+        for i in 100..<200 { tree["m/\(i).md"] = "" }
+        let f = try await FolderHarness(tree)
+        defer { f.close() }
+        let open = Self.allOpen + ["m"]
+        await f.files.openFolders(open)
+        try await f.until("the rows") { f.rows.contains(" 199.md") }
+        f.files.scroll(to: NSPoint(x: 0, y: 900))
+        let place = f.files.contentView.bounds.origin
+        #expect(place.y == 900)
+        await f.folder.moveToTrash(try await f.node("m/140.md"))
+        #expect(f.files.contentView.bounds.origin == place && f.files.openFolders == open)
+        await f.folder.moveToTrash(try await f.node("r.md"))
+        #expect(f.files.contentView.bounds.origin == place && f.files.openFolders == open)
+        // By another program.
+        try FileManager.default.removeItem(at: f.url.appending(path: "m/141.md"))
+        try f.write("t.md", "")
+        try await f.until("the changes") { !f.rows.contains(" 141.md") && f.rows.contains("t.md") }
+        #expect(f.files.contentView.bounds.origin == place && f.files.openFolders == open)
+    }
+
+    @Test func foldersStayOpenWhenFilesComeAndChange() async throws {
+        let f = try await FolderHarness(Self.tree)
+        defer { f.close() }
+        await f.files.openFolders(Self.allOpen)
+        await f.show("r.md", inNewTab: true)
+        let tab = try #require(MarkdownDocument.opened(at: f.url.appending(path: "r.md")).first?.windowController?.openFolder)
+        try await f.until("the same folders") { tab.files.openFolders == Self.allOpen }
+
+        #expect(await f.folder.rename(try await f.node("a/k.md"), to: "z.md") != nil)
+        #expect(f.files.openFolders == Self.allOpen)
+        #expect(await f.folder.rename(try await f.node("a"), to: "d") != nil)
+        let renamed = ["b", "b/c", "d", "d/in"]
+        #expect(f.files.openFolders == renamed && tab.files.openFolders == renamed)
+        for isFolder in [false, true] {
+            await f.folder.create(isFolder: isFolder, near: try await f.node("d/in/x.md"))
+            (f.controller.window?.firstResponder as? NSTextView)?.doCommand(by: #selector(NSResponder.cancelOperation))
+            #expect(f.files.openFolders == renamed && tab.files.openFolders == renamed)
+        }
+
+        // By another program.
+        try f.write("b/c/new.md", "")
+        try f.write("new.md", "")
+        try FileManager.default.removeItem(at: f.url.appending(path: "d/in/x.md"))
+        try await f.until("the changes") { f.rows.contains("  new.md") && f.rows.contains("new.md") && !f.rows.contains("  x.md") }
+        #expect(f.files.openFolders == renamed && tab.files.openFolders == renamed)
+        #expect(f.errors.isEmpty)
+    }
 }
