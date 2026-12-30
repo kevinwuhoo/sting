@@ -126,6 +126,7 @@ import SourceEditing
             item("Line Numbers", #selector(DocumentWindowController.toggleLineNumbers(_:))),
             item("Sync Scrolling", #selector(DocumentWindowController.toggleSyncScrolling(_:))),
             item("Load Remote Images", #selector(DocumentWindowController.toggleRemoteImages(_:))),
+            item("Word Count", #selector(DocumentWindowController.toggleWordCount(_:))),
             .separator(),
             item("Actual Size", #selector(DocumentWindowController.makeTextActualSize(_:)), "0"),
             item("Make Text Bigger", #selector(DocumentWindowController.makeTextBigger(_:)), "+"),

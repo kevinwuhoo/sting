@@ -70,6 +70,23 @@ What belongs together moves together:
 
 Other lines go past a list, table, quote or code block in one step, so they never end up inside it. If needed, Sting adds an empty line to keep them apart. Frontmatter never moves. When the lines can't go any further, the commands are dimmed.
 
+## Count words
+
+Choose **View > Word Count** to see how long your text is. The number of words, the reading time and the number of characters appear below the file's name at the top of the window. The count is off at first. Turning it on or off applies to every window, and Sting remembers it.
+
+The numbers follow when you pause typing. Select text in the source to count only that part.
+
+Sting counts what people read:
+
+- **Counted:** text, headings, lists, tables, quotes, footnotes, code within a sentence, and the text between HTML tags.
+- **Not counted:** Markdown's marks, link addresses, HTML tags, frontmatter, code blocks, formulas, diagrams, and images with their descriptions. An address that is shown as text counts as one word.
+
+A word is anything between spaces that has a letter or digit in it, so `well-known` is one word. Chinese, Japanese, Thai and other languages without spaces are split with a dictionary. An emoji is one character and no word. Spaces are characters too, but line breaks aren't.
+
+The reading time assumes 240 words a minute. Reading aloud takes longer.
+
+A selection is read by itself, without the text around it. So if you select a few lines inside a code block, their words are counted.
+
 ## Find and replace
 
 Press **⌘F** to find text in the pane you're working in: the source or the preview. If you only see the preview, it searches there. **⌘G** and **⇧⌘G** move between matches and start over at the other end; the arrows in the find bar do the same. To search for the selected text, press **⌘E**, then **⌘G**. **Escape** closes the find bar.
