@@ -70,6 +70,7 @@ What the app does for its users is in the [user guide](https://sting.kevinformat
 - **TextKit 1, not 2.** TextKit 2 estimates off-screen heights, which made scroll sync land on the wrong line.
 - **Task boxes in the preview can be clicked.** The parser notes where each box is in the source, under an attribute name that a document cannot guess, so raw HTML cannot pass for a task. A click changes one character, and only if the page shows the current text and the box is still there. The page ticks the box itself, so nothing is rendered or replaced.
 - **Documents are untrusted.** Scripts never run in the preview, and remote images stay off until you allow them, in the View menu or in the notice that says so. Local images work.
+- **Emoji names cost only their colons.** `EmojiNames.swift` adds them to cmark, which calls it at each colon in text and never for code, tags or addresses. The names are one sorted constant string, searched in place, so nothing is built or loaded. `scripts/emoji-names.py` makes it from GitHub's own list and says where that comes from.
 - **Diagrams and formulas are drawn elsewhere.** `Drawings.swift` runs Mermaid and Temml in a hidden web view, made when a document first needs one, without network access and with a time limit. The preview gets diagrams as images and formulas as MathML, a moment after the text. `MathSyntax.swift` finds the formulas while cmark parses, before it can read `_` or `*` in them as Markdown.
 - **An exported page has to be safe by itself.** A browser runs scripts and filters nothing, so File > Export as HTML writes only elements, attributes and addresses that are on a list. WebKit parses the text in a page that is never shown, and `HTMLExport.swift` explains why the result stays safe however a browser reads it. The page's styles are the preview's, without those for scrolling. Local images go into the file; nothing is downloaded.
 - **Files reopen where they were left.** Closing a file or quitting stores its path, line numbers and a hash of those lines, never text, for the last 100 files. The source is scrolled before the window is first drawn, and the preview stays hidden until it is at the same line, so for such a file it does without the early first screen. AppKit's own window restoration would put back stale offsets, so the source pane ignores it.
@@ -143,7 +144,6 @@ The guide lists only the limits that people are likely to meet. This is the long
 - Typing help misses a quote on its list marker's line, and one indented four or more spaces inside a list. `/` opens no menu there, and Return can start a list item instead of continuing the quote. Table tools fail after two list markers for the same reason. The cause is `LineHead`, which all typing help depends on.
 - Formulas have no chemistry (`\ce`), and do not share the commands they define. Sharing would make each drawing depend on the ones before it.
 - Only image files can be dropped on the source. Apps that drag an image itself give an address or a promise of a file, which may need a download. Reading the image data where there is any would also need a mark for where it will go, because `NSTextView` shows none for it.
-- Emoji names such as `:smile:` stay as text. GitHub draws them, but they are not in the GFM specification.
 
 **Hard**
 
@@ -163,4 +163,4 @@ The guide lists only the limits that people are likely to meet. This is the long
 
 ## License
 
-Sting is under the [MIT license](LICENSE). The copies of Mermaid and Temml in `Sources/PreviewCore/Resources/Drawing` keep their own licenses, which are in the same folder. swift-cmark keeps its own too, in the `COPYING` file of its repository; `scripts/build-app.sh` puts a copy into the app. A released app contains Sparkle's license in the same way.
+Sting is under the [MIT license](LICENSE). The copies of Mermaid and Temml in `Sources/PreviewCore/Resources/Drawing` keep their own licenses, which are in the same folder. swift-cmark keeps its own too, in the `COPYING` file of its repository; `scripts/build-app.sh` puts a copy into the app. The emoji names come from [gemoji](https://github.com/github/gemoji), whose license is in `Resources/gemoji-LICENSE.txt` and in the app. A released app contains Sparkle's license in the same way.
