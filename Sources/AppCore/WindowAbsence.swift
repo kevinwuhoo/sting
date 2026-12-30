@@ -6,8 +6,12 @@ import AppKit
 /// A window that merely cannot be seen is not away: behind a locked screen or another app that is true of the one in
 /// front too, and the user expects to find that as it was.
 @MainActor final class WindowAbsence: NSObject {
-    /// Long enough that going back and forth between documents does not count. Tests use less.
-    static var limit = Duration.seconds(600)
+    /// Long enough that going back and forth between documents does not count. Tests use less, and so can someone who
+    /// wants to see it happen: start the app with `-PutAwayAfterSeconds 30`.
+    static var limit: Duration = {
+        let seconds = UserDefaults.standard.double(forKey: "PutAwayAfterSeconds")
+        return .seconds(seconds > 0 ? seconds : 600)
+    }()
 
     private weak var window: NSWindow?
     private let onLongAbsence: () -> Bool
