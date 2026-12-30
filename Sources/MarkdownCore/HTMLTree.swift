@@ -3,12 +3,12 @@ import Foundation
 
 /// HTML from the clipboard, read as inert data: nothing runs and nothing is loaded. It knows as much of HTML's rules
 /// as browsers and office apps need when they copy.
-final class HTMLNode {
+package final class HTMLNode {
     /// Lowercase, and empty for text.
-    let name: String
-    let attributes: [String: String]
-    let text: String
-    private(set) var children: [HTMLNode] = []
+    package let name: String
+    package let attributes: [String: String]
+    package let text: String
+    package private(set) var children: [HTMLNode] = []
     /// The `style` attribute, in lowercase.
     private(set) lazy var css: [String: String] = Self.declarations(attributes["style"])
 
@@ -54,7 +54,7 @@ final class HTMLNode {
     private static let tableParts: Set<String> = ["table", "thead", "tbody", "tfoot", "tr", "td", "th", "body", "html"]
 
     /// Nil when elements are nested too deeply to be worth it.
-    static func parse(_ html: String) -> HTMLNode? {
+    package static func parse(_ html: String) -> HTMLNode? {
         var html = html
         return html.withUTF8(parse)
     }

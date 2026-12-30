@@ -15,4 +15,5 @@ description: Where Sting slows down or behaves unexpectedly.
 - **Hidden files in a folder:** the list leaves out hidden files, `node_modules`, `build` and `dist`. It doesn't read `.gitignore`. To open such a file, choose it in Finder.
 - **Wrapped list items:** an item that starts right after another list marker, such as `- - a`, lines up with the second marker.
 - **Pasting formatted text:** it works from apps that also copy a web page, as browsers and most office apps do. Others give plain text. Images in the text are kept only if they have a web address. An image copied on its own [is saved as a file](/guides/images-and-links/#paste-or-drop-an-image).
+- **Copy as Rich Text:** formulas are copied as their source, and code has no colors. In a very long document (several MB), apps that take only RTF get the Markdown instead.
 - **Dropping images:** only files from Finder can be dropped on the source, not images from a browser or another app.

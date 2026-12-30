@@ -60,6 +60,8 @@ import PreviewCore
     var allowsRemoteImages = false { didSet { if allowsRemoteImages != oldValue { reload() } } }
     /// False while the preview is hidden. Edits then cost nothing here.
     var isActive = true { didSet { pump() } }
+    /// The preview has yet to show the text as it is now, and is going to.
+    var isBehind: Bool { isActive && confirmedGeneration != generation }
     public var onShown: (Int) -> Void = { _ in }
     /// The page is about to be replaced, which loses its scroll position.
     var onReload: () -> Void = {}
@@ -256,6 +258,15 @@ import PreviewCore
         shown.toggle(task)
         didShow(generation)
         return true
+    }
+
+    /// The source of whole blocks. Nil if the page is behind the text, or their lines cannot be told.
+    func source(of part: PreviewView.Part) -> String? {
+        guard showsCurrentText(inBlocks: part.blockCount), !part.blocks.isEmpty, let editor, !editor.isComposing else { return nil }
+        let lines = part.blocks.map(shown.sourceLines(ofBlock:))
+        guard lines.allSatisfy({ !$0.isEmpty }) else { return nil } // footnotes, which may be anywhere
+        let start = editor.index.start(of: lines.first!.lowerBound), end = editor.index.start(of: lines.last!.upperBound)
+        return editor.text(in: NSRange(location: start, length: end - start)).trimmingCharacters(in: .newlines)
     }
 
     /// Where in the source a double-click was. Nil if the page is behind the text, or the place cannot be told.

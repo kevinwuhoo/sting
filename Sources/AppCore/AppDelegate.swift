@@ -10,6 +10,7 @@ final class DocumentController: NSDocumentController {
 
     // AppKit cannot save through a symbolic link, so open what it points to.
     override func openDocument(withContentsOf url: URL, display: Bool, completionHandler: @escaping (NSDocument?, Bool, (any Error)?) -> Void) {
+        if ToolRequests.take(url) { return completionHandler(nil, true, nil) }
         let url = url.resolvingSymlinksInPath()
         guard !isFolder(url) else { return openFolder(url, display: display, completionHandler) }
         super.openDocument(withContentsOf: url, display: display, completionHandler: completionHandler)
@@ -52,6 +53,7 @@ final class DocumentController: NSDocumentController {
 
     public func applicationWillFinishLaunching(_ notification: Notification) {
         _ = DocumentController() // the first one created becomes the shared controller
+        ToolRequests.listen()
         Appearance.apply()
         NSApp.mainMenu = MainMenu.make(recents: self, updater: Updater.shared)
     }
@@ -67,11 +69,15 @@ final class DocumentController: NSDocumentController {
     public func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
     public func applicationWillTerminate(_ notification: Notification) {
-        for case let document as MarkdownDocument in NSDocumentController.shared.documents { document.storePosition() }
+        for case let document as MarkdownDocument in NSDocumentController.shared.documents { document.storePosition(); document.releaseWaitingTools() }
     }
 
     @objc func showSettings(_ sender: Any?) { SettingsWindow.show() }
     @objc func quickOpen(_ sender: Any?) { QuickOpen.toggle(over: NSApp.mainWindow) }
+
+    // MARK: The `sting` command
+
+    @objc func installCommandLineTool(_ sender: Any?) { Task { await ToolInstaller.run() } }
 
     // MARK: Help
 

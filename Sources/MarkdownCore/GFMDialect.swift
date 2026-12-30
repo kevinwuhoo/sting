@@ -7,6 +7,8 @@ public struct GFMDialect: Dialect {
     /// Beyond this the preview is cut short, so that a small file that expands enormously
     /// (a table with thousands of columns, say) cannot exhaust the web process.
     var maxHTMLBytes = 40_000_000
+    /// Off only where the question is what the Markdown itself says.
+    var showsEmoji = true
     private static let cutShortNotice = "<p class=\"notice\">Preview cut short: this document is too large to display in full.</p>"
 
     public init() {}
@@ -65,17 +67,31 @@ public struct GFMDialect: Dialect {
         return BlockPatch(region: region, blocks: blocks, removedSlugs: removed.map(\.id), addedSlugs: part.added, outline: builder.outline, splice: splice)
     }
 
+    public func count(_ utf8: UnsafeBufferPointer<UInt8>, isFromTop: Bool) -> TextCount {
+        let body = isFromTop ? UnsafeBufferPointer(rebasing: utf8[Frontmatter(in: utf8).bytes...]) : utf8
+        return parse(body) { root, _, _ in Self.count(root) } ?? TextCount()
+    }
+
     private func build(_ body: UnsafeBufferPointer<UInt8>, firstLine: Int, budget: Int, part: Builder.Part? = nil) -> Builder? {
+        parse(body) { root, parser, mayHaveEmoji in
+            var builder = Builder(source: body, active: cmark_parser_get_syntax_extensions(parser), firstLine: firstLine, budget: budget, part: part)
+            builder.mayHaveEmoji = mayHaveEmoji
+            builder.build(root)
+            return builder
+        }
+    }
+
+    private func parse<R>(_ body: UnsafeBufferPointer<UInt8>, _ read: (Builder.Node, UnsafeMutablePointer<cmark_parser>, _ mayHaveEmoji: Bool) -> R) -> R? {
         guard let parser = cmark_parser_new(Self.options) else { return nil }
         defer { cmark_parser_free(parser) }
         for ext in Self.extensions { cmark_parser_attach_syntax_extension(parser, ext) }
         if !body.isEmpty, memchr(body.baseAddress!, 36, body.count) != nil { cmark_parser_attach_syntax_extension(parser, MathSyntax.cmarkExtension) }
+        let hasColon = showsEmoji && !body.isEmpty && memchr(body.baseAddress!, 58, body.count) != nil
+        if hasColon { cmark_parser_attach_syntax_extension(parser, EmojiNames.cmarkExtension) }
         body.withMemoryRebound(to: CChar.self) { cmark_parser_feed(parser, $0.baseAddress, $0.count) }
         guard let root = cmark_parser_finish(parser) else { return nil }
         defer { cmark_node_free(root) }
-        var builder = Builder(source: body, active: cmark_parser_get_syntax_extensions(parser), firstLine: firstLine, budget: budget, part: part)
-        builder.build(root)
-        return builder
+        return read(root, parser, hasColon)
     }
 
     /// Counts lines, and finds those with "]:", without which nothing can be a link or footnote definition.
@@ -94,6 +110,50 @@ public struct GFMDialect: Dialect {
         var n = 0
         for b in bytes where b == 10 { n &+= 1 }
         return n
+    }
+
+    // MARK: - Counting
+
+    /// Counts what a reader reads. Marks, addresses and link definitions are not in the tree's text to begin with. Code
+    /// blocks, formulas, diagrams and pictures with their descriptions are left out: nobody reads them as prose, and
+    /// people who write to a length mean their prose. Code within a sentence is part of it.
+    private static func count(_ root: Builder.Node) -> TextCount {
+        guard let iterator = cmark_iter_new(root) else { return TextCount() }
+        defer { cmark_iter_free(iterator) }
+        var counter = TextCounter()
+        /// The text that holds a mark which cmark has left in, and the mark's length.
+        var mark: (node: Builder.Node, length: Int)?
+        while true {
+            let event = cmark_iter_next(iterator)
+            guard event != CMARK_EVENT_DONE, let node = cmark_iter_get_node(iterator) else { break }
+            guard event == CMARK_EVENT_ENTER else { continue }
+            let type = cmark_node_get_type(node)
+            switch type {
+            case CMARK_NODE_TEXT, CMARK_NODE_CODE:
+                guard let s = cmark_node_get_literal(node) else { continue }
+                let skipped = mark?.node == node ? mark!.length : 0, length = strlen(s) - skipped
+                (s + skipped).withMemoryRebound(to: UInt8.self, capacity: length) { counter.add(UnsafeBufferPointer(start: $0, count: length)) }
+            case CMARK_NODE_SOFTBREAK: counter.addSpace()
+            case CMARK_NODE_LINEBREAK: counter.addLineBreak()
+            case CMARK_NODE_HTML_INLINE:
+                if let s = cmark_node_get_literal(node), strncasecmp(s, "<br", 3) == 0 { counter.addLineBreak() }
+            case CMARK_NODE_IMAGE, CMARK_NODE_CUSTOM_INLINE: // the latter are formulas
+                cmark_iter_reset(iterator, node, CMARK_EVENT_EXIT)
+            case CMARK_NODE_HTML_BLOCK:
+                counter.endBlock()
+                if let s = cmark_node_get_literal(node) { counter.add(html: String(cString: s)) }
+            default:
+                guard type.rawValue & 0xC000 == 0x8000 else { continue } // a block, table cells included
+                counter.endBlock()
+                if type == CMARK_NODE_ITEM, Builder.startsWithBracket(node) {
+                    mark = (cmark_node_first_child(cmark_node_first_child(node)), 3)
+                } else if type == CMARK_NODE_BLOCK_QUOTE, cmark_node_parent(node) == root, let text = cmark_node_first_child(cmark_node_first_child(node)),
+                          cmark_node_get_type(text) == CMARK_NODE_TEXT, let s = cmark_node_get_literal(text), Alert.isMark(String(cString: s)) {
+                    mark = (text, strlen(s))
+                }
+            }
+        }
+        return counter.finish()
     }
 
     // MARK: - Tree to blocks
@@ -142,6 +202,7 @@ public struct GFMDialect: Dialect {
         var firstFootnoteLine = Int.max
         var truncated = false
         var hasTasks = false
+        var mayHaveEmoji = false
         /// Where a line of the source starts, to find the next one from there.
         private var place = (line: 0, start: 0)
 
@@ -236,6 +297,7 @@ public struct GFMDialect: Dialect {
 
         /// Replaces cmark's task boxes, which cannot be told from raw HTML, with ones that say where they are. Theirs
         /// also stand on a line of their own in a list with blank lines, and are ticked if "[x]" comes later in the line.
+        /// Also puts emoji in blocks of HTML, which can be in the same places.
         /// Looks only at lists and what can hold them, which takes far less time than rendering them.
         private mutating func addTaskBoxes(in top: Node, from start: Int) {
             func canHoldTasks(_ node: Node) -> Bool {
@@ -248,6 +310,7 @@ public struct GFMDialect: Dialect {
             while true {
                 let type = cmark_node_get_type(node)
                 if type == CMARK_NODE_ITEM, cmark_node_get_syntax_extension(node) != nil || Self.startsWithBracket(node) { addTaskBox(to: node, from: start) }
+                if type == CMARK_NODE_HTML_BLOCK, mayHaveEmoji { Self.addEmoji(toHTML: node) }
                 if canHoldTasks(node), let child = cmark_node_first_child(node) {
                     node = child
                     continue
@@ -260,9 +323,15 @@ public struct GFMDialect: Dialect {
             }
         }
 
+        private static func addEmoji(toHTML node: Node) {
+            guard let s = cmark_node_get_literal(node) else { return }
+            let html = UnsafeRawBufferPointer(start: s, count: strlen(s)).withMemoryRebound(to: UInt8.self, EmojiNames.replacing)
+            if let html { cmark_node_set_literal(node, html) }
+        }
+
         /// cmark sees no tasks in quotes or right after another list marker, where GitHub does, and leaves "[ ]" at the
         /// start of their text.
-        private static func startsWithBracket(_ item: Node) -> Bool {
+        static func startsWithBracket(_ item: Node) -> Bool {
             guard let paragraph = cmark_node_first_child(item), cmark_node_get_type(paragraph) == CMARK_NODE_PARAGRAPH,
                   let text = cmark_node_first_child(paragraph), cmark_node_get_type(text) == CMARK_NODE_TEXT, let s = cmark_node_get_literal(text) else { return false }
             return s[0] == 91 && s[1] != 0 && s[2] == 93 && (s[3] == 0 || s[3] == 32 || s[3] == 9)
@@ -352,7 +421,12 @@ public struct GFMDialect: Dialect {
                 if type == CMARK_NODE_IMAGE { imageDepth += event == CMARK_EVENT_ENTER ? 1 : -1 }
                 guard event == CMARK_EVENT_ENTER else { continue }
                 if type == CMARK_NODE_TEXT || type == CMARK_NODE_CODE, let s = cmark_node_get_literal(n) {
-                    add(String(cString: s))
+                    if type == CMARK_NODE_TEXT, let name = EmojiNames.name(of: n) { // "# :tada: New" is at "#tada-new"
+                        if imageDepth == 0 { text += name }
+                        shown += String(cString: s)
+                    } else {
+                        add(String(cString: s))
+                    }
                 } else if type == CMARK_NODE_SOFTBREAK || type == CMARK_NODE_LINEBREAK {
                     add(" ")
                 } else if type == CMARK_NODE_HTML_INLINE, let s = cmark_node_get_literal(n), strncasecmp(s, "<br", 3) == 0 {
@@ -365,10 +439,14 @@ public struct GFMDialect: Dialect {
 
 /// GitHub's `> [!NOTE]` callouts, which cmark leaves as plain quotes.
 private enum Alert {
+    private static let kinds = ["Note", "Tip", "Important", "Warning", "Caution"]
+
+    static func isMark(_ text: String) -> Bool { kinds.contains { text.uppercased() == "[!\($0.uppercased())]" } }
+
     static func convert(_ html: String) -> String {
         let opening = "<blockquote>\n<p>[!"
         guard html.hasPrefix(opening) else { return html }
-        for kind in ["Note", "Tip", "Important", "Warning", "Caution"] {
+        for kind in kinds {
             let head = opening + kind.uppercased() + "]"
             guard html.prefix(head.count).uppercased() == head.uppercased() else { continue }
             let rest = html.dropFirst(head.count)
