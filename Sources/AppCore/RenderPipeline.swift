@@ -97,6 +97,14 @@ import PreviewCore
         pump()
     }
 
+    /// Another document has taken over the preview. Whatever is still on its way must not get into that one's page.
+    private var isRetired = false
+    func retire() {
+        isRetired = true
+        isActive = false
+        timer?.cancel()
+    }
+
     /// Whether the page shows the current text and nothing is on its way there. While inactive the text may be newer.
     var isIdle: Bool { !isRunning && !isRenderingAll && (!isActive || confirmedGeneration == generation) }
 
@@ -122,6 +130,7 @@ import PreviewCore
                     return renderAllWhenDue()
                 }
             } catch {
+                guard !isRetired else { return }
                 failures += 1
                 log.error("Preview update failed (\(self.failures)): \(error)")
                 onReload()
@@ -292,6 +301,7 @@ import PreviewCore
         followsCaret = false
         // A document that opens or comes back further down stays hidden until it is there.
         let opening = preview.alphaValue == 0 ? (lineToRestore() ?? editor?.heldLine).flatMap { $0 > 0 ? document.position(forLine: $0) : nil } : nil
+        guard !isRetired else { throw CancellationError() }
         try await preview.apply(splice, toBlockCount: count, revealing: caret, openingAt: opening)
     }
 

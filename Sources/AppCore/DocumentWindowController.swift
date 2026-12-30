@@ -43,6 +43,9 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     }
     private var dialectChanges = 0
 
+    /// Nil in a window with a single file, which then does nothing of WindowFolder.swift.
+    private(set) var openFolder: WindowFolder?
+
     private(set) var layout = Layout.split {
         didSet {
             noteEditorShare()
@@ -72,8 +75,8 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         editorItem = item(editor)
         previewItem = item(previewPane)
 
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
+        let window = DocumentWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
+                                    styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
         window.depthLimit = .twentyfourBitRGB // plenty for text; the default takes twice the memory on wide-colour displays
         super.init(window: window)
 
@@ -119,7 +122,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         DispatchQueue.main.async { [weak self] in
             self?.attachPreview()
             self?.fillToolbar() // while WebKit starts its processes
-            if self?.showsOutline == true { self?.fillOutline() }
+            if self?.showsOutline == true, self?.openFolder == nil { self?.fillOutline() }
             self?.applyWordCount()
             self?.watchForAbsence()
         }
@@ -141,7 +144,13 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     private func attachPreview() {
         guard preview == nil, !isStopped else { return }
-        let preview = makePreview()
+        makePreview()
+        startPreview()
+    }
+
+    /// Connects the panes for the document in the window. If there is no preview yet, that is still to come.
+    func startPreview() {
+        guard let preview else { return }
         let pipeline = RenderPipeline(preview: preview, editor: editor, dialect: dialect)
         let sync = ScrollSync(editor: editor, preview: preview, shown: { [weak pipeline] in pipeline?.shown ?? .empty })
         pipeline.onShown = { [weak self, weak sync] _ in
@@ -164,11 +173,14 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         updateActivity()
     }
 
-    private func makePreview() -> PreviewView {
+    /// Also for the view that takes the place of one that was let go, so whatever a preview is given belongs here.
+    @discardableResult private func makePreview() -> PreviewView {
         let preview = PreviewView()
         preview.alphaValue = 0 // until there is something to show, to avoid a white flash in dark mode
         previewPane.attach(preview)
-        preview.onOpenDocument = { MarkdownDocument.open($0, atHeading: $1) }
+        preview.onOpenDocument = { [weak self] in
+            if self?.openFolder?.opens(link: $0, atHeading: $1) != true { MarkdownDocument.open($0, atHeading: $1) }
+        }
         preview.onDoubleClick = { [weak self] in
             if Preference.doubleClick.isOn, let location = self?.pipeline?.sourceLocation(of: $0) { self?.edit(at: location) }
         }
@@ -212,6 +224,18 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         return true
     }
 
+    /// Another document takes the place of the one in the window. `startPreview` comes next.
+    func replaceDocument(with text: String, dialect: any Dialect, undoManager: UndoManager?) {
+        pipeline?.retire()
+        (pipeline, sync) = (nil, nil)
+        hideChangeNotice()
+        preview?.alphaValue = 0 // until its page is there
+        previewPane.documentWasReplaced()
+        outline?.clear()
+        editor.replaceDocument(with: text, undoManager: undoManager)
+        self.dialect = dialect
+    }
+
     /// The source line that the panes show, or the one the user scrolled last if they do not scroll together.
     var lineInView: Double { sync?.lineInView ?? editor.lineInView }
 
@@ -223,11 +247,15 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         previewPane.stopFinding()
         editor.findBar?.stop()
         applyWordCount()
+        openFolder?.stop()
     }
+
+    private var shownFormat = FileFormat()
 
     /// Mentions the file's format only when it is out of the ordinary.
     func show(format: FileFormat) {
-        var notes: [String] = []
+        shownFormat = format
+        var notes = openFolder.map { [$0.folder.name] } ?? []
         if format.encoding != .utf8 || format.hasBOM { notes.append(format.encoding.name + (format.encoding == .utf8 ? " with BOM" : "")) }
         if format.hadMixedLineEndings { notes.append("Mixed line endings, saved as \(format.lineEnding.name)") } else if format.lineEnding != .lf { notes.append(format.lineEnding.name) }
         formatNotes = notes
@@ -306,7 +334,11 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         case #selector(makeTextSmaller): return TextSize.smaller != nil
         case #selector(copyAsRichText): return canCopyAsRichText
         case #selector(changeLayout): item.state = item.tag == layout.rawValue ? .on : .off
-        case #selector(toggleOutline): item.state = showsOutline ? .on : .off
+        case #selector(toggleOutline): item.state = isOutlineVisible ? .on : .off
+        case #selector(showFiles):
+            item.state = showsOutline && openFolder?.pane == .files ? .on : .off
+            return openFolder != nil
+        case #selector(findInFolder): return openFolder != nil
         case #selector(toggleLineNumbers): item.state = Preference.lineNumbers.isOn ? .on : .off
         case #selector(toggleSyncScrolling): item.state = sync?.isEnabled == true ? .on : .off
         case #selector(toggleRemoteImages): item.state = pipeline?.allowsRemoteImages == true ? .on : .off
@@ -326,17 +358,53 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     var showsOutline: Bool { outlineItem.map(split.splitViewItems.contains) ?? false }
 
+    /// In a folder window the table of contents may share the sidebar with something else.
+    private var isOutlineVisible: Bool { showsOutline && (openFolder == nil || openFolder?.pane == .contents) }
+
     @objc func toggleOutline(_ sender: Any?) {
+        if let openFolder { return openFolder.toggle(.contents) }
+        toggleSidebar()
+        Self.defaults.set(showsOutline, forKey: Self.outlineKey)
+        if showsOutline { fillOutline() }
+    }
+
+    func toggleSidebar() {
         noteEditorShare()
         if showsOutline, let outlineItem {
-            if let list = outline?.list, window?.firstResponder === list { window?.makeFirstResponder(layout == .preview ? preview : editor.textView) }
+            if let focus = window?.firstResponder as? NSView, focus.isDescendant(of: outlineItem.viewController.view) { focusText() }
             split.removeSplitViewItem(outlineItem)
         } else {
             split.insertSplitViewItem(outlineItem ?? makeOutlineItem(), at: 0)
         }
         layOutPanes()
-        Self.defaults.set(showsOutline, forKey: Self.outlineKey)
-        if showsOutline { fillOutline() }
+    }
+
+    func focusText() { window?.makeFirstResponder(layout == .preview ? preview : editor.textView) }
+
+    @objc func showFiles(_ sender: Any?) { openFolder?.focusFiles() }
+    @objc func findInFolder(_ sender: Any?) { openFolder?.focusFind() }
+    /// The toolbar's button. It keeps what a folder window's sidebar shows.
+    @objc private func sidebarPressed(_ sender: Any?) { if let openFolder { openFolder.toggle(openFolder.pane) } else { toggleOutline(sender) } }
+
+    /// Makes this the window of a folder, with a sidebar for its files. For a window that has none yet.
+    func open(_ folder: Folder, pane: WindowFolder.Pane = .files) {
+        guard openFolder == nil else { return }
+        if !showsOutline { toggleSidebar() }
+        guard let sidebar = outlineItem?.viewController.view else { return }
+        openFolder = WindowFolder(folder, in: self, sidebar: sidebar, pane: pane)
+        window?.tabbingIdentifier = "folder:" + folder.url.path // its files share a window, and no others join them
+        show(format: shownFormat)
+        nameSidebarButton()
+    }
+
+    public override func encodeRestorableState(with coder: NSCoder) {
+        super.encodeRestorableState(with: coder)
+        openFolder?.encode(with: coder)
+    }
+
+    public override func restoreState(with coder: NSCoder) {
+        super.restoreState(with: coder)
+        WindowFolder.restore(in: self, from: coder)
     }
 
     private func makeOutlineItem() -> NSSplitViewItem {
@@ -378,7 +446,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         if showsOutline {
             let panes = showsBothPanes ? 2 * Self.narrowPaneWidth + divider : Self.narrowPaneWidth
             // As wide as it was last time.
-            let width = min(outline?.frame.width ?? CGFloat(OutlineSidebar.width), view.bounds.width - panes - divider)
+            let width = min(outline?.frame.width ?? openFolder?.width ?? CGFloat(OutlineSidebar.width), view.bounds.width - panes - divider)
             view.setPosition(width, ofDividerAt: 0)
             x = width + divider
         }
@@ -388,8 +456,8 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         laidOutWidths = (editor.frame.width, previewItem.viewController.view.frame.width)
     }
 
-    private func fillOutline() {
-        if outline == nil, let pane = outlineItem?.viewController.view {
+    func fillOutline() {
+        if outline == nil, let pane = openFolder?.content ?? outlineItem?.viewController.view {
             let outline = OutlineSidebar()
             outline.frame = pane.bounds
             outline.autoresizingMask = [.width, .height]
@@ -400,10 +468,12 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         updateOutline()
     }
 
-    /// The caret goes to the start of the line, or to the place given.
-    func jump(toLine line: Int, caret: Int? = nil) {
+    /// The caret goes to the start of the line, or to the place given. `selection` is within the line.
+    func jump(toLine line: Int, caret: Int? = nil, selecting selection: NSRange = NSRange()) {
         // Typing goes on from there. While an input method is composing, that would end it.
-        if !editor.isComposing { editor.textView.setSelectedRange(NSRange(location: caret ?? editor.index.start(of: line), length: 0)) }
+        let start = editor.index.start(of: line)
+        let selected = caret.map { NSRange(location: $0, length: 0) } ?? NSRange(location: start + selection.location, length: selection.length)
+        if !editor.isComposing { editor.textView.setSelectedRange(selected) }
         preview?.closeZoom()
         if let sync { sync.jump(to: line) } else { editor.scroll(toSyncLine: Double(line)) } // the preview will follow
     }
@@ -430,7 +500,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     /// The preview's document has the headings already. Without a preview nothing is rendered, so then this renders the
     /// text itself, in the background and only when typing pauses.
     private func updateOutline(afterPause: Bool = false) {
-        guard showsOutline, let outline else { return }
+        guard isOutlineVisible, let outline else { return }
         if layout != .editor {
             guard let pipeline, pipeline.shownGeneration >= 0 else { return }
             outline.show(pipeline.shown.outline)
@@ -440,7 +510,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         outlineTask = Task {
             defer { outlineTask = nil }
             var mayWait = afterPause
-            while showsOutline, layout == .editor, !isStopped {
+            while isOutlineVisible, layout == .editor, !isStopped {
                 let edit = editor.editCount, change = dialectChanges
                 if mayWait {
                     try? await Task.sleep(for: .milliseconds(200))
@@ -458,7 +528,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
 
     /// Once per turn of the run loop, and never while a key is being handled.
     private func highlightSection() {
-        guard showsOutline, !isHighlightDue else { return }
+        guard isOutlineVisible, !isHighlightDue else { return }
         isHighlightDue = true
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
@@ -511,6 +581,13 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         layoutControl.target = self
         layoutControl.action = #selector(changeLayout)
         window?.toolbar?.itemIdentifiers = [Self.outlineButton, .flexibleSpace, Self.layoutItem]
+        if openFolder != nil { nameSidebarButton() }
+    }
+
+    private func nameSidebarButton() {
+        guard let item = window?.toolbar?.items.first(where: { $0.itemIdentifier == Self.outlineButton }) else { return }
+        (item.label, item.toolTip) = ("Sidebar", "Show or Hide the Sidebar")
+        item.image = NSImage(systemSymbolName: "sidebar.leading", accessibilityDescription: "Sidebar")
     }
 
     public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [] }
@@ -524,7 +601,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             item.isBordered = true
             item.isNavigational = true // goes before the window's title
             item.target = self
-            item.action = #selector(toggleOutline)
+            item.action = #selector(sidebarPressed)
             return item
         }
         guard id == Self.layoutItem else { return nil }
