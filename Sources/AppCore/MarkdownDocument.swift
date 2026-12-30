@@ -191,7 +191,10 @@ public final class MarkdownDocument: NSDocument {
         panel.allowedContentTypes = [.pdf]
         panel.nameFieldStringValue = exportName
         panel.directoryURL = fileURL?.deletingLastPathComponent()
+        let option = PageNumberOption()
+        panel.accessoryView = option.view
         panel.beginSheetModal(for: window) { [weak self] response in
+            _ = option // the panel keeps only its view
             guard response == .OK, let url = panel.url else { return }
             self?.print(withSettings: [.jobDisposition: NSPrintInfo.JobDisposition.save, .jobSavingURL: url],
                         showPrintPanel: false, delegate: nil, didPrint: nil, contextInfo: nil)
@@ -234,9 +237,11 @@ public final class MarkdownDocument: NSDocument {
         let view = try page.get()
         let operation = view.printOperation(with: printInfo(with: settings))
         operation.view?.frame = view.frame // blank otherwise
+        operation.view.map(PageNumbers.add)
         operation.canSpawnSeparateThread = true
         operation.jobTitle = exportName
         operation.printPanel.options.formUnion([.showsPaperSize, .showsOrientation, .showsScaling])
+        operation.printPanel.addAccessoryController(PageNumberOption())
         objc_setAssociatedObject(operation, &Self.printViewKey, view, .OBJC_ASSOCIATION_RETAIN) // it does not keep the web view itself
         return operation
     }
@@ -254,6 +259,7 @@ public final class MarkdownDocument: NSDocument {
 
     private func printInfo(with settings: [NSPrintInfo.AttributeKey: Any]) -> NSPrintInfo {
         let info = printInfo.copy() as! NSPrintInfo
+        info.dictionary()[NSPrintInfo.AttributeKey.headerAndFooter] = Preference.pageNumbers.isOn
         info.dictionary().addEntries(from: settings)
         info.leftMargin = PrintPage.margin
         info.rightMargin = PrintPage.margin
