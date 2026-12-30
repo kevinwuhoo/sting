@@ -9,7 +9,9 @@ package final class PreviewView: WKWebView, WKNavigationDelegate {
     private static let world = WKContentWorld.world(name: "app")
     private let files = PreviewSchemeHandler()
     private var pageLoad: CheckedContinuation<Void, any Error>?
-    private var allowsPageLoad = false
+    /// The newest load. One that it replaced may still report back.
+    private var navigation: WKNavigation?
+    private var hasPage = false
 
     package var onScroll: (BlockPosition) -> Void = { _ in }
     package var onUserInput: () -> Void = {}
@@ -66,11 +68,11 @@ package final class PreviewView: WKWebView, WKNavigationDelegate {
         onPointAtLink(nil)
         isZoomed = false
         files.extraStyle = extraStyle
+        hasPage = true
         pageLoad?.resume(throwing: CancellationError())
         try await withCheckedThrowingContinuation { continuation in
             pageLoad = continuation
-            allowsPageLoad = true
-            load(URLRequest(url: files.pageURL))
+            navigation = load(URLRequest(url: files.pageURL))
         }
     }
 
@@ -132,9 +134,11 @@ package final class PreviewView: WKWebView, WKNavigationDelegate {
         return BlockPosition(block: Int(p[0]), fraction: p[1])
     }
 
+    /// Without a page there is nothing to ask, and WebKit would start a process to find that out.
     @discardableResult
     func call(_ script: String, _ arguments: [String: Any] = [:]) async throws -> Any? {
-        try await callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: Self.world)
+        guard hasPage else { throw OutOfStep() }
+        return try await callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: Self.world)
     }
 
     package func selectFirstMatch(_ rules: FindRules?) async {
@@ -241,10 +245,8 @@ package final class PreviewView: WKWebView, WKNavigationDelegate {
 
     package func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
-        if allowsPageLoad, url == files.pageURL {
-            allowsPageLoad = false
-            return decisionHandler(.allow)
-        }
+        // Only ours: the document must not load the page again. WebKit may ask about a load that another has replaced.
+        if pageLoad != nil, url == files.pageURL { return decisionHandler(.allow) }
         guard action.navigationType == .linkActivated else { return decisionHandler(.cancel) }
         if url.fragment != nil, url.absoluteString.prefix(while: { $0 != "#" }) == files.pageURL.absoluteString {
             return decisionHandler(.allow) // a heading in this document
@@ -276,9 +278,9 @@ package final class PreviewView: WKWebView, WKNavigationDelegate {
         }
     }
 
-    package func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finishPageLoad(.success(())) }
-    package func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { finishPageLoad(.failure(error)) }
-    package func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { finishPageLoad(.failure(error)) }
+    package func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { if navigation === self.navigation { finishPageLoad(.success(())) } }
+    package func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { if navigation === self.navigation { finishPageLoad(.failure(error)) } }
+    package func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { if navigation === self.navigation { finishPageLoad(.failure(error)) } }
     package func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         finishPageLoad(.failure(CancellationError()))
         onCrash()

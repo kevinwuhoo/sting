@@ -11,7 +11,21 @@ final class DocumentController: NSDocumentController {
     // AppKit cannot save through a symbolic link, so open what it points to.
     override func openDocument(withContentsOf url: URL, display: Bool, completionHandler: @escaping (NSDocument?, Bool, (any Error)?) -> Void) {
         if ToolRequests.take(url) { return completionHandler(nil, true, nil) }
-        super.openDocument(withContentsOf: url.resolvingSymlinksInPath(), display: display, completionHandler: completionHandler)
+        let url = url.resolvingSymlinksInPath()
+        guard !isFolder(url) else { return openFolder(url, display: display, completionHandler) }
+        super.openDocument(withContentsOf: url, display: display, completionHandler: completionHandler)
+    }
+
+    /// Asks the disk, because an address does not always end in a slash. AppKit is about to read there anyway.
+    private func isFolder(_ url: URL) -> Bool {
+        var info = stat()
+        return stat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR
+    }
+
+    private func openFolder(_ url: URL, display: Bool, _ completionHandler: @escaping (NSDocument?, Bool, (any Error)?) -> Void) {
+        Task {
+            do { completionHandler(try await WindowFolder.open(url, display: display), false, nil) } catch { completionHandler(nil, false, error) }
+        }
     }
 
     override func reopenDocument(for url: URL?, withContentsOf contents: URL, display: Bool, completionHandler: @escaping (NSDocument?, Bool, (any Error)?) -> Void) {
@@ -22,6 +36,7 @@ final class DocumentController: NSDocumentController {
     }
 
     override func beginOpenPanel(_ panel: NSOpenPanel, forTypes types: [String]?, completionHandler: @escaping (Int) -> Void) {
+        panel.canChooseDirectories = true
         panel.allowedContentTypes = [.text] + ["md", "markdown", "mdx", "mdown", "mkd"].compactMap { UTType(filenameExtension: $0) }
         super.beginOpenPanel(panel, forTypes: nil, completionHandler: completionHandler)
     }
@@ -58,6 +73,7 @@ final class DocumentController: NSDocumentController {
     }
 
     @objc func showSettings(_ sender: Any?) { SettingsWindow.show() }
+    @objc func quickOpen(_ sender: Any?) { QuickOpen.toggle(over: NSApp.mainWindow) }
 
     // MARK: The `sting` command
 

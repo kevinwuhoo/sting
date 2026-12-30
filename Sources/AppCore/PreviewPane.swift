@@ -9,13 +9,17 @@ final class PreviewPane: NSView, NSMenuItemValidation, FindHost {
     private(set) var preview: PreviewView?
     var findBar: FindBar?
 
+    /// Takes the place of the one before, if there is one.
     func attach(_ preview: PreviewView) {
+        self.preview?.removeFromSuperview()
+        linkTip?.hide()
         self.preview = preview
         preview.applyTextSize()
-        preview.frame = bounds
         preview.autoresizingMask = [.width, .height]
-        addSubview(preview)
+        addSubview(preview, positioned: .below, relativeTo: nil)
+        findBarHeightChanged()
         preview.onPointAtLink = { [weak self] in self?.show(link: $0) }
+        preview.onSelect = { [weak self] in self?.findBar?.refresh() }
     }
 
     /// Made when the pointer is first on a link.
@@ -54,7 +58,6 @@ final class PreviewPane: NSView, NSMenuItemValidation, FindHost {
     func showFindBar() {
         guard let findBar, !isFindBarVisible else { return }
         isFindBarVisible = true
-        preview?.onSelect = { [weak findBar] in findBar?.refresh() }
         addSubview(findBar)
         findBarHeightChanged()
     }
@@ -108,6 +111,14 @@ final class PreviewPane: NSView, NSMenuItemValidation, FindHost {
         addSubview(notice)
         findBarHeightChanged()
         NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [.announcement: ImageNotice.message])
+    }
+
+    /// The preview goes on with another document, whose images have not been decided about.
+    func documentWasReplaced() {
+        stopOfferingImages()
+        mayOfferImages = true
+        linkTip?.hide()
+        findBar?.stop()
     }
 
     func stopOfferingImages() {
