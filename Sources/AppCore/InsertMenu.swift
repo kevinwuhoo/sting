@@ -3,10 +3,14 @@ import SourceEditing
 import SourceHighlighting
 
 /// What a row of the menu shows.
-protocol MenuRow { var title: String { get }; var symbol: String { get }; var hint: String { get } }
+protocol MenuRow { var title: String { get }; var symbol: String { get }; var picture: String? { get }; var hint: String { get } }
 extension Insertion: MenuRow {}
+extension MenuRow {
+    /// Characters to show in place of the symbol.
+    var picture: String? { nil }
+}
 
-/// The list below a slash or the address of a link. Like `FormatBar` it is a subview of the text view, so it cannot take the keyboard: the text view
+/// The list below a slash, an emoji name or the address of a link. Like `FormatBar` it is a subview of the text view, so it cannot take the keyboard: the text view
 /// passes on the few keys that it needs.
 final class InsertMenu: NSView {
     private static let rowHeight = 28.0, padding = 5.0, width = 264.0, maxRows = 13
@@ -102,7 +106,10 @@ final class InsertMenu: NSView {
             }
             let color = isSelected ? NSColor.alternateSelectedControlTextColor : .labelColor
             let dim = isSelected ? color.withAlphaComponent(0.8) : .secondaryLabelColor
-            if let image = NSImage(systemSymbolName: item.symbol, accessibilityDescription: nil)?
+            if let picture = item.picture {
+                let picture = NSAttributedString(string: picture, attributes: [.font: NSFont.systemFont(ofSize: 15), .foregroundColor: color]), size = picture.size()
+                picture.draw(at: NSPoint(x: rect.minX + 19 - size.width / 2, y: rect.midY - size.height / 2))
+            } else if let image = NSImage(systemSymbolName: item.symbol, accessibilityDescription: nil)?
                 .withSymbolConfiguration(.init(pointSize: 14, weight: .medium).applying(.init(paletteColors: [dim]))) {
                 image.draw(in: NSRect(x: rect.minX + 19 - image.size.width / 2, y: rect.midY - image.size.height / 2, width: image.size.width, height: image.size.height),
                            from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
@@ -160,7 +167,7 @@ extension SourceTextView {
     @objc func closeInsertMenu() { insertMenuOverlay.close() }
 }
 
-/// Opens the menu for a slash, and for the address of a link: that part is in LinkTargets.swift.
+/// Opens the menu for a slash, for the address of a link (in LinkTargets.swift) and for an emoji name (in EmojiSuggestions.swift).
 final class InsertMenuOverlay: SourceOverlay {
     /// Where the slash is, and what can take its place. The menu itself is hidden while nothing matches.
     struct Slash { var location: Int, items: [Insertion] }
@@ -168,14 +175,16 @@ final class InsertMenuOverlay: SourceOverlay {
     private(set) var menu: InsertMenu?
     private(set) var slash: Slash?
     var typedLink: TypedLink?
+    /// Where the colon is that may open an emoji name.
+    var colon: Int?
 
     var isVisible: Bool { menu?.isHidden == false }
     /// Whether something is being typed that the menu is for, even if nothing matches it.
-    var isOpen: Bool { slash != nil || typedLink != nil }
+    var isOpen: Bool { slash != nil || typedLink != nil || colon != nil }
 
     override func textChanged(byUser: Bool) { if byUser { update() } else { close() } }
     override func compositionChanged() { update() }
-    override func selectionChanged(byUser: Bool) { if (slash != nil && slashQuery == nil) || (typedLink != nil && !isInTypedLink) { close() } }
+    override func selectionChanged(byUser: Bool) { if (slash != nil && slashQuery == nil) || (typedLink != nil && !isInTypedLink) || (colon != nil && emojiQuery == nil) { close() } }
     override func scrolled() { if let menu, isVisible, !textView.visibleRect.intersects(menu.line) { close() } }
     override func pointerPressed() { close() }
     override func contextMenuWillOpen() { close() }
@@ -195,6 +204,7 @@ final class InsertMenuOverlay: SourceOverlay {
         slash = nil
         typedLink?.loading?.cancel()
         typedLink = nil
+        colon = nil
         menu?.isHidden = true
     }
 
@@ -209,6 +219,7 @@ final class InsertMenuOverlay: SourceOverlay {
     }
 
     private func update(isNew: Bool = false) {
+        if colon != nil { return updateEmoji() }
         guard let slash else { return updateLinks() }
         guard let query = slashQuery else { return close() }
         let items = Insertion.matching(query, in: slash.items)
@@ -239,7 +250,7 @@ final class InsertMenuOverlay: SourceOverlay {
     override var followsLayout: Bool { isVisible }
 
     override func layoutChanged() {
-        guard isVisible, let menu, let start = slash?.location ?? typedLink?.paren, let layoutManager = textView.layoutManager, let textContainer = textView.textContainer,
+        guard isVisible, let menu, let start = slash?.location ?? typedLink?.paren ?? colon, let layoutManager = textView.layoutManager, let textContainer = textView.textContainer,
               start < textView.textStorage?.length ?? 0 else { return }
         func rect(_ length: Int) -> NSRect {
             let glyphs = layoutManager.glyphRange(forCharacterRange: NSRange(location: start, length: length), actualCharacterRange: nil)
@@ -267,6 +278,7 @@ final class InsertMenuOverlay: SourceOverlay {
         guard isVisible, !textView.hasMarkedText(), let menu, menu.items.indices.contains(menu.selected), let editor else { return }
         let item = menu.items[menu.selected]
         if let target = item as? LinkTarget { return insert(target) }
+        if let suggestion = item as? EmojiSuggestion { return insert(suggestion) }
         guard let slash, let kind = (item as? Insertion)?.kind else { return }
         let start = slash.location - editor.index.start(of: editor.index.line(at: slash.location))
         close()

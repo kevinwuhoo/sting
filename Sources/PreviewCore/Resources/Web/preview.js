@@ -519,5 +519,6 @@ globalThis.preview = (() => {
     startColors: start => { if (!colors) { colors = start({ createElement, createFragment, rect, coded, blocksInView }); colors.look(); } },
     colorAll: () => colors?.all(blocks), // for paper
     startChanges: start => preview.changes ??= start({ allBlocks: () => blocks, rect, isSkipped }), // see ChangeMarks.swift
+    inside: () => ({ root, blocks, places, createElement, createFragment }), // for selection.js
   };
 })();

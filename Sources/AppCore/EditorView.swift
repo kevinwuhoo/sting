@@ -29,6 +29,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     /// The lines changed since `takeEdits` was last called.
     private var edits: LineChange?
     var onScroll: () -> Void = {}
+    var onSelectionChange: () -> Void = {}
     /// The user is working in this pane, so it should lead scroll sync.
     var onUserInput: () -> Void = {}
     var documentUndoManager: UndoManager?
@@ -53,7 +54,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         textView.isAutomaticDataDetectionEnabled = false
         textView.isContinuousSpellCheckingEnabled = false
         textView.isGrammarCheckingEnabled = false
-        textView.textContainerInset = NSSize(width: 16, height: 16)
+        textView.textContainerInset = NSSize(width: SourceTextView.margin, height: SourceTextView.margin)
         textView.isVerticallyResizable = true
         textView.autoresizingMask = .width
         textView.minSize = .zero
@@ -69,6 +70,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         documentView = textView
         textView.delegate = self
         storage.delegate = self
+        if Preference.lineNumbers.isOn { textView.lineNumbers.show(true) }
         textView.beforeDrawing = { [weak self] in
             self?.colorVisibleLines()
             self?.highlightMatches()
@@ -100,6 +102,15 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     func snapshot(ofLines lines: Range<Int>) -> TextSnapshot {
         let start = index.start(of: lines.lowerBound), end = index.start(of: lines.upperBound)
         return TextSnapshot(copying: storage.mutableString, range: NSRange(location: start, length: end - start))
+    }
+
+    /// The selected parts of the text, which Option makes several. Empty while an input method is composing.
+    var selectedParts: [NSRange] { isComposing ? [] : textView.selectedRanges.map(\.rangeValue).filter { $0.length > 0 } }
+
+    /// Each part on lines of its own.
+    func snapshot(of parts: [NSRange]) -> TextSnapshot {
+        if parts.count == 1 { return TextSnapshot(copying: storage.mutableString, range: parts[0]) }
+        return TextSnapshot(copying: parts.map(text(in:)).joined(separator: "\n") as NSString)
     }
 
     /// Where images go once they are saved. The places move along with the text around them.
@@ -136,6 +147,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         isLoading = false
         index.rebuild(length: storage.length, read: read)
         isColored = Array(repeating: false, count: index.count)
+        textView.lineNumbers.textLoaded()
         textView.setSelectedRange(NSRange(location: 0, length: 0))
         colorVisibleLines()
     }
@@ -219,6 +231,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         for overlay in textView.overlays { overlay.layoutWillChange() }
         storage.setAttributes(SyntaxTheme.base, range: NSRange(location: 0, length: storage.length))
         useBaseForTyping()
+        textView.lineNumbers.fit()
         undoHoldsOldSizes = true
         if scrolls { scroll(toSyncLine: line) }
         placeOverlays()
@@ -233,6 +246,31 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         for overlay in textView.overlays { overlay.layoutWillChange() }
         layoutManager.invalidateLayout(forCharacterRange: NSRange(location: 0, length: storage.length), actualCharacterRange: nil)
         if scrolls { scroll(toSyncLine: line) }
+        placeOverlays()
+    }
+
+    /// Takes on the setting, with the same line at the top.
+    func applyLineNumbers() {
+        guard textView.lineNumbers.isShown != Preference.lineNumbers.isOn else { return }
+        keepTopLine { textView.lineNumbers.show(Preference.lineNumbers.isOn) }
+        // Holding on to the line keeps it from drifting as TextKit refines its estimates.
+        if maxScroll > 0 { heldLine = syncLine }
+    }
+
+    /// The number of lines has got another digit. The caret may be about to scroll into view, so nothing is held.
+    func widenGutter() { keepTopLine { textView.lineNumbers.fit() } }
+
+    private func keepTopLine(during change: () -> Void) {
+        let top = contentView.bounds.minY, line = line(atY: top)
+        for overlay in textView.overlays { overlay.layoutWillChange() }
+        change()
+        // Looking at the text around the line can move it once more, because everything above has only an estimated height.
+        for _ in 0..<5 where top > 0 {
+            scroll(line: line, toOffset: 0)
+            _ = visibleLines()
+            _ = self.line(atY: contentView.bounds.minY)
+            if abs(y(ofLine: line) - contentView.bounds.minY) <= 1 { break }
+        }
         placeOverlays()
     }
 
@@ -284,6 +322,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         if isFindBarVisible { noteFoundMatch() }
         if isFindBarVisible { findBar?.refresh(after: found?.version == version ? .zero : .milliseconds(150)) }
         if byUser { userWillScroll() }
+        onSelectionChange()
     }
 
     /// Only bookkeeping happens here. Changing attributes at this point would widen the edited range and
@@ -516,11 +555,11 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     }
 
     /// Shows a line this far below the top of the pane.
-    func scroll(line: Int, toOffset offset: CGFloat) {
+    func scroll(line: Double, toOffset offset: CGFloat) {
         stopGliding()
         heldLine = nil
         for _ in 0..<5 { // as above
-            let target = min(max(y(ofLine: Double(line)) - offset, 0), maxScroll).rounded()
+            let target = min(max(y(ofLine: line) - offset, 0), maxScroll).rounded()
             if abs(contentView.bounds.minY - target) <= 1 { break }
             contentView.scroll(to: NSPoint(x: contentView.bounds.minX, y: target))
         }
@@ -538,6 +577,15 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         guard top < view.minY || top + row.height > view.maxY else { return }
         scroll(toSyncLine: Double(index.line(at: location)))
         textView.scrollRangeToVisible(textView.selectedRange()) // a long line, or one at the edge
+    }
+
+    /// After a jump to its line, of which a long one can have the caret far below, and the last one shows only its upper
+    /// edge. Holds the place it ends up at, not the line's start, which would scroll back there.
+    func showCaretAfterJump() {
+        let held = heldLine, top = contentView.bounds.minY
+        heldLine = nil
+        textView.scrollRangeToVisible(textView.selectedRange())
+        heldLine = contentView.bounds.minY == top ? held : syncLine
     }
 
     /// The caret's line, unless the user has scrolled it out of view.
@@ -602,8 +650,9 @@ public final class SourceTextView: NSTextView {
 
     /// What floats over the text. They hear of events in this order, so the table bar already knows whether a menu is
     /// open. Keys and commands are offered in the opposite order, to the one in front first.
-    private(set) lazy var overlays: [SourceOverlay] = [formatBarOverlay, insertMenuOverlay, tableBarOverlay, tableButtonsOverlay, changeOverlay]
+    private(set) lazy var overlays: [SourceOverlay] = [lineNumbers, formatBarOverlay, insertMenuOverlay, tableBarOverlay, tableButtonsOverlay, changeOverlay]
     // These have names because they make room for each other, and because commands use them.
+    private(set) lazy var lineNumbers = LineNumbers(over: self)
     private(set) lazy var formatBarOverlay = FormatBarOverlay(over: self)
     private(set) lazy var insertMenuOverlay = InsertMenuOverlay(over: self)
     private(set) lazy var tableBarOverlay = TableBarOverlay(over: self)
@@ -613,6 +662,29 @@ public final class SourceTextView: NSTextView {
     public override func setFrameSize(_ size: NSSize) {
         if size.width != frame.width { for overlay in overlays { overlay.layoutWillChange() } }
         super.setFrameSize(size)
+    }
+
+    /// The empty strip around the text.
+    static let margin = 16.0
+
+    /// The inset is the same on both sides, so half of the room for line numbers is moved over from the right.
+    public override var textContainerOrigin: NSPoint {
+        var origin = super.textContainerOrigin
+        origin.x += lineNumbers.width / 2
+        return origin
+    }
+
+    public override func draw(_ dirtyRect: NSRect) {
+        guard lineNumbers.isShown, let context = NSGraphicsContext.current?.cgContext else { return super.draw(dirtyRect) }
+        context.saveGState() // it leaves everything outside of the text clipped
+        super.draw(dirtyRect)
+        context.restoreGState()
+        lineNumbers.draw(in: dirtyRect, context)
+    }
+
+    /// TextKit calls this for the rows that change or move. Their numbers go with them.
+    public override func setNeedsDisplay(_ rect: NSRect, avoidAdditionalLayout flag: Bool) {
+        super.setNeedsDisplay(lineNumbers.isShown ? rect.union(NSRect(x: 0, y: rect.minY, width: 1, height: rect.height)) : rect, avoidAdditionalLayout: flag)
     }
 
     public override func viewWillDraw() {

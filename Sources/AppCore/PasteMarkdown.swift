@@ -31,8 +31,9 @@ extension SourceTextView {
 
     /// What was copied here is Markdown already, even if there are tabs in it.
     private static var ownCopy: (NSPasteboard.Name, Int)?
+    static func noteOwnCopy(on board: NSPasteboard) { ownCopy = (board.name, board.changeCount) }
     public override func writeSelection(to board: NSPasteboard, types: [NSPasteboard.PasteboardType]) -> Bool {
-        defer { Self.ownCopy = (board.name, board.changeCount) }
+        defer { Self.noteOwnCopy(on: board) }
         return super.writeSelection(to: board, types: types)
     }
 }
