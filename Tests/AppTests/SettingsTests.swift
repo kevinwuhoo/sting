@@ -9,11 +9,12 @@ import Testing
         let window = SettingsWindow()
         #expect(window.checkboxes.count == Preference.groups.flatMap(\.preferences).count)
         for (button, preference) in window.checkboxes {
-            #expect(button.state == .on && preference.isOn)
+            let atFirst = preference.isOnAtFirst
+            #expect(button.state == (atFirst ? .on : .off) && preference.isOn == atFirst)
             button.performClick(nil)
-            #expect(!preference.isOn && window.checkboxes.filter { !$0.preference.isOn }.count == 1)
+            #expect(preference.isOn != atFirst && window.checkboxes.filter { $0.preference.isOn != $0.preference.isOnAtFirst }.count == 1)
             button.performClick(nil)
-            #expect(preference.isOn)
+            #expect(preference.isOn == atFirst)
         }
     }
 
@@ -36,7 +37,7 @@ import Testing
         #expect(view.isInsertMenuVisible)
         SourceTextView.showsInsertMenu = false
         #expect(!view.isInsertMenuVisible)
-        #expect(SettingsWindow().checkboxes.filter { $0.button.state == .off }.count == 2)
+        #expect(SettingsWindow().checkboxes.filter { $0.button.state == .off && $0.preference.isOnAtFirst }.count == 2)
     }
 
     @Test func theAppearanceChangesBothPanesAndIsRemembered() async throws {

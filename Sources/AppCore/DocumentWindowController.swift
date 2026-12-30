@@ -227,6 +227,10 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         if let new = Layout(rawValue: raw) { layout = new }
     }
 
+    /// Made when it is first used.
+    var goToLineBar: GoToLineBar?
+
+    @objc func toggleLineNumbers(_ sender: Any?) { Preference.lineNumbers.isOn.toggle() }
     @objc func toggleSyncScrolling(_ sender: Any?) { sync?.isEnabled.toggle() }
     @objc func toggleRemoteImages(_ sender: Any?) { pipeline?.allowsRemoteImages.toggle() }
 
@@ -261,6 +265,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         case #selector(makeTextSmaller): return TextSize.smaller != nil
         case #selector(changeLayout): item.state = item.tag == layout.rawValue ? .on : .off
         case #selector(toggleOutline): item.state = showsOutline ? .on : .off
+        case #selector(toggleLineNumbers): item.state = Preference.lineNumbers.isOn ? .on : .off
         case #selector(toggleSyncScrolling): item.state = sync?.isEnabled == true ? .on : .off
         case #selector(toggleRemoteImages): item.state = pipeline?.allowsRemoteImages == true ? .on : .off
         case #selector(toggleWordCount): item.state = Self.showsWordCount ? .on : .off
