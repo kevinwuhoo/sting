@@ -32,7 +32,7 @@ func realPath(_ path: String) -> String? {
 func file(_ place: ToolArguments.Place) -> OpenRequest.File {
     var isFolder: ObjCBool = false
     if FileManager.default.fileExists(atPath: place.path, isDirectory: &isFolder), isFolder.boolValue {
-        fail("\(place.path) is a folder, and Sting opens files only")
+        fail("\(place.path) is a folder, and this command opens files only")
     }
     if let path = realPath(place.path) { return OpenRequest.File(path: path, line: place.line, column: place.column) }
     // A new file, so only its folder exists.

@@ -9,7 +9,7 @@ import PreviewCore
     enum Pane { case editor, preview }
 
     private let editor: EditorView
-    private let preview: PreviewView
+    var preview: PreviewView { didSet { connect() } }
     private let shown: () -> RenderedDocument
     private(set) var leader = Pane.editor
     /// The user scrolled either pane or moved the caret.
@@ -24,15 +24,19 @@ import PreviewCore
     /// Counts page updates, to notice one that lands while a message is on its way.
     private var updates = 0
     private var previewLine = 0.0
-    private var lineToRestore: Double?
+    private(set) var lineToRestore: Double?
 
     init(editor: EditorView, preview: PreviewView, shown: @escaping () -> RenderedDocument) {
         self.editor = editor
         self.preview = preview
         self.shown = shown
         editor.onUserInput = { [weak self] in self?.leader = .editor; self?.onMove() }
-        preview.onUserInput = { [weak self] in self?.leader = .preview; self?.jumpLine = nil }
         editor.onScroll = { [weak self] in self?.editorScrolled() }
+        connect()
+    }
+
+    private func connect() {
+        preview.onUserInput = { [weak self] in self?.leader = .preview; self?.jumpLine = nil }
         preview.onScroll = { [weak self] in self?.previewScrolled(to: $0) }
     }
 
