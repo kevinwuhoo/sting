@@ -124,6 +124,9 @@ import UniformTypeIdentifiers
 /// The rows for both in the Settings window.
 @MainActor final class PreviewLookSetting: NSObject {
     let themeMenu = NSPopUpButton(), fileMenu = NSPopUpButton()
+    static let fileTitle = "CSS on top of theme"
+    /// Beside the menu, so that it takes no height.
+    let hint = NSTextField(labelWithString: "Only needs the rules you change")
     /// Says what is wrong with the file. Empty if nothing is.
     let note = NSTextField(wrappingLabelWithString: "")
     private let onResize: () -> Void
@@ -138,8 +141,8 @@ import UniformTypeIdentifiers
         themeMenu.setAccessibilityLabel("Preview theme")
         fileMenu.target = self
         fileMenu.action = #selector(chooseFile)
-        fileMenu.setAccessibilityLabel("Your own CSS")
-        fileMenu.widthAnchor.constraint(lessThanOrEqualToConstant: 260).isActive = true
+        fileMenu.setAccessibilityLabel(Self.fileTitle)
+        fileMenu.widthAnchor.constraint(lessThanOrEqualToConstant: 150).isActive = true // a longer name is cut short, and the tool tip has all of it
         StyleFile.onRead = { [weak self] in self?.show() }
         update()
     }
@@ -159,7 +162,8 @@ import UniformTypeIdentifiers
             default: ""
             }
         } else { "" }
-        fileMenu.setAccessibilityHelp(note.stringValue)
+        fileMenu.toolTip = file?.name
+        fileMenu.setAccessibilityHelp([hint.stringValue + ".", note.stringValue].filter { !$0.isEmpty }.joined(separator: " "))
     }
 
     private func show() {
@@ -177,7 +181,7 @@ import UniformTypeIdentifiers
             guard let window = fileMenu.window else { return }
             let panel = NSOpenPanel()
             panel.allowedContentTypes = [UTType(filenameExtension: "css")].compactMap(\.self)
-            panel.message = "Choose a CSS file for the preview."
+            panel.message = "Choose a CSS file to add on top of the theme. It only needs the rules you want to change."
             panel.beginSheetModal(for: window) { [weak self] response in
                 if response == .OK, let url = panel.url { self?.use(url) }
             }

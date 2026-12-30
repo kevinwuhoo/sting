@@ -84,7 +84,10 @@ final class SettingsWindow: NSWindow {
             fitContent()
         }
         grid.addRow(with: [NSTextField(labelWithString: "Preview theme:"), look.themeMenu])
-        grid.addRow(with: [NSTextField(labelWithString: "Your own CSS:"), look.fileMenu])
+        Self.style(look.hint)
+        let file = NSStackView(views: [look.fileMenu, look.hint])
+        file.alignment = .firstBaseline
+        grid.addRow(with: [NSTextField(labelWithString: PreviewLookSetting.fileTitle + ":"), file])
         Self.style(look.note)
         let noteRow = grid.addRow(with: [NSGridCell.emptyContentView, look.note])
         noteRow.topPadding = -4

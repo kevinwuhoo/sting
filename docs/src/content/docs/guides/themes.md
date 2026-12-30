@@ -17,16 +17,34 @@ Each has light and dark colors, and follows the [appearance](/guides/settings/#a
 
 ## Use your own CSS
 
-If you know some CSS, you can change anything about the look: fonts, colors, spacing, the width of the text.
+If you know some CSS, you can change the look with a file of your own: fonts, colors, spacing, the width of the text.
+
+Your file is added on top of the theme you chose. It doesn't replace the theme, so write only the rules you want to change. Everything else stays as the theme has it. For example, this is a complete file, which changes the color of headings and nothing else:
+
+```css
+h1, h2, h3, h4, h5, h6 {
+  color: #b3541e;
+}
+```
+
+To use a file:
 
 1. Write your rules in a text file whose name ends in `.css`.
-2. In **Sting > Settings**, open the menu next to **Your own CSS** and choose **Choose File…**.
+2. In **Sting > Settings**, open the menu next to **CSS on top of theme** and choose **Choose File…**.
 
-Your rules come after those of the theme, so they win where both say something with the same selector. When you save the file in another app, the preview changes with it.
+Your rules come after those of the theme, so yours win where both set the same thing with the same selector. If a rule seems to do nothing, the theme may have a more specific selector for that place, such as `pre code` rather than `code`. Use the same one.
+
+When you save the file in another app, the preview changes with it.
 
 If you rename the file or move it to another folder, Sting finds it again when it next starts. Until then it goes on using the rules it has.
 
 To stop using the file, choose **None** in the same menu. The file itself stays where it is.
+
+### Start from the plainest base
+
+If you want to decide most of the look yourself, choose the **GitHub** theme. Book and Compact are made of further rules on top of it, so with GitHub there is the least to change. There is no theme without any styling: what you leave out of your file always looks as in GitHub.
+
+### A longer example
 
 This example makes the text wider, changes the color of links, and centers the main heading:
 

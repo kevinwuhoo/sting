@@ -210,16 +210,27 @@ import Testing
 
     @Test func theExampleInTheGuideWorks() async throws {
         let guide = try String(contentsOf: URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../docs/src/content/docs/guides/themes.md"), encoding: .utf8)
-        let example = OwnCSS(String(try #require(guide.split(separator: "```css\n").last?.split(separator: "```").first)))
-        #expect(!example.isShortened)
+        let examples = guide.split(separator: "```css\n").dropFirst().map { OwnCSS(String($0.split(separator: "```")[0])) }
+        try #require(examples.count == 2 && examples.allSatisfy { !$0.isShortened })
         let page = PreviewView()
         page.setFrameSize(NSSize(width: 1400, height: 600))
         page.appearance = NSAppearance(named: .aqua)
-        page.style = PreviewStyle(own: example)
+        page.style = PreviewStyle(own: examples[1])
         try await page.loadPage(folder: nil, allowsRemoteImages: false)
         let blocks = await Renderer().render(TextSnapshot(copying: "# Title\n\n[link](a.md)"), as: GFMDialect()).blocks
         try await page.apply(#require(BlockSplice(from: [], to: blocks)), toBlockCount: 0, revealing: nil)
         #expect(try await page.call("const s = q => getComputedStyle(document.querySelector(q)); return [s('a').color, s('h1').textAlign, s('body > main > div').paddingLeft].join()") as? String == "rgb(10, 125, 90),center,150px")
+
+        // The short one changes the headings' colour. The rest of the theme stays.
+        let title = "const s = getComputedStyle(document.querySelector('h1')); return [s.color, s.fontSize, s.borderBottomWidth, getComputedStyle(document.querySelector('a')).color].join()"
+        page.style = PreviewStyle()
+        try await page.loadPage(folder: nil, allowsRemoteImages: false)
+        try await page.apply(#require(BlockSplice(from: [], to: blocks)), toBlockCount: 0, revealing: nil)
+        #expect(try await page.call(title) as? String == "rgb(31, 35, 40),30px,1px,rgb(9, 105, 218)")
+        page.style = PreviewStyle(own: examples[0])
+        try await page.loadPage(folder: nil, allowsRemoteImages: false)
+        try await page.apply(#require(BlockSplice(from: [], to: blocks)), toBlockCount: 0, revealing: nil)
+        #expect(try await page.call(title) as? String == "rgb(179, 84, 30),30px,1px,rgb(9, 105, 218)")
     }
 
     /// Exported files hold no more than they need, and their policy lets the browser use both style sheets.
@@ -280,6 +291,7 @@ import Testing
         #expect(look.fileMenu.itemTitles == ["None", "", "Choose File…"] && look.fileMenu.indexOfSelectedItem == 0)
         look.use(file)
         #expect(look.fileMenu.itemTitles == ["None", "None", "", "Choose File…"] && look.fileMenu.indexOfSelectedItem == 1)
+        #expect(settings.contentView!.bounds.contains(look.hint.convert(look.hint.bounds, to: nil)) && look.hint.frame.width >= look.hint.intrinsicContentSize.width)
         _ = await PreviewLook.loaded()
         #expect(!look.note.stringValue.isEmpty && settings.frame.height > height && settings.contentView!.bounds.contains(look.note.convert(look.note.bounds, to: nil)))
         look.fileMenu.selectItem(at: 0)
