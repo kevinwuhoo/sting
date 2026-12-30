@@ -1,6 +1,7 @@
 import AppKit
 import SourceEditing
 import Testing
+import ToolRequest
 @testable import AppCore
 @testable import PreviewCore
 
@@ -19,7 +20,8 @@ import Testing
         return file
     }
     private func range(_ s: String, _ h: Harness) -> NSRange { (h.editor.text as NSString).range(of: s) }
-    private func lockItem(_ h: Harness) -> NSToolbarItem? { h.controller.window!.toolbar!.items.first { $0.itemIdentifier == DocumentWindowController.lockButton } }
+    private func lockItem(_ h: Harness) -> NSToolbarItem? { lockItem(h.controller) }
+    private func lockItem(_ c: DocumentWindowController) -> NSToolbarItem? { c.window!.toolbar!.items.first { $0.itemIdentifier == DocumentWindowController.lockButton } }
 
     /// Runs each of these on a locked document that has something to undo and to redo.
     private func nothingChanges(_ body: @MainActor (Harness, _ attempt: @escaping @MainActor (String, @MainActor () -> Void) -> Void) async throws -> Void) async throws {
@@ -467,6 +469,129 @@ import Testing
         #expect(h.controller.lockNotice != nil, "it comes back")
         view.keyDown(with: key("\u{1B}", in: h))
         #expect(h.controller.lockNotice == nil, "Escape closes it")
+    }
+
+    // MARK: With other features
+
+    @Test func anEmojiNameOpensNoList() async throws {
+        let h = try await Harness("Done \n"), view = h.editor.textView
+        defer { h.close(); Preference.emojiNames.isOn = true }
+        Preference.emojiNames.isOn = true
+        h.controller.window!.makeFirstResponder(view)
+        h.select(5)
+        h.controller.isLocked = true
+        for c in [":", "t", "a"] { view.keyDown(with: key(c, in: h)) }
+        #expect(h.controller.lockNotice?.pane === h.editor)
+        for c in [":", "t", "a"] { h.type(c) } // as an input method does it
+        #expect(!view.insertMenuOverlay.isOpen && !view.isInsertMenuVisible && h.editor.text == "Done \n")
+
+        h.controller.isLocked = false
+        for c in [":", "t", "a"] { h.type(c) }
+        #expect(view.isInsertMenuVisible, "the same keys open it without the lock")
+        h.controller.isLocked = true
+        #expect(!view.insertMenuOverlay.isOpen && !view.isInsertMenuVisible)
+        view.keyDown(with: key("\r", in: h)) // would choose from the list
+        #expect(h.controller.lockNotice != nil && h.editor.text == "Done :ta\n")
+    }
+
+    @Test func goToLineWorks() async throws {
+        let h = try await Harness((1...400).map { "line \($0)\n" }.joined()), view = h.editor.textView, window = h.controller.window!
+        defer { h.close() }
+        let saved = NSApp.mainMenu, delegate = AppDelegate()
+        NSApp.mainMenu = MainMenu.make(recents: delegate)
+        defer { NSApp.mainMenu = saved }
+        window.makeFirstResponder(view)
+        h.controller.isLocked = true
+        #expect(h.controller.lockedShortcuts?.refuse(key("l", in: h, .command)) == false)
+        h.controller.goToLine(nil)
+        let field = try #require(h.controller.goToLineBar?.field), input = try #require(field.currentEditor() as? NSTextView)
+        #expect(h.controller.lockedShortcuts?.refuse(key("v", in: h, .command)) == false, "a number can be pasted into the field")
+        input.insertText("200:3", replacementRange: NSRange(location: NSNotFound, length: 0))
+        input.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        #expect(view.selectedRange() == NSRange(location: h.editor.index.start(of: 199) + 2, length: 0))
+        #expect(h.editor.visibleLines().contains(199) && window.firstResponder === view)
+        #expect(h.controller.lockNotice == nil && h.controller.isLocked)
+    }
+
+    @Test func lineNumbersAreDrawnBehindTheLock() async throws {
+        let file = try write("one\ntwo\n"), h = try await Harness(contentsOf: file), view = h.editor.textView, wasOn = Preference.lineNumbers.isOn
+        defer { h.close(); Preference.lineNumbers.isOn = wasOn }
+        Preference.lineNumbers.isOn = false
+        h.controller.window!.makeFirstResponder(view)
+        h.controller.isLocked = true
+        #expect(view.overlays.first === view.lineNumbers && view.overlays.last === view.lockOverlay, "the lock is asked first about keys")
+        h.controller.toggleLineNumbers(nil)
+        func numbers() -> [Int] { view.lineNumbers.numbers(in: view.visibleRect).map(\.number) }
+        #expect(view.lineNumbers.isShown && numbers() == [1, 2, 3])
+        try Data("zero\none\ntwo\n".utf8).write(to: file, options: .atomic)
+        try await h.until("the new text") { h.editor.text.hasPrefix("zero") }
+        #expect(numbers() == [1, 2, 3, 4])
+        view.keyDown(with: key("x", in: h))
+        #expect(h.controller.lockNotice != nil && h.editor.text == "zero\none\ntwo\n")
+        h.controller.toggleLineNumbers(nil)
+        #expect(!view.lineNumbers.isShown)
+    }
+
+    @Test func copyAsRichTextWorks() async throws {
+        precondition(NSPasteboard.general.name != NSPasteboard.Name("Apple CFPasteboard general"))
+        let h = try await Harness("Some **bold** words\n"), board = NSPasteboard.general, delegate = AppDelegate()
+        defer { h.close() }
+        let item = try #require(MainMenu.make(recents: delegate).item(withTitle: "Edit")?.submenu?.item(withTitle: "Copy as Rich Text"))
+        h.controller.window!.makeFirstResponder(h.editor.textView)
+        h.controller.isLocked = true
+        for (selection, markdown) in [(NSRange(location: 5, length: 8), "**bold**"), (NSRange(location: 0, length: 0), "Some **bold** words\n")] {
+            board.clearContents()
+            h.select(selection.location, selection.length)
+            #expect(h.controller.validateMenuItem(item))
+            h.controller.copyAsRichText(nil)
+            try await h.until("copied", .seconds(20)) { h.controller.richTextCopy == nil }
+            #expect(board.string(forType: .string) == markdown)
+            #expect(board.string(forType: .html)?.contains("bold</") == true && board.data(forType: .rtf) != nil)
+        }
+        #expect(h.controller.lockNotice == nil)
+    }
+
+    @Test func theWordCountStays() async throws {
+        let usual = DocumentWindowController.defaults
+        DocumentWindowController.defaults = MemoryDefaults()
+        defer { DocumentWindowController.defaults = usual }
+        let file = try write("one two three\n"), h = try await Harness(contentsOf: file)
+        defer { h.close() }
+        func says(_ start: String) async throws { try await h.until(start) { h.controller.window!.subtitle.hasPrefix(start) } }
+        h.controller.isLocked = true
+        h.controller.toggleWordCount(nil)
+        try await says("3 words")
+        h.select(0, 7)
+        try await says("Selected: 2 words")
+        h.select(0)
+        try Data("one two three four\n".utf8).write(to: file, options: .atomic)
+        try await says("4 words")
+    }
+
+    /// In each layout, in a window that opens for it and in one that is open.
+    @Test(arguments: [OpeningLayout.editor, .split, .preview]) func theCommandLineToolGoesToTheLine(layout: OpeningLayout) async throws {
+        OpeningLayout.current = layout
+        defer { OpeningLayout.current = .split }
+        let file = try write((1...600).map { "Line \($0)\n\n" }.joined())
+        LockedFiles.set(true, for: file)
+        for (line, column) in [(801, 3), (301, 1)] {
+            await ToolRequests.open(OpenRequest(files: [.init(path: file.path(percentEncoded: false), line: line, column: column)]))
+            let document = try #require(NSDocumentController.shared.document(for: file) as? MarkdownDocument), c = document.windowController!
+            for _ in 0..<800 where c.window!.toolbar!.items.count < 4 { try await Task.sleep(for: .milliseconds(5)) } // with the lock
+            #expect(c.isLocked && lockItem(c) != nil && c.lockNotice == nil && c.layout.rawValue == ["editor": 0, "split": 1, "preview": 2][layout.rawValue])
+            #expect(c.editor.textView.selectedRange() == NSRange(location: c.editor.index.start(of: line - 1) + column - 1, length: 0))
+            #expect(abs(c.lineInView - Double(line - 1)) < 1.5, "\(c.lineInView)")
+            if let preview = c.preview, let pipeline = c.pipeline {
+                preview.keepRenderingWhenHidden()
+                var shown = -1.0
+                for _ in 0..<400 where abs(shown - Double(line - 1)) >= 2.5 {
+                    try await Task.sleep(for: .milliseconds(10))
+                    if pipeline.confirmedGeneration == pipeline.generation, let place = await preview.position() { shown = pipeline.shown.line(for: place) }
+                }
+                #expect(abs(shown - Double(line - 1)) < 2.5, "the preview is at \(shown)")
+            }
+        }
+        NSDocumentController.shared.document(for: file)?.close()
     }
 
     @Test func theMenuAndTheToolbarShowTheLock() async throws {
