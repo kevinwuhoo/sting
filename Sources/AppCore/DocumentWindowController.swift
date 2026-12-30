@@ -124,8 +124,15 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
         }
     }
 
-    /// For a document that opens further down, whatever size its window has by now.
-    private func keepOpeningLine() { if let line = editor.heldLine { editor.scroll(toSyncLine: line) } }
+    /// For a document that opens further down, whatever size its window has by now. In a new window the first attempt can
+    /// end far too early, while the heights of short lines are still estimates.
+    private func keepOpeningLine() {
+        guard let line = editor.heldLine else { return }
+        for _ in 0..<3 {
+            editor.scroll(toSyncLine: line)
+            if abs(editor.syncLine - line) < 1 { return }
+        }
+    }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
 
