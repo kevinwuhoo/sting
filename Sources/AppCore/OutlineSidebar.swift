@@ -14,8 +14,8 @@ final class OutlineSidebar: NSScrollView, NSOutlineViewDataSource, NSOutlineView
         fileprivate init(_ heading: OutlineHeading) { self.heading = heading }
     }
 
-    /// Clicks leave the keyboard where it was, so that typing can go on.
-    private final class HeadingsView: NSOutlineView {
+    /// Clicks leave the keyboard where it was, so that typing can go on. The list of files is one too.
+    class ListView: NSOutlineView {
         private var isClicked = false
         override var acceptsFirstResponder: Bool { !isClicked && NSApp.currentEvent?.type != .leftMouseDown && super.acceptsFirstResponder }
         override func mouseDown(with event: NSEvent) {
@@ -25,7 +25,7 @@ final class OutlineSidebar: NSScrollView, NSOutlineViewDataSource, NSOutlineView
         }
     }
 
-    let list: NSOutlineView = HeadingsView()
+    let list: NSOutlineView = ListView()
     let emptyNote = NSTextField(wrappingLabelWithString: "No Headings\nStart a line with # to add one.")
     /// The user picked the heading on this line.
     var onSelect: (Int) -> Void = { _ in }
@@ -96,6 +96,12 @@ final class OutlineSidebar: NSScrollView, NSOutlineViewDataSource, NSOutlineView
             replaceNodes(change)
             rebuildTree()
         }
+    }
+
+    /// Until the headings of another document are known.
+    func clear() {
+        show([])
+        emptyNote.isHidden = true
     }
 
     /// Headings that were edited or moved keep their node.

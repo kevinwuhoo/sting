@@ -135,6 +135,102 @@ public final class MarkdownDocument: NSDocument {
         super.save(sender)
     }
 
+    // MARK: Folder windows, see WindowFolder.swift
+
+    /// A file that was read off the main thread, by its name without symbolic links.
+    struct LoadedFile: Sendable { var url: URL, data: Data, date: Date? }
+
+    @concurrent static func load(_ url: URL) async throws -> LoadedFile {
+        let url = url.resolvingSymlinksInPath()
+        let date = try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date // first, see `contents`
+        return LoadedFile(url: url, data: try Data(contentsOf: url), date: date)
+    }
+
+    convenience init(_ loaded: LoadedFile) throws {
+        self.init()
+        fileType = Self.typeName
+        try read(from: loaded.data, ofType: Self.typeName)
+        fileModificationDate = loaded.date
+        fileURL = loaded.url
+    }
+
+    /// The state that AppKit has saved for the window may still name the document before this one.
+    func isOpenAfterRelaunch() {
+        invalidateRestorableState()
+        windowController?.invalidateRestorableState()
+        windowController?.window?.invalidateRestorableState()
+    }
+
+    /// The open documents for a file, or for the files in a folder.
+    static func opened(at url: URL) -> [MarkdownDocument] {
+        NSDocumentController.shared.documents.compactMap { $0 as? MarkdownDocument }.filter { document in
+            document.fileURL.map { $0.path == url.path || $0.path.hasPrefix(url.path + "/") } == true
+        }
+    }
+
+    /// A file or folder has a new name or place, and so have the documents in it. Some may have heard of it already.
+    static func follow(from old: URL, to new: URL) {
+        for document in opened(at: old) {
+            guard let path = document.fileURL?.path else { continue }
+            document.fileURL = URL(filePath: new.path + path.dropFirst(old.path.count), directoryHint: .notDirectory)
+        }
+    }
+
+    /// Whether the window can show something else without a loss. AppKit counts an edit only when its undo group closes.
+    var canLeave: Bool {
+        guard let editor = windowController?.editor else { return true }
+        return !isDocumentEdited && !hasUnautosavedChanges && (undoManager?.groupingLevel ?? 0) == 0 && !editor.isComposing
+            && !editor.isSavingImages && !skippedChange && !isPreparingToPrint && windowForSheet?.attachedSheet == nil
+    }
+
+    /// Saves what is not saved yet. False if the document has to stay open: it has no file, cannot be saved, or another
+    /// program has changed the file too.
+    func saveToLeave() async -> Bool {
+        guard let editor = windowController?.editor else { return true }
+        if editor.isComposing {
+            editor.textView.inputContext?.discardMarkedText()
+            editor.textView.unmarkText()
+        }
+        for _ in 0..<100 {
+            guard !skippedChange, !isPreparingToPrint, windowForSheet?.attachedSheet == nil, !isClosed else { return false }
+            await editor.savingImages?.value
+            if canLeave { return true }
+            if undoManager?.groupingLevel ?? 0 > 0 {
+                if NSApp.isRunning { NSApp.postEvent(Self.nothing, atStart: false) } // an idle app may leave the group open until then
+                try? await Task.sleep(for: .milliseconds(5))
+                continue
+            }
+            // Edited with nothing to autosave is text that AppKit has restored from elsewhere. The user has to decide.
+            guard fileURL != nil, hasUnautosavedChanges else { return false }
+            let error: (any Error)? = await withCheckedContinuation { done in autosave(withImplicitCancellability: false) { done.resume(returning: $0) } }
+            guard error == nil else { return false }
+        }
+        return false
+    }
+
+    private static var nothing: NSEvent {
+        NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0)!
+    }
+
+    /// Takes the place of the document in a window, which closes. Only if that `canLeave`. The editor, the preview and
+    /// its process go on with this text.
+    func takeOver(_ controller: DocumentWindowController) {
+        let old = controller.document as? MarkdownDocument
+        old?.storePosition()
+        old?.windowController = nil // or closing would stop the window's panes
+        old?.removeWindowController(controller)
+        windowController = controller
+        controller.replaceDocument(with: file.text, dialect: dialect, undoManager: undoManager)
+        file.text = ""
+        addWindowController(controller)
+        controller.show(format: file.format)
+        controller.folder = fileURL?.deletingLastPathComponent()
+        if let fileURL, let position = ResumePosition.of(fileURL) { controller.editor.resume(at: position) }
+        controller.startPreview()
+        old?.close()
+        reloadFromDisk() // if it was changed after it was read
+    }
+
     // MARK: Reading and writing
 
     public override func read(from data: Data, ofType typeName: String) throws {
@@ -328,6 +424,7 @@ public final class MarkdownDocument: NSDocument {
     private func followFile() {
         watcher = fileURL.map { url in FileWatcher(url) { [weak self] in self?.reloadFromDisk() } }
         windowController?.folder = fileURL?.deletingLastPathComponent()
+        windowController?.openFolder?.markShownFile()
         // After a rename AppKit takes on the file's current date, which hides anything written before the new
         // watcher started.
         if windowController != nil { reloadFromDisk(afterRename: true) }

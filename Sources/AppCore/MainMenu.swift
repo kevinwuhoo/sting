@@ -29,6 +29,7 @@ import SourceEditing
         add(to: main, "File", [
             item("New", #selector(NSDocumentController.newDocument(_:)), "n"),
             item("Open…", #selector(NSDocumentController.openDocument(_:)), "o"),
+            item("Quick Open…", #selector(AppDelegate.quickOpen(_:)), "O"),
             openRecent,
             .separator(),
             item("Close", #selector(NSWindow.performClose(_:)), "w"),
@@ -76,6 +77,7 @@ import SourceEditing
             .separator(),
             findMenu,
             item("Go to Line…", #selector(DocumentWindowController.goToLine(_:)), "l"),
+            item("Find in Folder…", #selector(DocumentWindowController.findInFolder(_:)), "F"),
             item("Check Spelling While Typing", #selector(NSTextView.toggleContinuousSpellChecking(_:))),
         ])
 
@@ -112,7 +114,7 @@ import SourceEditing
             callouts,
             format("Code Block", .codeBlock, "c", [.command, .option, .shift]),
             table,
-        ])
+        ]).delegate = LinkShortcut.shared
 
         // So that Command-+ works without Shift.
         let plus = item("Make Text Bigger", #selector(DocumentWindowController.makeTextBigger(_:)), "=")
@@ -126,6 +128,7 @@ import SourceEditing
             .separator(),
             item("Table of Contents", #selector(DocumentWindowController.toggleOutline(_:)), "s", [.command, .control]),
             item("Line Numbers", #selector(DocumentWindowController.toggleLineNumbers(_:))),
+            item("Files", #selector(DocumentWindowController.showFiles(_:)), "E"),
             item("Sync Scrolling", #selector(DocumentWindowController.toggleSyncScrolling(_:))),
             item("Load Remote Images", #selector(DocumentWindowController.toggleRemoteImages(_:))),
             item("Word Count", #selector(DocumentWindowController.toggleWordCount(_:))),
