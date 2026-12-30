@@ -124,6 +124,19 @@ import Testing
         #expect(titles(try await f.node("sub")) == ["New File", "New Folder", "Rename…", "Move to Trash", "Reveal in Finder"])
         #expect(titles(nil) == ["New File", "New Folder", "Reveal in Finder"])
 
+        // No line at either end, and never two together. AppKit adds one of its own to a menu that takes plug-ins.
+        for i in 0...10_000 { FileManager.default.createFile(atPath: f.url.path + "/sub/\(i).x", contents: nil) }
+        let sub = try await f.node("sub")
+        await f.folder.folder.load(sub)
+        let note = try #require(sub.children?.last)
+        #expect(note.isNote && f.files.list.menu?.allowsContextMenuPlugIns == false)
+        for node in [try await f.node("a.md"), sub, note, nil] {
+            let menu = try #require(f.files.list.menu)
+            f.files.fill(menu, for: node)
+            let lines = menu.items.map(\.isSeparatorItem)
+            #expect(lines.first == false && lines.last == false && !zip(lines, lines.dropFirst()).contains { $0 && $1 }, "\(node?.name ?? "empty area")")
+        }
+
         // The keys of the list.
         func key(_ characters: String, _ flags: NSEvent.ModifierFlags = []) -> NSEvent {
             NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: 0)!

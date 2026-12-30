@@ -45,6 +45,7 @@ final class FileSidebar: NSScrollView, NSOutlineViewDataSource, NSOutlineViewDel
         list.setAccessibilityLabel("Files")
         let menu = NSMenu()
         menu.delegate = self
+        menu.allowsContextMenuPlugIns = false // AppKit would end the menu with a line, even with nothing to put below it
         list.menu = menu
         documentView = list
         hasVerticalScroller = true
