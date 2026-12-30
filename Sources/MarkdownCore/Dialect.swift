@@ -6,6 +6,8 @@ public protocol Dialect: Sendable {
     /// Renders only `region.sourceLines`, given as `utf8`. Returns nil unless applying the result to `document`
     /// gives what `render` would for the whole text.
     func render(_ utf8: UnsafeBufferPointer<UInt8>, for region: EditRegion, in document: RenderedDocument) -> BlockPatch?
+    /// Counts the words that a reader reads. Only a text `isFromTop` of its document can start with frontmatter.
+    func count(_ utf8: UnsafeBufferPointer<UInt8>, isFromTop: Bool) -> TextCount
 }
 
 extension Dialect {
@@ -29,6 +31,10 @@ public actor Renderer {
     /// `text` holds `region.sourceLines`. Nil when only a full render will do.
     public func render(_ text: TextSnapshot, for region: EditRegion, in document: RenderedDocument, as dialect: some Dialect) -> BlockPatch? {
         text.withUTF8 { dialect.render($0, for: region, in: document) }
+    }
+
+    public func count(_ text: TextSnapshot, isFromTop: Bool = true, as dialect: some Dialect) -> TextCount {
+        text.withUTF8 { dialect.count($0, isFromTop: isFromTop) }
     }
 
     public func splice(from shown: RenderedDocument, to document: RenderedDocument) -> BlockSplice? {

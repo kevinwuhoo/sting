@@ -125,6 +125,7 @@ import SourceEditing
             item("Table of Contents", #selector(DocumentWindowController.toggleOutline(_:)), "s", [.command, .control]),
             item("Sync Scrolling", #selector(DocumentWindowController.toggleSyncScrolling(_:))),
             item("Load Remote Images", #selector(DocumentWindowController.toggleRemoteImages(_:))),
+            item("Word Count", #selector(DocumentWindowController.toggleWordCount(_:))),
             .separator(),
             item("Actual Size", #selector(DocumentWindowController.makeTextActualSize(_:)), "0"),
             item("Make Text Bigger", #selector(DocumentWindowController.makeTextBigger(_:)), "+"),

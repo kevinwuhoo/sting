@@ -15,7 +15,10 @@ final class DocumentController: NSDocumentController {
     }
 
     override func reopenDocument(for url: URL?, withContentsOf contents: URL, display: Bool, completionHandler: @escaping (NSDocument?, Bool, (any Error)?) -> Void) {
-        super.reopenDocument(for: url?.resolvingSymlinksInPath(), withContentsOf: contents, display: display, completionHandler: completionHandler)
+        // Two addresses that differ say that the contents are an autosaved copy, which AppKit deletes after a save. So
+        // the file's own must stay the same as the other.
+        let file = url?.resolvingSymlinksInPath(), isCopy = url?.path != contents.path
+        super.reopenDocument(for: file, withContentsOf: isCopy ? contents : file ?? contents, display: display, completionHandler: completionHandler)
     }
 
     override func beginOpenPanel(_ panel: NSOpenPanel, forTypes types: [String]?, completionHandler: @escaping (Int) -> Void) {

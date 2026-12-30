@@ -62,6 +62,7 @@ What the app does for its users is in the [user guide](https://sting.kevinformat
 - **Pasting asks the parser.** The clipboard's HTML is only read: nothing in it runs or loads. `MarkdownWriter.swift` escapes text only where the parser would otherwise read it differently.
 - **One rule decides what frontmatter is.** `FrontmatterRule.swift` holds it for the preview, the source colours and the typing help.
 - **The table of contents needs no parsing of its own.** The parser notes each heading as it renders, so the list updates with the edited block. In the Editor layout nothing is rendered, so there an open list renders the text in the background when typing pauses. Folding a section moves nothing but the list: while the heading being read is folded away, the one above it is highlighted instead.
+- **The word count reads the text by itself.** Adding up counts while rendering would have made every render pay for them, and the Editor layout renders nothing. So `WordCount.swift` waits for a pause and parses the text again in the background, which takes most text about as long as rendering it, and only while the count is shown. It lets the preview catch up first, because two parses of a long text at once hold each other up. `TextCount.swift` decides what a word is. The window's subtitle shows it, because that needs no room or layout of our own.
 - **Text size is not an edit.** The source font and the zoom of the preview change together, in all windows, and `TextSize.swift` has the steps. Undo keeps old text with its old font, so `EditorView` gives restored text the current one.
 - **The full parse is the authority.** Parsing only the edited blocks is what makes the preview quick, and `LocalEdit.swift` holds the rules for when that is safe. A test makes random edits and compares both results.
 - **The document knows its dialect.** `MarkdownDocument.defaultDialect` is the one place that decides it, options included. The preview, the table of contents, link suggestions, printing and export are handed the document's own, so none of them can disagree. A linked file is read as it would be if it were opened. A change of dialect starts the preview over, because edited blocks can only be added to what the same dialect made.
@@ -86,13 +87,11 @@ What the app does for its users is in the [user guide](https://sting.kevinformat
 git tag 1.1.0 && git push origin 1.1.0
 ```
 
-GitHub then runs `scripts/release.sh`, which builds, signs, notarizes and publishes that version. The tag has to be on `main`. The version comes from the tag, and the build number, which updates go by, is the number of commits. Releases are for Apple silicon only.
+GitHub then runs `scripts/release.sh`, which builds, signs, notarizes and publishes that version, and afterwards publishes the user guide from the same tag. The tag has to be on `main`. The version comes from the tag, and the build number, which updates go by, is the number of commits. Releases are for Apple silicon only.
 
 The app is published as `Sting.dmg`, for new users and for updates alike. The name has no version in it, because the website links to `releases/latest/download/Sting.dmg`. `scripts/make-dmg.sh` copies the app into `Resources/disk-image-template.dmg`, which holds the window's picture and layout; `scripts/dmg-template.py` explains how to change them. It is a disk image because an app opened in the Downloads folder runs from a read-only copy, where Sparkle cannot update it, and because people see where to drag it.
 
 Installed copies read `appcast.xml` from the latest GitHub release, so the repository has to be public. Drafts and prereleases do not count as the latest.
-
-To test the keys on GitHub, push a tag such as `1.1.0-test`. It does everything except publish. Delete the tag afterwards.
 
 **Sparkle is loaded, not linked.** `Updater.swift` loads it five seconds after launch, or when one of its menu items is chosen, so launch does not pay for it. An app built without `--release` has no Sparkle and no update menu items.
 
@@ -104,6 +103,8 @@ To test the keys on GitHub, push a tag such as `1.1.0-test`. It does everything 
 | `CERTIFICATE_PASSWORD` | The password of that file |
 | `NOTARY_KEY`, `NOTARY_KEY_ID`, `NOTARY_ISSUER` | An App Store Connect team API key (the text of the `.p8` file), its ID and the issuer ID |
 | `SPARKLE_KEY` | The private key that signs updates: `"$(scripts/sparkle.sh)/bin/generate_keys" --account sting -x file` |
+
+The guide needs no secrets. It is on GitHub Pages, with GitHub Actions as the source, and the environment `github-pages` accepts `main` and version tags.
 
 Keep a backup of the Sparkle key. Its public half is `update_key` in `scripts/build-app.sh`.
 
