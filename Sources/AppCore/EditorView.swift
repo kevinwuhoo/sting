@@ -119,6 +119,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     private var places: [Int: NSRange] = [:]
     private var lastPlace = 0
     var savingImages: Task<Void, Never>?
+    var isSavingImages: Bool { !places.isEmpty }
 
     func hold(_ range: NSRange) -> Int {
         lastPlace += 1
@@ -153,6 +154,27 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         textView.setSelectedRange(NSRange(location: 0, length: 0))
         textView.vim?.textWasLoaded()
         colorVisibleLines()
+    }
+
+    /// Another document takes the place of this one, with nothing left of the old: no undo, matches or place.
+    func replaceDocument(with text: String, undoManager: UndoManager?) {
+        stopGliding()
+        textView.breakUndoCoalescing()
+        for overlay in textView.overlays { overlay.focusLost() }
+        showFoundMatch(nil)
+        (found, marked, restored, undoHoldsOldSizes) = (nil, nil, nil, false)
+        documentUndoManager = undoManager
+        load(text)
+        edits = nil
+        editCount += 1 // for whoever is working on the old text
+        for overlay in textView.overlays { overlay.textChanged(byUser: false) }
+        heldLine = nil
+        contentView.scroll(to: .zero)
+        reflectScrolledClipView(contentView)
+        if isFindBarVisible {
+            findBar?.stop()
+            findBar?.refresh()
+        }
     }
 
     /// Swaps in new text by changing only the part that differs, so the caret, scroll position and undo survive.
