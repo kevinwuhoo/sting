@@ -12,7 +12,7 @@ final class VimBar: NSView, NSTextFieldDelegate {
     private(set) var isMovingKeyboard = false
     private var pause: Timer?
 
-    private static let rowHeight = 22.0, margin = 10.0, mostLines = 12
+    private static let rowHeight = 28.0, margin = 10.0, mostLines = 12
     /// How long the user has to pause before what they have typed so far is searched for.
     static let pauseLength = 0.12
 
