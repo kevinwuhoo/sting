@@ -60,6 +60,8 @@ import PreviewCore
     var allowsRemoteImages = false { didSet { if allowsRemoteImages != oldValue { reload() } } }
     /// False while the preview is hidden. Edits then cost nothing here.
     var isActive = true { didSet { pump() } }
+    /// The preview has yet to show the text as it is now, and is going to.
+    var isBehind: Bool { isActive && confirmedGeneration != generation }
     public var onShown: (Int) -> Void = { _ in }
     /// The page is about to be replaced, which loses its scroll position.
     var onReload: () -> Void = {}
