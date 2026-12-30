@@ -27,7 +27,7 @@ sting plan.md notes.md
 
 Sting starts if it isn't running. Several files open as tabs. If a file doesn't exist, you get an empty document with that name, and the file is made when you start typing or save. Its folder has to exist.
 
-Sting opens files only, not folders.
+The command opens files only. To open a [folder](/guides/folders/), choose **File > Open…** in Sting.
 
 ### Go to a line
 
