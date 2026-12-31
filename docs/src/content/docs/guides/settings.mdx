@@ -5,9 +5,9 @@ description: What each setting does, and what changes when you turn it off or ch
 
 import Clip from '../../../components/Clip.astro';
 
-Open the settings with **Sting > Settings** (**⌘,**). Every checkbox is on at first, except **Show line numbers** and [Vim keys](#vim-keys). A change applies at once, in every window, and Sting remembers it.
+Open the settings with **Sting > Settings** (**⌘,**). Every checkbox is on at first, except **Show line numbers** and [Vim keys](#vim-keys). A change applies at once, in every window, and Sting remembers it. The round **?** button at the bottom of the window opens this page.
 
-<Clip still name="settings" alt="The Settings window: menus for the appearance, the preview theme, your own CSS and the source font, a list of checkboxes under Editing, Preview and Files, a menu for where added images are saved, and a round help button." />
+<Clip still name="settings" alt="The Settings window: menus for the appearance, the layout documents open in, the preview theme, extra CSS and the source font, a list of checkboxes under Editing, Preview and Files, a row that shows which app opens Markdown files, a menu for where added images are saved, and a round help button with the words Browse the guide to learn about each setting." />
 
 ## Appearance
 
@@ -154,6 +154,19 @@ When you open a file again, the cursor and both panes are [where they were](/gui
 
 **When it's off,** files open at the top. Turning it off also deletes what Sting has remembered.
 
+## Markdown files
+
+This shows which app opens when you double-click a Markdown file in Finder. It covers files ending in `.md`, `.markdown`, `.mdown`, `.mkd` and `.mdx`.
+
+- **"Sting is the default app"** means that Sting opens them all, and there's nothing to click.
+- **Use Sting** is next to each kind of file that opens in another app, or in none. Click it to open that kind in Sting.
+
+macOS will ask you to confirm. It asks about each kind of file on its own, so there's a button for each. How many kinds there are depends on the other apps on your Mac: `.md` and `.markdown` usually belong together, and the others may be separate.
+
+If another app on your Mac uses `.mdown`, `.mkd` or `.mdx` for more than Markdown, Sting leaves that one alone and doesn't list it. Plain text files (`.txt`) keep the app they have.
+
+To go back to another app, [choose it in Finder](/#open-markdown-files-with-sting).
+
 ## Added images
 
 Choose where Sting saves the images you [paste or drop](/guides/images-and-links/#paste-or-drop-an-image):
@@ -172,16 +185,3 @@ Choose where Sting saves the images you [paste or drop](/guides/images-and-links
 Sting makes the folder when you add the first image. If you move or share a document, its images have to go along, which is easiest with a folder next to it.
 
 Changing this doesn't move images you've already added, and they still show.
-
-## Markdown files
-
-This shows which app opens when you double-click a Markdown file in Finder. It covers files ending in `.md`, `.markdown`, `.mdown`, `.mkd` and `.mdx`.
-
-- **"Sting is the default app"** means that Sting opens them all, and there's nothing to click.
-- **Use Sting** is next to each kind of file that opens in another app, or in none. Click it to open that kind in Sting.
-
-macOS will ask you to confirm. It asks about each kind of file on its own, so there's a button for each. How many kinds there are depends on the other apps on your Mac: `.md` and `.markdown` usually belong together, and the others may be separate.
-
-If another app on your Mac uses `.mdown`, `.mkd` or `.mdx` for more than Markdown, Sting leaves that one alone and doesn't list it. Plain text files (`.txt`) keep the app they have.
-
-To go back to another app, [choose it in Finder](/#open-markdown-files-with-sting).
