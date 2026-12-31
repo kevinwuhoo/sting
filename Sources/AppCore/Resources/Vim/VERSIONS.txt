@@ -1,0 +1,22 @@
+The Vim engine of CodeMirror, unchanged. vim-adapter.js is ours, apart from two functions named in it.
+
+vim.js              packages/codemirror-vim-core/vim.js
+  source            https://github.com/replit/codemirror-vim
+  commit            c3131c442069cbe762c7d3c78295b2d98e853bc6
+  file SHA-256      763dddb9adae610a3aa6aa518c7d2081e62ee1b11cdfaf4592e8f81719539722
+  licence           MIT, codemirror-vim-LICENSE.txt
+  licence SHA-256   aa8f65819a471c1a25fb3c0816c5a75e45f009b7899d292ee3cc70d9dbdd8f7e
+
+vim_test.js         its tests, from the same commit, in Tests/AppTests/Resources. Not part of the app.
+  file SHA-256      b767986fd26bca38bb78f9ccc46cdc7020beb07f641a7a8b1b1c7f47217ccf44
+
+VimFilesTests compares all three files with these hashes. Do not edit them: what has to differ goes in vim-adapter.js. The word
+`export` before `function initVim` is left out when the text is loaded, because JavaScriptCore runs it as a plain script.
+
+To update:
+1. Get both files at one commit of the repository above. Do not run them yet.
+2. Read the whole difference. Look for anything that reaches outside the engine: `eval`, `Function(`, `import`, `fetch`,
+   `XMLHttpRequest`, `window`, `document`, `navigator`, and names that VimBoundaryTests does not list.
+3. Check that the licence is still the same, and look for advisories about the package.
+4. Put in the files, the commit and the hashes here and in VimFilesTests.
+5. Run the tests. VimSuiteTests runs the engine's own tests against the source pane and lists the ones that are known to fail.

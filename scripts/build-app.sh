@@ -19,6 +19,7 @@ cp Resources/Assets.car Resources/Sting.icns "$app/Contents/Resources/" # the ic
 cp -R Sources/PreviewCore/Resources/Drawing "$app/Contents/Resources/Drawing"
 cp .build/checkouts/swift-cmark/COPYING "$app/Contents/Resources/swift-cmark-LICENSE.txt"
 cp Resources/gemoji-LICENSE.txt "$app/Contents/Resources/gemoji-LICENSE.txt" # for the names in EmojiTable.swift
+cp Sources/AppCore/Resources/Vim/codemirror-vim-LICENSE.txt "$app/Contents/Resources/codemirror-vim-LICENSE.txt"
 cp "$(swift build -c release --show-bin-path)/Sting" "$app/Contents/MacOS/Sting"
 strip -x "$app/Contents/MacOS/Sting"
 tool="$app/Contents/Helpers/sting" # not in MacOS, where it would have the same name as the app itself

@@ -55,6 +55,7 @@ final class LockOverlay: SourceOverlay {
 
     /// Keys that write something. Those that stand for a command, such as Return, come as the command.
     override func handles(key event: NSEvent) -> Bool {
+        if let vim = textView.vim, !vim.mode.typesText { return false } // its keys are commands, and it says which of them are refused
         guard event.modifierFlags.isDisjoint(with: [.command, .control]), let first = event.charactersIgnoringModifiers?.unicodeScalars.first,
               first.value >= 0x20, first.value != 0x7F, !(0xF700...0xF8FF).contains(first.value) else { return false } // arrows and the like are in that range
         editor?.refuseEdit()

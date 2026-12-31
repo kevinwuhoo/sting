@@ -95,6 +95,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         if Preference.lineNumbers.isOn { textView.lineNumbers.show(true) }
         textView.beforeDrawing = { [weak self] in
             self?.colorVisibleLines()
+            self?.textView.vim?.markMatches()
             self?.highlightMatches()
         }
         textView.onUserInput = { [weak self] in self?.userWillScroll() }
@@ -105,6 +106,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         textView.postsFrameChangedNotifications = true
         center.addObserver(self, selector: #selector(heightChanged), name: NSView.frameDidChangeNotification, object: textView)
         center.addObserver(self, selector: #selector(userWillScroll), name: NSScrollView.willStartLiveScrollNotification, object: self)
+        textView.applyVimKeys()
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
@@ -172,6 +174,7 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         isColored = Array(repeating: false, count: index.count)
         textView.lineNumbers.textLoaded()
         textView.setSelectedRange(NSRange(location: 0, length: 0))
+        textView.vim?.textWasLoaded()
         colorVisibleLines()
     }
 
@@ -354,10 +357,15 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     /// Only bookkeeping happens here. Changing attributes at this point would widen the edited range and
     /// make `NSTextView` move the caret.
     public func textStorage(_ storage: NSTextStorage, willProcessEditing mask: NSTextStorageEditActions, range: NSRange, changeInLength delta: Int) {
-        if mask.contains(.editedCharacters) { version += 1 }
-        guard !isLoading, mask.contains(.editedCharacters) else { return }
-        if !places.isEmpty { movePlaces(past: range, delta: delta) }
+        guard mask.contains(.editedCharacters), !isInBatch else { return }
+        version += 1
+        guard !isLoading else { return }
         if undoHoldsOldSizes, let undo = documentUndoManager, undo.isUndoing || undo.isRedoing { noteRestored(range, delta: delta) }
+        noteEdit(range, delta: delta)
+    }
+
+    private func noteEdit(_ range: NSRange, delta: Int) {
+        if !places.isEmpty { movePlaces(past: range, delta: delta) }
         let change = index.edit(location: range.location, newLength: range.length, delta: delta, read: read)
         if change.replaced.count != change.insertedCount {
             isColored.replaceSubrange(change.replaced, with: repeatElement(false, count: change.insertedCount))
@@ -365,7 +373,30 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
         for line in change.dirty { isColored[line] = false }
         let edit = LineChange(old: change.replaced, newCount: change.insertedCount)
         edits = edits?.followed(by: edit) ?? edit
+        textView.vim?.textWasEdited(range, delta: delta, byUser: !isUpdating)
     }
+
+    private var isInBatch = false
+
+    /// Starts several changes that are one to the text view and its layout, while the line index follows each of them.
+    /// Nothing may look at the layout before the end.
+    func beginBatch() {
+        isInBatch = true
+        storage.beginEditing()
+    }
+    func replaceInBatch(_ range: NSRange, with text: String) {
+        storage.replaceCharacters(in: range, with: NSAttributedString(string: text, attributes: SyntaxTheme.base))
+        version += 1
+        let length = text.utf16.count
+        noteEdit(NSRange(location: range.location, length: length), delta: length - range.length)
+    }
+    func endBatch() {
+        storage.endEditing()
+        isInBatch = false
+    }
+
+    /// Undo in Vim's sense, see VimUndo.swift.
+    var undoSteps: UndoSteps?
 
     /// Lets AppKit check the fonts of all the text, for characters that need another one. It does that lazily, and
     /// until it has reached the end of the text once, every key makes it check the next 64 K characters again.
@@ -482,6 +513,25 @@ public final class EditorView: NSScrollView, NSTextViewDelegate, @preconcurrency
     public override func setFrameSize(_ size: NSSize) {
         super.setFrameSize(size)
         placeOverlays()
+    }
+
+    /// A view below the text, which gets that much less room.
+    var bottomBar: NSView? {
+        didSet {
+            guard bottomBar !== oldValue else { return }
+            oldValue?.removeFromSuperview()
+            if let bottomBar { addSubview(bottomBar) }
+            tile()
+        }
+    }
+    public override func tile() {
+        super.tile()
+        guard let bottomBar else { return }
+        let height = min(bottomBar.frame.height, bounds.height), end = bounds.height - height
+        bottomBar.frame = NSRect(x: 0, y: isFlipped ? end : 0, width: bounds.width, height: height)
+        for view in [contentView, verticalScroller].compactMap({ $0 }) where view.frame.maxY > end {
+            view.setFrameSize(NSSize(width: view.frame.width, height: max(0, end - view.frame.minY)))
+        }
     }
 
     private func placeOverlays() {
@@ -682,6 +732,32 @@ public final class SourceTextView: NSTextView {
             overlays.removeAll { $0 === oldValue }
             if let lockOverlay { overlays.append(lockOverlay) }
         }
+    }
+    /// Vim's modes and commands. Nil unless the user has turned them on, and then the overlay behind all the others.
+    private(set) var vim: VimPane?
+
+    /// Takes on the setting.
+    func applyVimKeys() {
+        guard Preference.vimKeys.isOn != (vim != nil) else { return }
+        if let vim {
+            vim.stop()
+            overlays.removeAll { $0 === vim }
+            self.vim = nil
+        } else {
+            let pane = VimPane(over: self)
+            vim = pane
+            overlays.insert(pane, at: 0)
+            pane.start()
+        }
+    }
+
+    public override func shouldChangeText(inRanges ranges: [NSValue], replacementStrings: [String]?) -> Bool {
+        vim?.textWillChange()
+        return super.shouldChangeText(inRanges: ranges, replacementStrings: replacementStrings)
+    }
+
+    public override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
+        vim?.target(for: action) ?? super.supplementalTarget(forAction: action, sender: sender)
     }
     // These have names because they make room for each other, and because commands use them.
     private(set) lazy var lineNumbers = LineNumbers(over: self)

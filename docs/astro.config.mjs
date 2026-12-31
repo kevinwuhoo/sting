@@ -45,6 +45,7 @@ export default defineConfig({
 						'guides/themes',
 						'guides/folders',
 						'guides/command-line',
+						'guides/vim-keys',
 						'guides/settings',
 						'guides/updates',
 					],

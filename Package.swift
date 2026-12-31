@@ -36,12 +36,17 @@ let package = Package(
                     .embedInCode("Resources/Web"),
                 ]),
         // AppKit + WebKit. A library so that tests and benchmarks drive the real app.
-        .target(name: "AppCore", dependencies: ["Frontmatter", "MarkdownCore", "SourceHighlighting", "DocumentIO", "SourceEditing", "PreviewCore", "ToolRequest"]),
+        .target(name: "AppCore", dependencies: ["Frontmatter", "MarkdownCore", "SourceHighlighting", "DocumentIO", "SourceEditing", "PreviewCore", "ToolRequest"],
+                exclude: ["Resources/Vim/VERSIONS.txt", "Resources/Vim/codemirror-vim-LICENSE.txt"],
+                // The Vim engine, unchanged, and our half of what connects it. Embedded for the same reason as above.
+                resources: [.embedInCode("Resources/Vim/vim.js"), .embedInCode("Resources/Vim/vim-adapter.js")]),
         .executableTarget(name: "Sting", dependencies: ["AppCore"]),
 
         .target(name: "TestCorpus"),
         .executableTarget(name: "bench", dependencies: ["AppCore", "PreviewCore", "MarkdownCore", "SourceHighlighting", "TestCorpus"]),
         .testTarget(name: "CoreTests", dependencies: ["MarkdownCore", "SourceHighlighting", "DocumentIO", "SourceEditing", "TestCorpus", "ToolRequest"]),
-        .testTarget(name: "AppTests", dependencies: ["AppCore", "PreviewCore", "MarkdownCore", "SourceHighlighting", "SourceEditing", "TestCorpus", "ToolRequest"]),
+        .testTarget(name: "AppTests", dependencies: ["AppCore", "PreviewCore", "MarkdownCore", "SourceHighlighting", "SourceEditing", "TestCorpus", "ToolRequest"],
+                // The Vim engine's own tests, unchanged, and what runs them. The tests read them where they are.
+                exclude: ["Resources"]),
     ]
 )

@@ -45,13 +45,18 @@ import AppKit
     static let tableBar = Preference("Show table bar", offKey: "hidesTableBar", onChange: { eachEditor { $0.tableBarOverlay.settingChanged() } })
     static let markdownPaste = Preference("Paste web pages and tables as Markdown", offKey: "pastesWithoutMarkdown")
 
+    static let vimKeys: Preference = Preference("Vim keys", onKey: "usesVimKeys") {
+        eachEditor { $0.applyVimKeys() }
+        if !Preference.vimKeys.isOn { VimEngine.discard() }
+    }
+
     private static func eachEditor(_ change: (SourceTextView) -> Void) {
         for window in NSApplication.shared.windows { (window.windowController as? DocumentWindowController).map { change($0.editor.textView) } }
     }
 
     /// What the Settings window shows, in order.
     static let groups: [(title: String, preferences: [Preference])] = [
-        ("Editing", [completion, formatBar, insertMenu, linkTargets, emojiNames, tableBar, tableButtons, markdownPaste, listIndent, lineNumbers]),
+        ("Editing", [completion, formatBar, insertMenu, linkTargets, emojiNames, tableBar, tableButtons, markdownPaste, listIndent, lineNumbers, vimKeys]),
         ("Preview", [doubleClick]),
         ("Files", [resume]),
     ]

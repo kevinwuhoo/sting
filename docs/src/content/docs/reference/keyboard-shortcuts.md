@@ -131,6 +131,18 @@ These work in the source pane, but not in frontmatter. In code blocks, only the 
 | Return or Tab | Inserts its name |
 | Escape | Closes the list |
 
+## Vim keys
+
+With [Vim keys](/guides/vim-keys/) on, keys without ⌘ are Vim's while the source has the keyboard. These are Sting's own meanings:
+
+| Key | What it does |
+|---|---|
+| `:w` | Saves the document |
+| `:q` | Closes the window |
+| `:wq` or `:x` | Saves, then closes the window |
+| `"+y` and `"+p` | Copy to and paste from the clipboard |
+| Escape | Closes an open menu, or else goes to normal mode |
+
 ## View
 
 With ⌥ added, ⌘1 to ⌘3 make headings instead of changing the layout, and ⌘0 turns a heading back into body text.
