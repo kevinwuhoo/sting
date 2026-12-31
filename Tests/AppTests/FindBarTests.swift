@@ -284,13 +284,14 @@ import Testing
     @Test func asksAgainWhenThereIsNoCount() async throws {
         final class Host: FindHost {
             var findBar: FindBar?, asked = 0
-            let isFindBarVisible = true, canReplace = false, drawsLineBelowFindBar = false, canFind = true, hasSelection = false
+            let isFindBarVisible = true, canReplace = false, isLocked = false, drawsLineBelowFindBar = false, canFind = true, hasSelection = false
             var documentUndoManager: UndoManager? { nil }
             func showFindBar() {}
             func hideFindBar() {}
             func findBarHeightChanged() {}
             func searchChanged() {}
             func willFind() {}
+            func refuseEdit() {}
             func selectFirst(_ rules: FindRules?) async {}
             func selectNext(_ rules: FindRules, backwards: Bool) async {}
             func shareSelection() {}

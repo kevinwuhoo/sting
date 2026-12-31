@@ -57,7 +57,7 @@ import AppKit
     ]
 }
 
-/// The appearance, where images go, a checkbox for every preference, and a button that opens the guide. Made when it is first opened.
+/// The appearance, the layout that documents open in, where images go, a checkbox for every preference, and a button that opens the guide. Made when it is first opened.
 final class SettingsWindow: NSWindow {
     private(set) static var shared: SettingsWindow?
 
@@ -69,6 +69,7 @@ final class SettingsWindow: NSWindow {
 
     let help = NSButton()
     let appearanceMenu = NSPopUpButton()
+    let layoutMenu = NSPopUpButton()
     private(set) var imageFolder: ImageFolderSetting!
     private(set) var checkboxes: [(button: NSButton, preference: Preference)] = []
 
@@ -88,6 +89,12 @@ final class SettingsWindow: NSWindow {
         appearanceMenu.action = #selector(changeAppearance)
         appearanceMenu.setAccessibilityLabel("Appearance")
         grid.addRow(with: [NSTextField(labelWithString: "Appearance"), appearanceMenu])
+        layoutMenu.addItems(withTitles: OpeningLayout.allCases.map(\.title))
+        layoutMenu.selectItem(at: OpeningLayout.allCases.firstIndex(of: OpeningLayout.current)!)
+        layoutMenu.target = self
+        layoutMenu.action = #selector(changeOpeningLayout)
+        layoutMenu.setAccessibilityLabel("Layout that documents open in")
+        grid.addRow(with: [NSTextField(labelWithString: "Open documents in"), layoutMenu])
         for group in Preference.groups {
             for (j, preference) in group.preferences.enumerated() {
                 let button = NSButton(checkboxWithTitle: preference.title, target: self, action: #selector(toggle))
@@ -161,6 +168,10 @@ final class SettingsWindow: NSWindow {
 
     @objc private func changeAppearance(_ menu: NSPopUpButton) {
         Appearance.current = Appearance.allCases[menu.indexOfSelectedItem]
+    }
+
+    @objc private func changeOpeningLayout(_ menu: NSPopUpButton) {
+        OpeningLayout.current = OpeningLayout.allCases[menu.indexOfSelectedItem]
     }
 
     func showStates() { for (button, preference) in checkboxes { button.state = preference.isOn ? .on : .off } }
