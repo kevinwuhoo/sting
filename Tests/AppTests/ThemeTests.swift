@@ -321,7 +321,9 @@ import WebKit
         let folder = try temporaryFolder(), file = folder.appending(path: "None")
         defer { try? FileManager.default.removeItem(at: folder) }
         try Data("@import 'x';".utf8).write(to: file)
-        let settings = SettingsWindow(), look = settings.look!, height = settings.frame.height
+        let settings = SettingsWindow(), look = settings.look!
+        try await Task.sleep(for: .milliseconds(500)) // the row about the default app finds its lines, which changes the height once
+        let height = settings.frame.height
         #expect(look.fileMenu.itemTitles == ["None", "", "Choose File…"] && look.fileMenu.indexOfSelectedItem == 0)
         look.use(file)
         #expect(look.fileMenu.itemTitles == ["None", "None", "", "Choose File…"] && look.fileMenu.indexOfSelectedItem == 1)

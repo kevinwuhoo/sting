@@ -74,6 +74,7 @@ final class SettingsWindow: NSWindow {
     private(set) var look: PreviewLookSetting!
     let sourceFont = SourceFontSetting()
     private(set) var imageFolder: ImageFolderSetting!
+    private(set) var defaultApp: DefaultAppSetting!
     private(set) var checkboxes: [(button: NSButton, preference: Preference)] = []
 
     init() {
@@ -129,6 +130,10 @@ final class SettingsWindow: NSWindow {
             for i in 1...2 { grid.row(at: grid.numberOfRows - i).isHidden = !imageFolder.isCustom }
             fitContent()
         }
+        defaultApp = DefaultAppSetting { [unowned self] in fitContent() }
+        let filesRow = grid.addRow(with: [NSTextField(labelWithString: "Markdown files"), defaultApp.view])
+        filesRow.topPadding = 12
+        filesRow.cell(at: 1).xPlacement = .fill
         grid.addRow(with: [NSTextField(labelWithString: "Added images"), imageFolder.menu]).topPadding = 12
         grid.addRow(with: [NSGridCell.emptyContentView, imageFolder.field])
         Self.style(imageFolder.note)
@@ -167,9 +172,7 @@ final class SettingsWindow: NSWindow {
         center()
     }
 
-    /// Beside the help button, which opens the guide's page about the settings.
-    static let helpText = "Browse the guide to learn about each setting"
-    /// After rows have come or gone.
+    /// The top of the window stays where it is.
     private func fitContent() {
         guard let contentView else { return }
         let top = frame.maxY
@@ -177,7 +180,10 @@ final class SettingsWindow: NSWindow {
         setFrameTopLeftPoint(NSPoint(x: frame.minX, y: top))
     }
 
-    private static func style(_ note: NSTextField) {
+    /// Beside the help button, which opens the guide's page about the settings.
+    static let helpText = "Browse the guide to learn about each setting"
+
+    static func style(_ note: NSTextField) {
         note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         note.textColor = .secondaryLabelColor
         note.isSelectable = false
@@ -196,6 +202,12 @@ final class SettingsWindow: NSWindow {
 
     @objc private func toggle(_ button: NSButton) {
         checkboxes.first { $0.button === button }?.preference.isOn = button.state == .on
+    }
+
+    /// The default app may have changed in Finder since.
+    override func becomeKey() {
+        super.becomeKey()
+        defaultApp.refresh()
     }
 
     override func cancelOperation(_ sender: Any?) { close() }
