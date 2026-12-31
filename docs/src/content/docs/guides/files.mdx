@@ -1,6 +1,6 @@
 ---
 title: Files and saving
-description: Autosave, printing, PDF and HTML export, copying as rich text, changes from other programs, and text encodings.
+description: Autosave, printing, PDF and HTML export, copying as rich text, changes from other programs, files you can't change, and text encodings.
 ---
 
 import Clip from '../../../components/Clip.astro';
@@ -21,9 +21,9 @@ Sting remembers this for the last 100 files. To always start at the top, turn of
 
 Press **⌘P** to print, or choose **File > Export as PDF…** to save a PDF. Links in the PDF can be clicked.
 
-You get the document as the preview shows it, with your latest edits, whichever layout you're in. A few things are different on paper:
+You get the document as the preview shows it, with your [theme and CSS](/guides/themes/) and your latest edits, whichever layout you're in. A few things are different on paper:
 
-- **Colors** are always the light ones, even in Dark Mode.
+- **Colors** are always the light ones, even in Dark Mode, and the page is white in every theme.
 - **Long lines of code** continue on the next line, and tables that are too wide are made smaller.
 - **Collapsible sections** are open.
 - **Images from the web** are included only if you turned on **View > Load Remote Images**.
@@ -34,7 +34,7 @@ To change the paper size or orientation for both, choose **File > Page Setup…*
 
 ## Export as HTML
 
-Choose **File > Export as HTML…** to save the document as a web page. It's a single file that looks like the preview, in light or dark to suit the reader's system, and it opens in any browser, even offline. It includes your latest edits, whichever layout you're in. Your document doesn't change.
+Choose **File > Export as HTML…** to save the document as a web page. It's a single file that looks like the preview, with your [theme and CSS](/guides/themes/), in light or dark to suit the reader's system, and it opens in any browser, even offline. It includes your latest edits, whichever layout you're in. Your document doesn't change.
 
 The page's title is the `title:` in the [frontmatter](/guides/writing-markdown/#frontmatter), or else the first heading, or else the file's name.
 
@@ -65,6 +65,8 @@ You can open files from Finder, with **⌘O**, or [from a terminal](/guides/comm
 
 Sting opens Markdown and most other text files, and [folders](/guides/folders/) of them. In the **Open** window, files that macOS doesn't recognize as text are dimmed, which can include `.env` and `.rst` files.
 
+To open Markdown files in Sting with a double-click in Finder, click [**Use Sting**](/guides/settings/#markdown-files) in **Sting > Settings** (**⌘,**). If there are several, use the one next to `.md`.
+
 If it says **"This doesn't look like a text file"**, the file holds something else, such as an image, or uses an encoding that Sting can't recognize.
 
 ## Changes made by other programs
@@ -76,6 +78,14 @@ If you have unsaved edits, yours stay, and a bar at the top of the window says t
 - **Click Reload** to replace your edits with the version on disk. Undo brings your edits back.
 - **Undo your edits** until none are left. The new version then appears by itself.
 - **Keep working.** When you save, macOS tells you that another application changed the file and asks what to do.
+
+This also works in a [document you've locked](/guides/editing/#lock-a-document). To undo the change there, unlock the document first.
+
+## Files you can't change
+
+If a file is locked in Finder, or you aren't allowed to write to it, macOS shows **Locked** next to its name in the title bar. When you start typing, macOS says that the file is locked and lets you unlock it, make a duplicate, or cancel.
+
+This is separate from **File > Lock Document**, which [locks a document only in Sting](/guides/editing/#lock-a-document) and shows a lock button before the document's name. While a document is locked that way, **Revert to Saved** and **Convert to UTF-8** are dimmed.
 
 ## Encodings and line endings
 

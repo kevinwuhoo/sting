@@ -14,6 +14,7 @@ description: Sting's menu shortcuts, and the keys that help while you type.
 | Close | ⌘W |
 | Save | ⌘S |
 | Duplicate | ⇧⌘S |
+| Lock Document | ⌃⌘L |
 | Page Setup | ⇧⌘P |
 | Print | ⌘P |
 

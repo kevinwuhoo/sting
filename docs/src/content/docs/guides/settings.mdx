@@ -7,7 +7,7 @@ import Clip from '../../../components/Clip.astro';
 
 Open the settings with **Sting > Settings** (**⌘,**). Every checkbox is on at first, except **Show line numbers** and [Vim keys](#vim-keys). A change applies at once, in every window, and Sting remembers it.
 
-<Clip still name="settings" alt="The Settings window: a menu for the appearance, a list of checkboxes under Editing, Preview and Files, a menu for where added images are saved, and a round help button." />
+<Clip still name="settings" alt="The Settings window: menus for the appearance, the preview theme, your own CSS and the source font, a list of checkboxes under Editing, Preview and Files, a menu for where added images are saved, and a round help button." />
 
 ## Appearance
 
@@ -17,6 +17,31 @@ Choose how Sting looks:
 - **Light** and **Dark** stay that way, whatever your Mac is set to.
 
 This changes the source, the preview and its diagrams. [Printed pages and PDFs](/guides/files/#print-or-export-as-pdf) are always light, and [exported web pages](/guides/files/) suit the reader's system.
+
+## Open documents in
+
+Choose the [layout](/guides/editing/#choose-a-layout) that documents open in:
+
+- **Split** shows the source and the preview. This is the setting at first.
+- **Editor** shows only the source, and **Preview** only the preview.
+- **Layout used last** is the one you chose most recently with the toolbar, the **View** menu or the keyboard, in any window. If you have several windows open, only that last choice counts, not which window is in front.
+
+This applies to documents you open from then on, including those that reopen when you start Sting. Windows that are already open stay as they are. A new, empty document opens in Split instead of Preview, so that you have somewhere to type.
+## Preview theme
+
+Choose how documents look in the preview: **GitHub**, **Book** or **Compact**. [Themes and your own CSS](/guides/themes/#choose-a-theme) describes them. **GitHub** is the theme at first.
+
+## Extra CSS
+
+Choose a CSS file of your own that is added on top of the theme. It only needs the rules you want to change. [Themes and your own CSS](/guides/themes/#use-your-own-css) has an example and says what the file can do. Choose **None** to stop using it.
+
+## Source font
+
+Choose the font of the source. The menu lists the fonts installed on your Mac, those with letters of equal width first. **System Monospaced** is the font at first.
+
+With a font from **Other Fonts**, the columns of a table no longer line up in the source. The preview isn't affected.
+
+To change the size, use [**⌘+** and **⌘-**](/guides/editing/#change-the-text-size).
 
 ## Editing
 
@@ -147,3 +172,16 @@ Choose where Sting saves the images you [paste or drop](/guides/images-and-links
 Sting makes the folder when you add the first image. If you move or share a document, its images have to go along, which is easiest with a folder next to it.
 
 Changing this doesn't move images you've already added, and they still show.
+
+## Markdown files
+
+This shows which app opens when you double-click a Markdown file in Finder. It covers files ending in `.md`, `.markdown`, `.mdown`, `.mkd` and `.mdx`.
+
+- **"Sting is the default app"** means that Sting opens them all, and there's nothing to click.
+- **Use Sting** is next to each kind of file that opens in another app, or in none. Click it to open that kind in Sting.
+
+macOS will ask you to confirm. It asks about each kind of file on its own, so there's a button for each. How many kinds there are depends on the other apps on your Mac: `.md` and `.markdown` usually belong together, and the others may be separate.
+
+If another app on your Mac uses `.mdown`, `.mkd` or `.mdx` for more than Markdown, Sting leaves that one alone and doesn't list it. Plain text files (`.txt`) keep the app they have.
+
+To go back to another app, [choose it in Finder](/#open-markdown-files-with-sting).

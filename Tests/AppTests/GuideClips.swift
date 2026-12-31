@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+import UniformTypeIdentifiers
 @testable import AppCore
 @testable import PreviewCore
 @testable import SourceEditing
@@ -339,6 +340,14 @@ import Testing
     @Test(.enabled(if: folder != nil), arguments: looks) func settings(isDark: Bool) async throws {
         Harness.startApp()
         Film.lookActive
+        let apps = DefaultApps.system
+        defer { DefaultApps.system = apps }
+        let markdown = MarkdownFileType(type: UTType(filenameExtension: "md")!, extensions: ["md", "markdown", "mdown", "mkd"])
+        let mdx = MarkdownFileType(type: UTType(filenameExtension: "sting-test-mdx")!, extensions: ["mdx"])
+        DefaultApps.system = DefaultApps( // not what this Mac happens to have
+            own: URL(filePath: "/nowhere/Sting.app"),
+            current: { URL(filePath: $0 == markdown.type ? "/nowhere/Sting.app" : "/System/Applications/TextEdit.app") },
+            set: { _, _ in }, types: { [markdown, mdx] })
         let window = SettingsWindow()
         defer { window.close() }
         window.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)

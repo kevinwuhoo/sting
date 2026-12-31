@@ -18,4 +18,6 @@ description: Where Sting slows down or behaves unexpectedly.
 - **Copy as Rich Text:** formulas are copied as their source, and code has no colors. In a very long document (several MB), apps that take only RTF get the Markdown instead.
 - **Vim keys:** some commands of Vim are missing, and those that change a very large document can stop without changing it. See [Vim keys](/guides/vim-keys/#what-doesnt-work).
 - **Dropping images:** only files from Finder can be dropped on the source, not images from a browser or another app.
+- **Your own CSS:** it can't load fonts, images or other style sheets, and nesting deeper than 50 levels is ignored. If the file is missing when Sting starts, choose it again or restart Sting once it is back.
+- **Source font:** in a font whose letters differ in width, the columns of a table don't line up in the source.
 - **Coming back after a while:** to save memory, Sting lets go of the preview of a tab you haven't looked at, or a window you have left in the Dock, for 10 minutes. When you return, the preview loads again at the same place. Text you had selected in the preview isn't selected any more, sections you had opened or closed there are back to how the document has them, and an enlarged diagram is closed. The source, with its selection and undo, isn't affected.

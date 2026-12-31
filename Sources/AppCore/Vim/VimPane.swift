@@ -121,7 +121,10 @@ final class VimPane: SourceOverlay {
         tellNotes()
         let start = cursor ?? textView.selectedRange().location, outcome = engine.call(function, for: self, arguments, limit: limit)
         if case .done(let answer) = outcome {
-            if wasRefused { message = "This document can’t be changed." }
+            if wasRefused {
+                message = "This document can’t be changed."
+                editor?.refuseEdit() // the notice has the button that unlocks it
+            }
             wasRefused = false
             apply()
             return answer

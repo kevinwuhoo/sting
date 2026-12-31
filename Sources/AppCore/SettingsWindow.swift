@@ -62,7 +62,8 @@ import AppKit
     ]
 }
 
-/// The appearance, where images go, a checkbox for every preference, and a button that opens the guide. Made when it is first opened.
+/// The appearance, the layout that documents open in, where images go, a checkbox for every preference, and a button that opens the guide. Made when it is first opened.
+/// The appearance, how the preview and the source look, where images go, a checkbox for every preference, and a button that opens the guide. Made when it is first opened.
 final class SettingsWindow: NSWindow {
     private(set) static var shared: SettingsWindow?
 
@@ -74,7 +75,11 @@ final class SettingsWindow: NSWindow {
 
     let help = NSButton()
     let appearanceMenu = NSPopUpButton()
+    let layoutMenu = NSPopUpButton()
+    private(set) var look: PreviewLookSetting!
+    let sourceFont = SourceFontSetting()
     private(set) var imageFolder: ImageFolderSetting!
+    private(set) var defaultApp: DefaultAppSetting!
     private(set) var checkboxes: [(button: NSButton, preference: Preference)] = []
 
     init() {
@@ -92,13 +97,30 @@ final class SettingsWindow: NSWindow {
         appearanceMenu.target = self
         appearanceMenu.action = #selector(changeAppearance)
         appearanceMenu.setAccessibilityLabel("Appearance")
-        grid.addRow(with: [NSTextField(labelWithString: "Appearance:"), appearanceMenu])
+        grid.addRow(with: [NSTextField(labelWithString: "Appearance"), appearanceMenu])
+        layoutMenu.addItems(withTitles: OpeningLayout.allCases.map(\.title))
+        layoutMenu.selectItem(at: OpeningLayout.allCases.firstIndex(of: OpeningLayout.current)!)
+        layoutMenu.target = self
+        layoutMenu.action = #selector(changeOpeningLayout)
+        layoutMenu.setAccessibilityLabel("Layout that documents open in")
+        grid.addRow(with: [NSTextField(labelWithString: "Open documents in"), layoutMenu])
+        look = PreviewLookSetting { [unowned self, unowned grid] in
+            grid.cell(for: look.note)?.row?.isHidden = look.note.stringValue.isEmpty
+            fitContent()
+        }
+        grid.addRow(with: [NSTextField(labelWithString: "Preview theme"), look.themeMenu])
+        grid.addRow(with: [NSTextField(labelWithString: PreviewLookSetting.fileTitle), look.fileMenu])
+        Self.style(look.note)
+        let noteRow = grid.addRow(with: [NSGridCell.emptyContentView, look.note])
+        noteRow.topPadding = -4
+        noteRow.isHidden = look.note.stringValue.isEmpty
+        grid.addRow(with: [NSTextField(labelWithString: "Source font"), sourceFont.menu])
         for group in Preference.groups {
             for (j, preference) in group.preferences.enumerated() {
                 let button = NSButton(checkboxWithTitle: preference.title, target: self, action: #selector(toggle))
                 button.state = preference.isOn ? .on : .off
                 checkboxes.append((button, preference))
-                let row = grid.addRow(with: [j == 0 ? NSTextField(labelWithString: group.title + ":") : NSGridCell.emptyContentView, button])
+                let row = grid.addRow(with: [j == 0 ? NSTextField(labelWithString: group.title) : NSGridCell.emptyContentView, button])
                 if j == 0 { row.topPadding = 12 }
                 guard let text = preference.note else { continue }
                 let note = NSTextField(wrappingLabelWithString: text)
@@ -111,12 +133,13 @@ final class SettingsWindow: NSWindow {
         }
         imageFolder = ImageFolderSetting { [unowned self, unowned grid] in
             for i in 1...2 { grid.row(at: grid.numberOfRows - i).isHidden = !imageFolder.isCustom }
-            guard let contentView else { return }
-            let top = frame.maxY
-            setContentSize(contentView.fittingSize)
-            setFrameTopLeftPoint(NSPoint(x: frame.minX, y: top))
+            fitContent()
         }
-        grid.addRow(with: [NSTextField(labelWithString: "Added images:"), imageFolder.menu]).topPadding = 12
+        defaultApp = DefaultAppSetting { [unowned self] in fitContent() }
+        let filesRow = grid.addRow(with: [NSTextField(labelWithString: "Markdown files"), defaultApp.view])
+        filesRow.topPadding = 12
+        filesRow.cell(at: 1).xPlacement = .fill
+        grid.addRow(with: [NSTextField(labelWithString: "Added images"), imageFolder.menu]).topPadding = 12
         grid.addRow(with: [NSGridCell.emptyContentView, imageFolder.field])
         Self.style(imageFolder.note)
         grid.addRow(with: [NSGridCell.emptyContentView, imageFolder.note]).topPadding = -4
@@ -134,6 +157,10 @@ final class SettingsWindow: NSWindow {
         help.setAccessibilityLabel("Help")
         help.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(help)
+        let helpText = NSTextField(labelWithString: Self.helpText)
+        Self.style(helpText)
+        helpText.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(helpText)
         NSLayoutConstraint.activate([
             grid.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
             grid.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 30),
@@ -141,13 +168,27 @@ final class SettingsWindow: NSWindow {
             help.topAnchor.constraint(equalTo: grid.bottomAnchor, constant: 12),
             help.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
             help.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
+            helpText.trailingAnchor.constraint(equalTo: help.leadingAnchor, constant: -8),
+            helpText.centerYAnchor.constraint(equalTo: help.centerYAnchor),
+            helpText.leadingAnchor.constraint(greaterThanOrEqualTo: content.leadingAnchor, constant: 20),
         ])
         contentView = content
         setContentSize(content.fittingSize)
         center()
     }
 
-    private static func style(_ note: NSTextField) {
+    /// The top of the window stays where it is.
+    private func fitContent() {
+        guard let contentView else { return }
+        let top = frame.maxY
+        setContentSize(contentView.fittingSize)
+        setFrameTopLeftPoint(NSPoint(x: frame.minX, y: top))
+    }
+
+    /// Beside the help button, which opens the guide's page about the settings.
+    static let helpText = "Browse the guide to learn about each setting"
+
+    static func style(_ note: NSTextField) {
         note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         note.textColor = .secondaryLabelColor
         note.isSelectable = false
@@ -158,10 +199,20 @@ final class SettingsWindow: NSWindow {
         Appearance.current = Appearance.allCases[menu.indexOfSelectedItem]
     }
 
+    @objc private func changeOpeningLayout(_ menu: NSPopUpButton) {
+        OpeningLayout.current = OpeningLayout.allCases[menu.indexOfSelectedItem]
+    }
+
     func showStates() { for (button, preference) in checkboxes { button.state = preference.isOn ? .on : .off } }
 
     @objc private func toggle(_ button: NSButton) {
         checkboxes.first { $0.button === button }?.preference.isOn = button.state == .on
+    }
+
+    /// The default app may have changed in Finder since.
+    override func becomeKey() {
+        super.becomeKey()
+        defaultApp.refresh()
     }
 
     override func cancelOperation(_ sender: Any?) { close() }

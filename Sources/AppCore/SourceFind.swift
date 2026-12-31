@@ -123,7 +123,7 @@ extension EditorView: FindHost {
     /// One edit from the first match to the last, and so one step to undo. The caret and what is in view stay with their text.
     func replaceAll(_ rules: FindRules, with replacement: String) async -> Int? {
         let before = version, old = text, matches = await SourceMatches.find(rules, in: old, most: .max)
-        guard before == version, !isComposing, !Task.isCancelled else { return nil }
+        guard before == version, !isComposing, !isLocked, !Task.isCancelled else { return nil }
         guard let first = matches.first, let last = matches.last else { return 0 }
         let replacement = TextFile.normalizingLineEndings(replacement), length = replacement.utf16.count
         let source = old as NSString, new = NSMutableString()

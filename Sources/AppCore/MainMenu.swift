@@ -4,7 +4,7 @@ import SourceEditing
 @MainActor enum MainMenu {
     static func make(recents: any NSMenuDelegate, updater: Updater? = nil) -> NSMenu {
         let name = "Sting"
-        let main = NSMenu()
+        let main = MenuBar()
 
         let updates = updater == nil ? [] : [
             item("Check for Updates…", #selector(Updater.checkForUpdates(_:))),
@@ -38,6 +38,7 @@ import SourceEditing
             item("Rename…", #selector(NSDocument.rename(_:))),
             item("Move To…", #selector(NSDocument.move(_:))),
             item("Revert to Saved", #selector(NSDocument.revertToSaved(_:))),
+            item("Lock Document", #selector(DocumentWindowController.toggleLock(_:)), "l", [.command, .control]),
             .separator(),
             item("Convert to UTF-8", #selector(MarkdownDocument.convertToUTF8(_:))),
             item("Export as PDF…", #selector(NSDocument.saveToPDF(_:))),

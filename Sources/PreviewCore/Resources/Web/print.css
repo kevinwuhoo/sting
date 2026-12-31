@@ -1,4 +1,4 @@
-body { padding: 0; font-size: 14px; }
+body { padding: 0; font-size: 14px; background: #fff; } /* a theme's colour would end at the margins */
 /* 1 px, or a border at the edge is lost. */
 body > main > div { content-visibility: visible !important; position: static !important; margin: 0 !important; padding: 0 1px !important; }
 p, li, dd { orphans: 2; widows: 2; }

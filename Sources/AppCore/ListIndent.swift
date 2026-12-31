@@ -13,7 +13,8 @@ final class SourceContainer: NSTextContainer {
     var lineUpListItems = false
     /// Where the line that holds a character starts.
     var lineStart: (Int) -> Int = { $0 }
-    private var measured: (font: NSFont, advance: CGFloat)?
+    /// How wide each ASCII character is, as far as it was needed. In a monospaced font only the first counts.
+    private var measured: (font: NSFont, advances: [CGFloat?])?
     /// A longer head is not worth reading for every row.
     private static let maxHead = 200
 
@@ -36,11 +37,17 @@ final class SourceContainer: NSTextContainer {
             $1 = count
         }
         guard let words = ListItem.textStart(in: head), let font = text.attribute(.font, at: start, effectiveRange: nil) as? NSFont else { return 0 }
-        // The font is monospaced, and there is only ASCII before the words. Tabs go to the stops of the paragraph style.
-        if measured?.font != font { measured = (font, ("0" as NSString).size(withAttributes: [.font: font]).width) }
-        let advance = measured!.advance
+        // There is only ASCII before the words. Tabs go to the stops of the paragraph style.
+        if measured?.font != font { measured = (font, Array(repeating: nil, count: font.isFixedPitch ? 1 : 128)) }
+        func advance(_ c: UInt16) -> CGFloat {
+            let i = Int(c) % measured!.advances.count
+            if let known = measured!.advances[i] { return known }
+            let width = (String(UnicodeScalar(UInt8(c & 127))) as NSString).size(withAttributes: [.font: font]).width
+            measured!.advances[i] = width
+            return width
+        }
         lazy var stops = (text.attribute(.paragraphStyle, at: start, effectiveRange: nil) as? NSParagraphStyle ?? .default).tabStops.map(\.location)
-        return head[..<words].reduce(0) { x, c in c == 9 ? stops.first { $0 > x } ?? x + advance : x + advance }
+        return head[..<words].reduce(0) { x, c in c == 9 ? stops.first { $0 > x } ?? x + advance(32) : x + advance(c) }
     }
 }
 
