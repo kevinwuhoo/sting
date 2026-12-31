@@ -1,6 +1,6 @@
 ---
 title: Files and saving
-description: Autosave, printing, PDF and HTML export, copying as rich text, changes from other programs, and text encodings.
+description: Autosave, printing, PDF and HTML export, copying as rich text, changes from other programs, files you can't change, and text encodings.
 ---
 
 import Clip from '../../../components/Clip.astro';
@@ -76,6 +76,14 @@ If you have unsaved edits, yours stay, and a bar at the top of the window says t
 - **Click Reload** to replace your edits with the version on disk. Undo brings your edits back.
 - **Undo your edits** until none are left. The new version then appears by itself.
 - **Keep working.** When you save, macOS tells you that another application changed the file and asks what to do.
+
+This also works in a [document you've locked](/guides/editing/#lock-a-document). To undo the change there, unlock the document first.
+
+## Files you can't change
+
+If a file is locked in Finder, or you aren't allowed to write to it, macOS shows **Locked** next to its name in the title bar. When you start typing, macOS says that the file is locked and lets you unlock it, make a duplicate, or cancel.
+
+This is separate from **File > Lock Document**, which [locks a document only in Sting](/guides/editing/#lock-a-document) and shows a lock button before the document's name. While a document is locked that way, **Revert to Saved** and **Convert to UTF-8** are dimmed.
 
 ## Encodings and line endings
 

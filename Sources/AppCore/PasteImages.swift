@@ -240,7 +240,7 @@ extension SourceTextView {
 
     /// Images from other apps are left to AppKit: they come with an address, or as a promise that may need a download.
     public override func performDragOperation(_ info: any NSDraggingInfo) -> Bool {
-        guard let images = PastedImages(filesOn: info.draggingPasteboard) else { return super.performDragOperation(info) }
+        guard isEditable, let images = PastedImages(filesOn: info.draggingPasteboard) else { return super.performDragOperation(info) }
         setSelectedRange(NSRange(location: characterIndexForInsertion(at: convert(info.draggingLocation, from: nil)), length: 0))
         guard add(images) else { return super.performDragOperation(info) }
         super.draggingExited(info) // takes away the mark where they would go
