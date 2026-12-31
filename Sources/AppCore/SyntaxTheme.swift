@@ -3,13 +3,13 @@ import SourceHighlighting
 
 /// Tokens differ in colour only. Other fonts would force layout, and layout is what makes typing slow.
 @MainActor enum SyntaxTheme {
-    /// What all of the source has. `TextSize` replaces it.
+    /// What all of the source has. `TextSize` and `SourceFont` replace it.
     static var base = attributes(size: TextSize.current)
 
     static func attributes(size: Double) -> [NSAttributedString.Key: Any] {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = (size * 3 / 13).rounded()
-        return [.font: NSFont.monospacedSystemFont(ofSize: size, weight: .regular), .foregroundColor: NSColor.textColor, .paragraphStyle: paragraph]
+        return [.font: SourceFont.font(ofSize: size), .foregroundColor: NSColor.textColor, .paragraphStyle: paragraph]
     }
 
     static let colors: [TokenKind: NSColor] = [

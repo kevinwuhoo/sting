@@ -1,0 +1,22 @@
+/* As much as possible on the screen: small type, tight spacing, wide lines and few decorations. Comes after preview.css. */
+:root { --text: #1d1d1f; --muted: #5e5e63; --line: #d2d2d7; --soft: #f5f5f7; --code: #0000000d; --link: #0062cc; }
+@media (prefers-color-scheme: dark) {
+  :root { --text: #e8e8ea; --muted: #a1a1a6; --line: #434346; --soft: #28282a; --code: #ffffff17; --link: #5caeff; }
+}
+body { padding: 12px 0; font-size: 13px; line-height: 1.42; }
+body > main > div { padding: 0 max(18px, 50% - 620px); }
+h1, h2, h3, h4, h5, h6 { margin: 14px 0 5px; }
+h1, h2 { padding-bottom: 0; border-bottom: 0; }
+h1 { font-size: 1.55em; } h2 { font-size: 1.3em; } h3 { font-size: 1.12em; } h5, h6 { font-size: .92em; }
+p, ul, ol, dl, table, pre, blockquote, details, div.drawing { margin-bottom: 8px; }
+li + li { margin-top: 1px; }
+code, kbd { font-size: 90%; padding: .1em .3em; border-radius: 3px; }
+pre { padding: 7px 10px; line-height: 1.38; border-radius: 3px; }
+pre code { font-size: 90%; }
+blockquote { padding: 0 .8em; border-left-width: 2px; }
+th, td { padding: 2px 8px; }
+tr:nth-child(2n) { background: none; }
+hr { height: 1px; margin: 12px 0; }
+.alert-title { margin-bottom: 1px; }
+.footnotes { padding-top: 8px; }
+.frontmatter th, .frontmatter td { padding: 0 14px 0 0; }

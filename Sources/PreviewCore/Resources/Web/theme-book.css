@@ -1,0 +1,30 @@
+/* For reading: a serif on warm paper, in a narrower column. Comes after preview.css. */
+:root { --text: #2b2620; --muted: #675d4f; --line: #dcd3c1; --soft: #f2ecdf; --code: #8b75501f; --link: #8f3d14; --page: #fbf8f1; }
+@media (prefers-color-scheme: dark) {
+  :root { --text: #e4dccd; --muted: #a89c88; --line: #453e34; --soft: #26221c; --code: #a8967633; --link: #e5a06c; --page: #1c1915; }
+}
+body { font: 17px/1.6 ui-serif, "New York", Georgia, serif; }
+body > main > div { padding: 0 max(28px, 50% - 340px); }
+h1, h2, h3, h4, h5, h6 { margin: 1.15em 0 .55em; }
+h1, h2 { padding-bottom: 0; border-bottom: 0; }
+h1 { font-size: 2.1em; line-height: 1.15; } h2 { font-size: 1.55em; } h3 { font-size: 1.22em; } h5, h6 { font-size: .9em; }
+h4 { font-style: italic; }
+p, ul, ol, dl, table, pre, blockquote, details, div.drawing { margin-bottom: 1.05em; }
+a { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-decoration-thickness: 1px; text-underline-offset: .15em; }
+a:hover { text-decoration-color: currentColor; }
+code, kbd { font-size: 80%; border-radius: 4px; }
+pre { line-height: 1.3; border-radius: 4px; }
+blockquote:not(.alert) { padding: 0 1.4em; font-style: italic; border-left-width: 2px; }
+blockquote:not(.alert) :is(em, i) { font-style: normal; }
+/* Lines between the rows only. */
+table { font-size: .92em; font-variant-numeric: lining-nums tabular-nums; }
+th, td { border-left-style: none; border-right-style: none; }
+th { border-top-style: none; border-bottom-color: var(--muted); }
+tr:nth-child(2n) { background: none; }
+hr { width: 30%; height: 1px; margin: 1.6em auto; }
+.frontmatter, .footnotes { font-size: .82em; }
+/* Darker or lighter than usual, for the colour of the paper. */
+.note { --accent: #0860c4; } .tip { --accent: #17703a; } .important { --accent: #7a48d4; } .warning { --accent: #875c00; } .caution { --accent: #bf1f28; }
+@media (prefers-color-scheme: dark) {
+  .note { --accent: #6cabf7; } .tip { --accent: #56bd66; } .important { --accent: #bb95f9; } .warning { --accent: #d9a13a; } .caution { --accent: #fa7d74; }
+}

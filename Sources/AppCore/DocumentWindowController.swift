@@ -201,6 +201,7 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
     /// Also for the view that takes the place of one that was let go, so whatever a preview is given belongs here.
     @discardableResult private func makePreview() -> PreviewView {
         let preview = PreviewView()
+        preview.style = PreviewLook.current
         preview.alphaValue = 0 // until there is something to show, to avoid a white flash in dark mode
         previewPane.attach(preview)
         preview.onOpenDocument = { [weak self] in
@@ -339,6 +340,11 @@ public final class DocumentWindowController: NSWindowController, NSMenuItemValid
             editor.applyTextSize()
             preview.applyTextSize()
         }
+    }
+
+    func applyPreviewStyle() {
+        guard let sync, let preview else { return } // the preview takes on the style when it is made
+        sync.keepPlace { preview.style = PreviewLook.current }
     }
 
     /// See CopyRichText.swift. Set while a copy is being made.
