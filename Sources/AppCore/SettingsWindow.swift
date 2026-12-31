@@ -150,7 +150,7 @@ final class SettingsWindow: NSWindow {
     }
 
     /// Beside the help button, which opens the guide's page about the settings.
-    static let helpText = "The guide explains each setting"
+    static let helpText = "Browse the guide to learn about each setting"
 
     private static func style(_ note: NSTextField) {
         note.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
